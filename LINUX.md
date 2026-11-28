@@ -32,7 +32,7 @@ For running a node that _other_ people use, over the internet with HTTPS, see
 - **systemd**, which almost every desktop distribution uses, to start the node
   when you log in.
 - **Chrome** or **Chromium** (recommended), or **Firefox**. In Firefox on Linux
-  the app switches off its CRT and snow effects, which that browser can't draw
+  the app switches off some specials effects, which that browser can't draw
   quickly.
 - `curl`, `python3` and `tar`, to fetch the release (or download it by hand from
   the [releases page](https://github.com/cube-drone/ringtome/releases)).
