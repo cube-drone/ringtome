@@ -49,6 +49,30 @@ const DocLink = ({ href, label, onOpen }) => html`<a
     }}
 >${label}</a>`;
 
+/// A link to one of the node's own pages (`/help`, `/tos`, `/privacy`) wrapped around whatever it's
+/// given - your settings' rows (persona.js) - opening as the sign-up form's do: a new tab in a
+/// browser, the page framed in a modal in an app.
+export const FrontMatterLink = ({ href, label, class: cls, children }) => {
+    const [showing, setShowing] = useState(false);
+    return html`<a
+            class=${cls}
+            href=${href}
+            target="_blank"
+            rel="noopener"
+            onClick=${(e) => {
+                if (!isDevice()) return;
+                e.preventDefault();
+                setShowing(true);
+            }}
+            >${children}</a
+        >${
+            showing &&
+            html`<${Modal} title=${label} wide=${true} onClose=${() => setShowing(false)}>
+                <iframe class="frontmatter-frame" src=${href} title=${label}></iframe>
+            </${Modal}>`
+        }`;
+};
+
 /// "I agree to the Terms of Service, the Privacy Policy and the License" - a required checkbox.
 export const AgreeToTerms = ({ agreed, onAgreed }) => {
     const [showing, setShowing] = useState(null); // { href, label }
@@ -112,6 +136,27 @@ const KINDS = () => ({
             t('frontmatter.advice-backups', 'your backups: where they are kept, and for how long'),
         ],
     },
+    help: {
+        href: '/help',
+        name: t('frontmatter.help', 'Help'),
+        title: t('frontmatter.help-note-title', "Help: this server's additions"),
+        hint: t(
+            'frontmatter.help-hint',
+            'Your additions go here. The application’s help, with your contact in it, already shows above them on {href}.',
+            { href: '/help' },
+        ),
+        advice: [
+            t('frontmatter.advice-help-who', 'who runs this server, and what it is for'),
+            t(
+                'frontmatter.advice-help-questions',
+                'the questions people here ask you, and your answers',
+            ),
+            t(
+                'frontmatter.advice-help-when',
+                'when you answer mail, and what to do if you are away',
+            ),
+        ],
+    },
 });
 
 /// Open the operator's note for one addition in hrseWriter: found in this browser's mirror by its
@@ -129,7 +174,7 @@ async function openAddition(root, kind, published, route) {
     const title = KINDS()[kind].title;
     // Nothing published yet: one comment line saying what the blank is for. A `%%` line is a
     // Marquee comment - never shown, and dropped on publishing (frontmatter.rs `uncommented`).
-    const hint = `%% ${t('frontmatter.additions-hint', 'Your additions go here. The application’s terms and the server default already show above them on {href}.', { href: KINDS()[kind].href })}\n\n`;
+    const hint = `%% ${KINDS()[kind].hint || t('frontmatter.additions-hint', 'Your additions go here. The application’s terms and the server default already show above them on {href}.', { href: KINDS()[kind].href })}\n\n`;
     const made = await api(`/api/identity/${root}/docs`, {
         method: 'POST',
         body: JSON.stringify({ title, body: published || hint, format: 'marquee' }),
@@ -174,11 +219,11 @@ export const FrontMatterPage = ({ current }) => {
     return html`<div class="device frontmatter-page">
         <h2>${t('frontmatter.front-matter', 'Front Matter')}</h2>
         <p class="null-sub">
-            ${t('frontmatter.page-intro', "Customize your Terms of Service and Privacy Policy here. Every server shows the application's own, then the terms every server starts with; what you write here is added after them. It can add rules, but not remove any. Each version you publish is listed at the end of the page, dated.")}
+            ${t('frontmatter.page-intro', "Customize your Terms of Service, Privacy Policy and Help page here. Every server shows the application's own, then (for the terms and the policy) what every server starts with; what you write here is added after them. It can add rules, but not remove any. Each version you publish is listed at the end of the page, dated.")}
         </p>
         ${error && html`<p class="form-error">${error}</p>`}
         ${view && html`<${OperatorFacts} view=${view} />`}
-        ${['tos', 'privacy'].map((kind) => {
+        ${['tos', 'privacy', 'help'].map((kind) => {
             const k = kinds[kind];
             const added = view && view[kind];
             return html`<section class="frontmatter-kind" key=${kind}>
@@ -237,7 +282,7 @@ const OperatorFacts = ({ view }) => {
                 body: JSON.stringify({ contact, jurisdiction }),
             });
             setSaved({ contact: contact.trim(), jurisdiction: jurisdiction.trim() });
-            toast(t('frontmatter.facts-saved', 'saved - both pages say so now'));
+            toast(t('frontmatter.facts-saved', 'saved - the pages say so now'));
         } catch (err) {
             setError(err.message);
         } finally {
@@ -247,7 +292,7 @@ const OperatorFacts = ({ view }) => {
     return html`<form class="frontmatter-kind frontmatter-facts" onSubmit=${save}>
         <h3>${t('frontmatter.you-as-operator', 'You, as this server’s operator')}</h3>
         <p class="field-note">
-            ${t('frontmatter.facts-note', 'Both pages show these under the server default. Neither needs your name or your home address.')}
+            ${t('frontmatter.facts-note', 'The terms and the privacy policy show these under the server default, and the help page tells people to write to you. Neither needs your name or your home address.')}
         </p>
         <label>
             ${t('frontmatter.contact', 'how to reach you')}
@@ -281,10 +326,10 @@ const OperatorFacts = ({ view }) => {
 // ---------------------------------------------------------------------------------------------
 // hrseWriter's bar for an addition's note.
 
-/// Which addition a document's row is the note for - 'tos', 'privacy' - or null.
+/// Which addition a document's row is the note for - 'tos', 'privacy', 'help' - or null.
 export const frontMatterOf = (row) => {
     const kind = row && row.fields && row.fields[FRONT_MATTER_FIELD];
-    return kind === 'tos' || kind === 'privacy' ? kind : null;
+    return kind === 'tos' || kind === 'privacy' || kind === 'help' ? kind : null;
 };
 
 /// In place of the publish bar: publishing this note adds it to this server's page.

@@ -27,6 +27,7 @@ import { Icons } from './icons.js';
 import { QrCode } from './qr.js';
 import { t, tNodes } from './i18n.js';
 import { askYes } from './modal.js';
+import { FrontMatterLink } from './frontmatter.js';
 import { DeleteMe } from './deleteme.js';
 import { Version } from './version.js';
 import { RELEASES_URL } from './pure/releasename.js';
@@ -772,6 +773,17 @@ export const PersonaMenu =
 
 /// Every setting there is, as the Settings app (apps/settings.js) lists them: profile, how the app
 /// behaves, personas, computers, content control, import/export - and log out.
+/// One of the server's own pages in your settings: `/help`, `/tos`, `/privacy` - served by the node
+/// (frontmatter.rs), outside the app, so a new tab in a browser and a modal in the installed apps.
+const ServerPageItem = ({ href, icon, label, note }) =>
+    html`<${FrontMatterLink} class="persona-menu-item" href=${href} label=${label}>
+        <span class="persona-menu-icon"><${icon} /></span>
+        <span class="persona-menu-label">
+            <strong>${label}</strong>
+            <small>${note}</small>
+        </span>
+    </${FrontMatterLink}>`;
+
 export const SettingsList = ({ persona, session }) => {
     const logout = async () => {
         // Heading out forgets this browser: stream stopped, mirror dropped. Confirm first - it's
@@ -854,6 +866,29 @@ export const SettingsList = ({ persona, session }) => {
                     </span>
                 </a>`
                 }
+                ${
+                    /* The server's own pages (Curtis, 2026-11-28): the help page the App Store
+                    links as support, and the two documents everyone here agreed to. Each opens as
+                    the sign-up form's links do - a new tab, or a modal in an app (frontmatter.js). */ ''
+                }
+                <${ServerPageItem}
+                    href="/help"
+                    icon=${Icons.help}
+                    label=${t('persona.help-and-bugs', 'help & bugs')}
+                    note=${t('persona.help-and-bugs-note', "see the server's faq and find out where to go for support and bug reports")}
+                />
+                <${ServerPageItem}
+                    href="/tos"
+                    icon=${Icons.terms}
+                    label=${t('persona.terms-of-service', 'terms of service')}
+                    note=${t('persona.terms-of-service-note', "see this server's terms of service and code of conduct")}
+                />
+                <${ServerPageItem}
+                    href="/privacy"
+                    icon=${Icons.privacy}
+                    label=${t('persona.privacy-policy', 'privacy policy')}
+                    note=${t('persona.privacy-policy-note', "see this server's privacy policy")}
+                />
                 <button class="persona-menu-item persona-menu-danger" onClick=${logout}>
                     <span class="persona-menu-icon"><${Icons.logout} /></span>
                     <span class="persona-menu-label">

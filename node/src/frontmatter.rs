@@ -1,6 +1,7 @@
 //! Front matter (Curtis, 2026-11-01): the terms of service, the privacy policy and the license a
 //! person agrees to when they make an account here, and the pages that show them - `/tos`,
-//! `/privacy` and `/eula`.
+//! `/privacy` and `/eula` - and beside them `/help` (2026-11-28, the App Store's support page): who
+//! to write to, and the questions people ask.
 //!
 //! Each page is layered, and nothing a server's operator writes takes anything away:
 //!
@@ -13,6 +14,10 @@
 //!   they ever published listed at the end of the page, dated, as a diff of the one before.
 //!
 //! The license (`/eula`) is the software's own: `LICENSE.md`, the GNU AGPL, shown as written.
+//!
+//! Help (`/help`) is layered the same way, without a server default: `HELP.md` at the repository's
+//! root, with this server's contact put in where it says `{{operator contact}}`, then the operator's
+//! own addition. Nobody agrees to it, so it's no part of the terms' version.
 //!
 //! An account records which version of the terms it agreed to (`terms_agreed`): a hash of
 //! everything the two pages show, so a change to any layer is a new version.
@@ -37,6 +42,7 @@ use crate::AppState;
 
 const APP_TERMS: &str = include_str!("../../TERMS_OF_SERVICE.md");
 const APP_PRIVACY: &str = include_str!("../../PRIVACY.md");
+const APP_HELP: &str = include_str!("../../HELP.md");
 const OPERATOR_TERMS: &str = include_str!("../../NODE_OPERATOR_TERMS_OF_SERVICE.mq");
 const OPERATOR_PRIVACY: &str = include_str!("../../NODE_OPERATOR_PRIVACY.mq");
 const LICENSE: &str = include_str!("../../LICENSE.md");
@@ -52,6 +58,7 @@ const ADDITION_MAX: usize = 64 * 1024;
 enum Kind {
     Terms,
     Privacy,
+    Help,
 }
 
 impl Kind {
@@ -59,6 +66,7 @@ impl Kind {
         match s {
             "tos" => Ok(Kind::Terms),
             "privacy" => Ok(Kind::Privacy),
+            "help" => Ok(Kind::Help),
             _ => Err(AppError::NotFound(crate::msg!(
                 "frontmatter.no-such-document",
                 "no such document"
@@ -72,6 +80,7 @@ impl Kind {
         match self {
             Kind::Terms => "tos",
             Kind::Privacy => "privacy",
+            Kind::Help => "help",
         }
     }
 }
@@ -81,6 +90,7 @@ pub fn router() -> Router<AppState> {
         .route("/tos", get(terms_page))
         .route("/privacy", get(privacy_page))
         .route("/eula", get(license_page))
+        .route("/help", get(help_page))
         .route("/api/admin/front-matter", get(admin_view))
         .route("/api/admin/front-matter/facts", axum::routing::put(facts_handler))
         .route("/api/admin/front-matter/{kind}", post(publish_handler))
@@ -154,13 +164,10 @@ async fn facts_html(db: &Db) -> Result<String, AppError> {
     let jurisdiction = fact(db, JURISDICTION).await?;
     let mut lines = Vec::new();
     if !contact.is_empty() {
-        // An address that looks like email is a link to write to; anything else, as written.
-        let shown = if contact.contains('@') && !contact.contains(char::is_whitespace) {
-            format!("<a href=\"mailto:{0}\">{0}</a>", esc(&contact))
-        } else {
-            esc(&contact)
-        };
-        lines.push(format!("<strong>Contact this server's operator:</strong> {shown}"));
+        lines.push(format!(
+            "<strong>Contact this server's operator:</strong> {}",
+            contact_html(&contact)
+        ));
     }
     if !jurisdiction.is_empty() {
         lines.push(format!(
@@ -173,6 +180,27 @@ async fn facts_html(db: &Db) -> Result<String, AppError> {
     } else {
         format!("<p class=\"facts\">{}</p>", lines.join("<br>"))
     })
+}
+
+/// The operator's contact as a page shows it: an address that looks like email is a link to write
+/// to; anything else, as written.
+fn contact_html(contact: &str) -> String {
+    if contact.contains('@') && !contact.contains(char::is_whitespace) {
+        format!("<a href=\"mailto:{0}\">{0}</a>", esc(contact))
+    } else {
+        esc(contact)
+    }
+}
+
+/// Where `HELP.md` names the operator's contact. Plain words in braces, which the Markdown bridge
+/// and Marquee both leave as they are (`the_help_placeholder_survives_rendering`).
+const CONTACT_PLACEHOLDER: &str = "{{operator contact}}";
+
+/// `HELP.md` as a page shows it, with `contact` - already HTML - where the placeholder was.
+fn help_html(contact: &str) -> String {
+    markdown(APP_HELP)
+        .replace(&esc(CONTACT_PLACEHOLDER), contact)
+        .replace(CONTACT_PLACEHOLDER, contact)
 }
 
 /// The version of the terms a person agrees to now: everything `/tos` and `/privacy` show, hashed.
@@ -340,6 +368,25 @@ async fn privacy_page(
     Ok(page("Privacy Policy", &body))
 }
 
+async fn help_page(
+    State(state): State<AppState>,
+    session: Option<Session>,
+) -> Result<Response, AppError> {
+    let body = if reads_own(&state, &session).await? {
+        help_html("you: this server is the app on your own computer")
+    } else {
+        let contact = fact(&state.node_db, CONTACT).await?;
+        let shown = if contact.is_empty() {
+            "(this server's operator hasn't said how to reach them)".to_string()
+        } else {
+            contact_html(&contact)
+        };
+        let history = history(&state.node_db, Kind::Help).await?;
+        format!("{}{}", help_html(&shown), addition("More help from this server", &history))
+    };
+    Ok(page("Help", &body))
+}
+
 async fn license_page() -> Response {
     let body = format!(
         "<h1>License</h1>\
@@ -382,7 +429,7 @@ fn page(title: &str, body: &str) -> Response {
 </style>
 </head>
 <body><main>{body}
-<nav><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/eula">License</a><a href="/">Horse Drawing Tycoon 2</a></nav>
+<nav><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/eula">License</a><a href="/help">Help</a><a href="/">Horse Drawing Tycoon 2</a></nav>
 </main></body>
 </html>
 "#,
@@ -406,6 +453,7 @@ struct Addition {
 struct AdminView {
     tos: Addition,
     privacy: Addition,
+    help: Addition,
     contact: String,
     jurisdiction: String,
 }
@@ -426,9 +474,11 @@ async fn admin_view(
 ) -> Result<Json<AdminView>, AppError> {
     let (tos, tos_at) = current(&state.node_db, Kind::Terms).await?;
     let (privacy, privacy_at) = current(&state.node_db, Kind::Privacy).await?;
+    let (help, help_at) = current(&state.node_db, Kind::Help).await?;
     Ok(Json(AdminView {
         tos: Addition { body: tos, at_ms: tos_at },
         privacy: Addition { body: privacy, at_ms: privacy_at },
+        help: Addition { body: help, at_ms: help_at },
         contact: fact(&state.node_db, CONTACT).await?,
         jurisdiction: fact(&state.node_db, JURISDICTION).await?,
     }))
@@ -479,7 +529,7 @@ struct Published {
     at_ms: Option<i64>,
 }
 
-/// POST `/api/admin/front-matter/{tos|privacy}`: publish one of the administrator's notes as this
+/// POST `/api/admin/front-matter/{tos|privacy|help}`: publish one of the administrator's notes as this
 /// server's addition - read from their persona here, as its words stand now. The same words
 /// again change nothing.
 async fn publish_handler(
@@ -538,6 +588,15 @@ mod tests {
         );
         assert_eq!(uncommented("%% only a hint\n\n"), "", "the hint alone is nothing added");
         assert_eq!(uncommented("Fees: 50%% off"), "Fees: 50%% off", "a %% mid-line stays");
+    }
+
+    #[test]
+    fn the_help_placeholder_survives_rendering() {
+        use super::{help_html, APP_HELP, CONTACT_PLACEHOLDER};
+        assert!(APP_HELP.contains(CONTACT_PLACEHOLDER), "HELP.md names the operator's contact");
+        let shown = help_html("<a href=\"mailto:op@example.com\">op@example.com</a>");
+        assert!(shown.contains("<a href=\"mailto:op@example.com\">"), "{shown}");
+        assert!(!shown.contains("operator contact}}"), "no placeholder left: {shown}");
     }
 
     #[test]

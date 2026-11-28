@@ -29961,9 +29961,36 @@ three lines in order with the right one ringed, and the key NULL afterwards.
 
 ## No CRT or snow in Firefox on Linux (2026-11-28)
 
-Both effects crawled in Firefox on Linux (Curtis: "run very slowly specifically on Linux firefox"),
-so that browser gets neither, whatever a persona or the server chose. index.html's first script
-looks at the user agent (Firefox, Linux, not Android) and puts `data-effects="off"` on the page root
-before anything draws. crt.css then drops the glass, the tube and the phosphor glow, snow.css drops
-both layers of flakes, and the profile's effect switches are hidden (crtpref.js), since they would
-flip nothing there. Every other browser, and the Linux desktop app (WebKit), is unchanged.
+Both effects crawled in Firefox on Linux (Curtis: "run very slowly specifically
+on Linux firefox"), so that browser gets neither, whatever a persona or the
+server chose. index.html's first script looks at the user agent (Firefox, Linux,
+not Android) and puts `data-effects="off"` on the page root before anything
+draws. crt.css then drops the glass, the tube and the phosphor glow, snow.css
+drops both layers of flakes, and the profile's effect switches are hidden
+(crtpref.js), since they would flip nothing there. Every other browser, and the
+Linux desktop app (WebKit), is unchanged.
+
+## A help page, and the server's pages in your settings (2026-11-28)
+
+The App Store wants a support address, so every node now serves `/help`
+(frontmatter.rs). It is layered like `/tos` and `/privacy`: Curtis's `HELP.md`
+at the repository's root, built into the binary, then the operator's own
+addition, published from a note in hrseWriter through Server Customization's
+_Front Matter_ (a third kind, `help`, beside the terms and the policy). Where
+HELP.md says `{{operator contact}}`, the page puts the operator's contact (a
+mailto link when it looks like an address). On a person's own computer it says
+that they are the operator. Nobody agrees to the help page, so it isn't part of
+the terms' version, and publishing to it changes nothing anyone agreed to. The
+pages' footer links it.
+
+Your settings gained three rows above "log out": help & bugs, terms of service
+and privacy policy. Each opens the node's page the way the sign-up form's links
+do, in a new tab in a browser and framed in a modal in the apps (frontmatter.js
+`FrontMatterLink`). The App Store listing's support URL is
+`https://horsedrawingtycoon.com/help`.
+
+Gates: the new `the_help_placeholder_survives_rendering` unit test,
+`just strings-check` and `just ui-check` green,
+`RINGTOME_TEST_GREP='front matter' just integration` 10 passing, with a new
+claim: the contact is filled in, the operator's addition comes after the
+application's words, and the terms' version doesn't move.

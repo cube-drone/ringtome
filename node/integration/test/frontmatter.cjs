@@ -164,6 +164,51 @@ describe('front matter: terms, privacy, license', function () {
         assert.equal((await facts(someone, { contact: 'me', jurisdiction: 'here' })).status, 403);
     });
 
+    it("shows help with the operator's contact in it, and their addition, apart from the terms", async function () {
+        // The claim above set the contact.
+        let help = await page('help');
+        assert.match(help, /Frequently Asked Questions/, "the application's HELP.md");
+        assert.match(
+            help,
+            /operator of this website, available at\s+<a href="mailto:operator@gooble\.email">/,
+            'the placeholder, filled with the contact',
+        );
+        assert.doesNotMatch(help, /operator contact\}\}/, 'no placeholder left');
+        assert.match(help, /href="\/help"/, 'the pages link it');
+
+        const made = await (
+            await j(admin, `api/identity/${root}/docs`, {
+                title: 'help',
+                body: 'Mail is answered on Tuesdays.',
+                format: 'marquee',
+            })
+        ).json();
+        const before = (
+            await agreedVersions((await makeUserFetch({ prefix: 'helppre' })).account.id)
+        )[0].version;
+        const r = await j(admin, 'api/admin/front-matter/help', { root, doc_id: made.doc_id });
+        assert.equal(r.status, 200, await r.clone().text());
+        help = await page('help');
+        assert.ok(
+            help.indexOf('Mail is answered on Tuesdays.') >
+                help.indexOf('Frequently Asked Questions'),
+            "after the application's words",
+        );
+        assert.equal(
+            (await (await admin('api/admin/front-matter')).json()).help.body,
+            'Mail is answered on Tuesdays.',
+        );
+        assert.doesNotMatch(await page('tos'), /Tuesdays/, 'the terms are their own');
+        const after = (
+            await agreedVersions((await makeUserFetch({ prefix: 'helppost' })).account.id)
+        )[0].version;
+        assert.equal(
+            after,
+            before,
+            'nobody agrees to the help page: the terms are the same version',
+        );
+    });
+
     it('lets only an administrator publish, and forgets an account with its agreement', async function () {
         const someone = await makeUserFetch({ prefix: 'frontnot' });
         const theirs = (await (await someone('api/identity', { method: 'POST' })).json())

@@ -190,6 +190,7 @@ import {
     Playlist,
     Confetti,
     MoneyWavy,
+    ShieldCheck,
 } from '@phosphor-icons/react';
 
 export { IconContext } from '@phosphor-icons/react';
@@ -336,6 +337,10 @@ export const Icons = {
     // help with writing Marquee - the editor's tool row, out to its own site (doc/editor.js)
     help: Lifebuoy,
     upload: UploadSimple,
+    // The server's own pages, from your settings (persona.js `SettingsList`): its terms and its
+    // privacy policy (help is the lifebuoy above).
+    terms: Scroll,
+    privacy: ShieldCheck,
     // The profile's effects (crtpref.js): the CRT screen, and the snow.
     crt: Television,
     snow: Snowflake,
