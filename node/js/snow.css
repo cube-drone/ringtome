@@ -86,6 +86,12 @@
     }
 }
 
+/* Not in a browser that can't keep up (`data-effects="off"`, index.html: Firefox on Linux). */
+:root[data-effects="off"]::before,
+:root[data-effects="off"]::after {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     :root[data-snow="on"]::before,
     :root[data-snow="on"]::after {

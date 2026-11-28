@@ -46,6 +46,19 @@
         } catch (e) {
             /* no storage: the default until a profile says otherwise */
         }
+        // Neither effect at all in Firefox on Linux (Curtis, 2026-11-28: "run very slowly
+        // specifically on Linux firefox"): its compositor redraws the full-window layers and the
+        // glow on every frame. Whatever anyone chose, the page root wears `data-effects="off"`,
+        // which crt.css and snow.css obey, and the profile's switches step aside (crtpref.js).
+        // Firefox on Android says Android, not Linux; the Linux desktop app is WebKit, not Firefox.
+        try {
+            var ua = navigator.userAgent;
+            if (/Firefox\//.test(ua) && /Linux/.test(ua) && !/Android/.test(ua)) {
+                document.documentElement.dataset.effects = 'off';
+            }
+        } catch (e) {
+            /* no storage: the default until a profile says otherwise */
+        }
         // The phone's system bars, before anything draws (2026-10-08): the Android app hands
         // their sizes over (MainActivity.kt, `__ringtomeInsets`) because its web view doesn't
         // reliably report them to CSS's env(). They become tokens.css's --safe-* on the root, and

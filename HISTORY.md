@@ -29958,3 +29958,12 @@ convention's count gained reports.rs, one open per speaker); `just lint` clean;
 `just ui-check` green; `RINGTOME_TEST_GREP='reports' just integration`, 20
 passing, with a new claim for a private chat: the wrong person's line refused,
 three lines in order with the right one ringed, and the key NULL afterwards.
+
+## No CRT or snow in Firefox on Linux (2026-11-28)
+
+Both effects crawled in Firefox on Linux (Curtis: "run very slowly specifically on Linux firefox"),
+so that browser gets neither, whatever a persona or the server chose. index.html's first script
+looks at the user agent (Firefox, Linux, not Android) and puts `data-effects="off"` on the page root
+before anything draws. crt.css then drops the glass, the tube and the phosphor glow, snow.css drops
+both layers of flakes, and the profile's effect switches are hidden (crtpref.js), since they would
+flip nothing there. Every other browser, and the Linux desktop app (WebKit), is unchanged.

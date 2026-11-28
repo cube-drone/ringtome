@@ -154,9 +154,17 @@ const EffectToggle = ({ root, effect, icon, words }) => {
         ${error && html`<p class="form-error">${error}</p>`}`;
 };
 
+/// Whether this browser shows no effects whatever anyone chose (index.html's first script:
+/// Firefox on Linux, where they crawl) - and so no switches for them, which would flip nothing.
+const effectsBarred = () =>
+    typeof document !== 'undefined' && document.documentElement.dataset.effects === 'off';
+
 /// The profile's switches, under the colourway: "disable CRT" (or "enable CRT" once it's off), and
 /// "enable snowflakes" (or "disable snowflakes" once they fall).
-export const EffectToggles = ({ root }) => html`<div class="profile-field effect-toggles">
+export const EffectToggles = ({ root }) =>
+    effectsBarred()
+        ? null
+        : html`<div class="profile-field effect-toggles">
     <${EffectToggle}
         root=${root}
         effect="crt"
