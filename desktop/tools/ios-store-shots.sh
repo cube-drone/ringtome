@@ -56,7 +56,19 @@ echo "$name: the node is on $port"
 
 state="node/harness/testdata-state.json"
 rm -f "$state"
-(cd node/harness && RINGTOME_TESTDATA_PORTS="$port" node testdata.mjs 6 12 "$seed")
+# The generator gives a node one look with a second and a half to answer (testdata.mjs), and a
+# debug node just booted on a busy runner can miss it (2026-11-28: "no nodes are up" with the node
+# answering the line above). A few tries, a pause between.
+filled=""
+for try in 1 2 3 4; do
+    if (cd node/harness && RINGTOME_TESTDATA_PORTS="$port" node testdata.mjs 6 12 "$seed"); then
+        filled=1
+        break
+    fi
+    echo "$name: the generator missed the node (try $try); again in 15s"
+    sleep 15
+done
+[ -n "$filled" ] || { echo "::error::$name: the test data generator never reached the node"; exit 1; }
 user=$(python3 -c "import json; print(json.load(open('$state'))['personas'][0]['username'])")
 pass=$(python3 -c "import json; print(json.load(open('$state'))['password'])")
 root=$(python3 -c "import json; print(json.load(open('$state'))['personas'][0]['root'])")
