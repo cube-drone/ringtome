@@ -29994,3 +29994,28 @@ Gates: the new `the_help_placeholder_survives_rendering` unit test,
 `RINGTOME_TEST_GREP='front matter' just integration` 10 passing, with a new
 claim: the contact is filled in, the operator's addition comes after the
 application's words, and the terms' version doesn't move.
+
+## Linux: a node of your own, in your own browser (2026-11-28)
+
+The Linux desktop app's WebKitGTK window is too slow to recommend (Curtis: "the
+.AppImage is kinda terrible"), so the front page's Linux download button now
+links to a new `LINUX.md` instead of the AppImage (downloads.js `LINUX_GUIDE`).
+The guide sets up the server tarball's supervisor as a systemd user service on
+one person's own computer:
+
+- no root, programs in `~/.local/opt/ringtome`, data in
+  `~/.local/share/ringtome`
+- `RINGTOME_TENANCY=single` and `RINGTOME_DEVICE=computer`, as the desktop app
+  gives its node
+- listening on localhost only, used from Chrome or Firefox at
+  `http://localhost:5281`, with automatic signed updates and backups
+
+It covers fetching and checking the release from `server-latest.json`, staying
+up while logged out (`loginctl enable-linger`), bringing an existing persona
+over, where everything lives, backups and restoring, the settings worth
+changing, and removing it.
+
+Every release still ships the AppImage, `.deb` and `.rpm`, and the Linux app's
+update notice still points at the AppImage. The server tarball now carries
+`LINUX.md` beside `SERVER.md`, the release notes link both, and README and
+SERVER.md point Linux desktop users to it.

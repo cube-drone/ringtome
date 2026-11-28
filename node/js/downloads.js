@@ -18,6 +18,11 @@ import { RELEASES_PAGE } from './pure/update.js';
 
 const html = htm.bind(h);
 
+/// Where the Linux button goes (Curtis, 2026-11-28): not the AppImage, whose WebKitGTK window is
+/// too slow, but the guide to running the node as a service of your own and using it from Chrome or
+/// Firefox (LINUX.md). Every release still ships the AppImage; the releases page has it.
+export const LINUX_GUIDE = 'https://github.com/cube-drone/ringtome/blob/main/LINUX.md';
+
 /// The system a store build's own store serves, whose download it never offers.
 const STORE_SYSTEM = { play: 'android', 'app-store': 'mac' };
 const storeSystem = () =>
@@ -41,7 +46,7 @@ export const DownloadPanel = () => {
         ? [
               ['mac', found.mac, Icons.appleLogo, t('auth.download-mac', 'macOS')],
               ['windows', found.windows, Icons.windowsLogo, t('auth.download-windows', 'Windows')],
-              ['linux', found.linux, Icons.linuxLogo, t('auth.download-linux', 'Linux')],
+              ['linux', LINUX_GUIDE, Icons.linuxLogo, t('auth.download-linux', 'Linux')],
               // Since 0.3.1 (2026-10-09): the phone's APK, installed by hand.
               ['android', found.android, Icons.androidLogo, t('auth.download-android', 'Android')],
           ]

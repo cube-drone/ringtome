@@ -302,6 +302,11 @@ lightly federated, unapologetically Old Internet.
     operator's own proxy or CDN, with recipes for Caddy, nginx and a CDN), the
     peer-to-peer port, the data directory that IS the node, and why every
     upgrade takes a backup first.
+  - [`LINUX.md`](LINUX.md) — Horse Drawing Tycoon 2 on a Linux desktop: the
+    server tarball's supervisor as a systemd user service on one person's own
+    computer, used from Chrome or Firefox at localhost, since the desktop app's
+    WebKitGTK window is too slow (2026-11-28). The front page's Linux download
+    button links here.
   - [`MOBILE.md`](plans/MOBILE.md) — the soft shape for phones: Tauri v2, the
     node linked in-process, a deliberately narrow UI. Corrects a factual premise
     in _Phones: deferred, by design_ and carries the availability arithmetic for

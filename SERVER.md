@@ -17,6 +17,9 @@ The server node also ships as a container image:
 `ghcr.io/cube-drone/ringtome:<version>` (and `:latest`), for `linux/amd64` and
 `linux/arm64`.
 
+On a Linux desktop of your own, for yourself alone, the tarball and its
+supervisor are also the best way to run the app: see [LINUX.md](LINUX.md).
+
 ## Checking what you downloaded
 
 Every server tarball is signed with the same key that signs the desktop app's
