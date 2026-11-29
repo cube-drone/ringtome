@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["node", "proto", "supervisor"]
+members = ["node", "proto", "supervisor", "av1play"]
 
 [workspace.package]
 edition = "2021"

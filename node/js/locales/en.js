@@ -1946,6 +1946,15 @@ export default {
     'links.copied': 'copied!',
     'links.copy-link': 'copy link',
 
+    // --- node/js/mediafallback.js ---
+    'mediafallback.cant-play-sound': "this browser can't play this sound",
+    'mediafallback.cant-play-video': "this browser can't play this video",
+    'mediafallback.download': 'download it',
+    'mediafallback.loading': 'loading…',
+    'mediafallback.pause': 'pause',
+    'mediafallback.play': 'play',
+    'mediafallback.position': 'position',
+
     // --- node/js/modal.js ---
     'modal.close': 'close',
     'modal.ok': 'ok',

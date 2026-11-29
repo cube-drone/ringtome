@@ -69,6 +69,13 @@ export async function rightsCheck(root, ask) {
     return yes ? null : t('rights.not-published', 'not published - you chose not to');
 }
 
+/// Each failed `<audio>` asked about, to the question's answer: true when this server won't carry
+/// it. mediafallback.js waits on it, so a song the operator refused isn't also called unplayable.
+const carrying = new WeakMap();
+
+/// Whether the server refused to carry `el`'s song - a promise, or null if it was never asked.
+export const uncarriedAnswer = (el) => carrying.get(el) || null;
+
 /// The fence, carrying (plans/AUDIO.md, slice 10): a song in a post that this server won't carry
 /// fails to load, and the post says why rather than showing a dead player. One listener for the
 /// whole page, since posts' embeds are drawn as markup: an `<audio>` that fails asks its door once,
@@ -84,16 +91,21 @@ export function watchUncarried() {
             const src = el.currentSrc || el.getAttribute('src');
             if (!src) return;
             // One byte's worth of asking: a door that serves it was never the problem.
-            api(src, { headers: { Range: 'bytes=0-0' } }).catch((err) => {
-                if (err.status !== 404 || err.key !== 'rights.not-carried-here') return;
-                const note = document.createElement('p');
-                note.className = 'rights-uncarried';
-                note.textContent = t(
-                    'rights.not-carried',
-                    "this song isn't carried on this server - its operator's choice",
-                );
-                el.after(note);
-            });
+            const answer = api(src, { headers: { Range: 'bytes=0-0' } }).then(
+                () => false,
+                (err) => {
+                    if (err.status !== 404 || err.key !== 'rights.not-carried-here') return false;
+                    const note = document.createElement('p');
+                    note.className = 'rights-uncarried';
+                    note.textContent = t(
+                        'rights.not-carried',
+                        "this song isn't carried on this server - its operator's choice",
+                    );
+                    el.after(note);
+                    return true;
+                },
+            );
+            carrying.set(el, answer);
         },
         true,
     );

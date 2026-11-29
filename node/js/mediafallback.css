@@ -1,0 +1,87 @@
+/* A video or a sound this browser can't play (mediafallback.js): the element the renderer drew,
+   hidden, and beside it either the page's own player or a note saying so. */
+
+.mediafallback-hidden {
+    display: none !important;
+}
+
+/* The page's own player: a node's video is 320px on its long side (the ingest's bound), so it is
+   shown at that scale at most, as `video.reader-media` is - stretched, it would only show the
+   crush. */
+.mediafallback-player {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: min(100%, 320px);
+    vertical-align: top;
+}
+
+.mediafallback-screen {
+    position: relative;
+    background: var(--surface-2);
+}
+
+.mediafallback-canvas,
+.mediafallback-poster {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.mediafallback-canvas[hidden] {
+    display: none;
+}
+
+.mediafallback-loading {
+    position: absolute;
+    left: 0.4rem;
+    bottom: 0.3rem;
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    color: var(--ink);
+    background: var(--surface);
+}
+
+.mediafallback-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0;
+}
+
+.mediafallback-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.4rem;
+}
+
+.mediafallback-seek {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--teal);
+}
+
+.mediafallback-clock {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* The note: what couldn't play, and the file to take elsewhere. */
+.mediafallback-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.2rem 0 0.6rem;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    background: var(--surface-2);
+}
+
+.mediafallback-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}

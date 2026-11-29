@@ -55,9 +55,12 @@ import { RssApp } from './apps/rss.js';
 import { GamesApp, Wordaga } from './apps/games.js';
 import { PlayerProvider, MiniPlayer } from './player.js';
 import { watchUncarried } from './rights.js';
+import { watchUnplayable } from './mediafallback.js';
 
 // A song in a post this server won't carry says why, wherever it's drawn (rights.js).
 watchUncarried();
+// After the fence's: a song this server won't carry is the fence's to explain (mediafallback.js).
+watchUnplayable();
 import { ChatApp } from './apps/chat.js';
 import { appsFor, appById, appByPath, appLabel, appPath } from './pure/apps.js';
 import { nextSearchKind } from './pure/doclist.js';

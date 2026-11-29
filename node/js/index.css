@@ -53,6 +53,7 @@
 @import "./apps/rss.css";     /* Horse's RSS: the feeds, and what they say */
 @import "./apps/games.css";   /* hrseGames: the games' own pages */
 @import "./modal.css";        /* the house modal */
+@import "./mediafallback.css"; /* a video or sound this browser can't play: the page's own player, or a note */
 @import "./zoomview.css";     /* a shrunk picture opened full size, to pinch and pan */
 @import "./qr.css";           /* QR codes of a person or a post (plans/QR.md) */
 @import "./doc/upload.css";   /* the upload flow inside it */

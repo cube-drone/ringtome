@@ -46,6 +46,12 @@ const SERVICE_WORKER: &str = include_str!("../js/sw.js");
 const SERVICE_WORKER_DEV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/js/sw.js");
 const CSS_DEV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/js/target/css/bundle.css");
 
+/// The page's own AV1 player (av1play/, built to WebAssembly by `just ui-wasm`): js/av1play.js
+/// fetches it only in a browser that can't play the node's videos itself - Safari on an Apple chip
+/// without an AV1 decoder (2026-11-28). Versioned beside the bundle, and kept for good the same way.
+const AV1PLAY: &[u8] = include_bytes!("../js/target/wasm/av1play.wasm");
+const AV1PLAY_DEV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/js/target/wasm/av1play.wasm");
+
 // --- Marquee fonts: all 31 woff2 faces, baked into the binary ---
 //
 // In prod the binary is self-contained; in dev we read from the npm package on disk so that
@@ -261,7 +267,8 @@ fn inline_scripts(page: &str) -> Vec<&str> {
 /// The page may run its own scripts - files from this origin, and the shell's inline ones by
 /// hash - and nothing else: a link or a body that slipped markup past the renderer can't run a
 /// line (the control-character `javascript:` link of 2026-10-21 was that). `'self'` covers
-/// `/sw.js` too. No plugins, no `<base>` re-pointing relative URLs, and framed only by itself.
+/// `/sw.js` too. `'wasm-unsafe-eval'` lets those scripts compile WebAssembly - the page's own AV1
+/// player (js/av1play.js, 2026-11-28) - and nothing more: no `eval`, no `new Function`. No plugins, no `<base>` re-pointing relative URLs, and framed only by itself.
 /// Styles, pictures, media, frames (a turbolink's video) and fetches are left as they were: the
 /// app shows things from anywhere, and the risk this closes is script.
 static CONTENT_SECURITY_POLICY: std::sync::LazyLock<axum::http::HeaderValue> =
@@ -276,7 +283,7 @@ static CONTENT_SECURITY_POLICY: std::sync::LazyLock<axum::http::HeaderValue> =
             })
             .collect();
         axum::http::HeaderValue::from_str(&format!(
-            "script-src 'self'{hashes}; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+            "script-src 'self' 'wasm-unsafe-eval'{hashes}; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
         ))
         .expect("a policy of ASCII is a header value")
     });
@@ -380,6 +387,31 @@ pub async fn app_js(
             JS.to_string(),
         ))
     }
+}
+
+/// Serve the AV1 player's WebAssembly. Only versions ≤ current, as the bundle.
+pub async fn av1play_wasm(
+    Path(version): Path<String>,
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, AppError> {
+    let cache =
+        bundle_cache(check_version(&version, &state.config.app_version)?, state.config.is_dev());
+    let contents = if state.config.is_dev() {
+        std::fs::read(AV1PLAY_DEV_PATH).map_err(|e| {
+            AppError::Internal(anyhow::anyhow!(
+                "failed to read the AV1 player from {AV1PLAY_DEV_PATH}: {e}"
+            ))
+        })?
+    } else {
+        AV1PLAY.to_vec()
+    };
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "application/wasm"),
+            (axum::http::header::CACHE_CONTROL, cache),
+        ],
+        contents,
+    ))
 }
 
 /// Serve the service worker at `/sw.js` - the origin's root, which is what lets its scope cover
@@ -674,6 +706,8 @@ mod tests {
         assert_eq!(scripts.len(), 2, "the js class and the colourway");
         let policy = CONTENT_SECURITY_POLICY.to_str().unwrap();
         assert_eq!(policy.matches("'sha256-").count(), scripts.len(), "{policy}");
+        // The AV1 player compiles WebAssembly; nothing else is loosened.
+        assert!(policy.contains("'wasm-unsafe-eval'") && !policy.contains("'unsafe-eval'"));
         // A substitution inside one would change its text per page, and the hash would refuse
         // it: every `$NAME$` stays outside the scripts.
         for script in scripts {

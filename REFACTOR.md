@@ -11,6 +11,18 @@ commit-sized fix.
 
 ## Open items
 
+### The AV1 decode glue is written twice (2026-11-28)
+
+`av1play/src/lib.rs` (the page's WebAssembly player) has its own WebM demux,
+rav1d glue and YUV-to-RGBA conversion, beside the node's in
+`node/src/media/video.rs`. They read the same files with the same two crates,
+but the node's crate can't be a dependency of a WebAssembly build (iroh, the
+database engine), so av1play copied the ~250 lines it needs rather than wait on
+a split. The way out is a small shared crate - say `ringtome-av1`: demux,
+`Av1Decoder`, `to_rgba` - that both depend on, with the node's bomb bounds
+passed in. Until then, a fix to either one's demux or colour conversion should
+be looked for in the other.
+
 ### The strings tool misreads JavaScript, and can silently drop copy (2026-09-27)
 
 `node/tools/strings.mjs` reads the UI's source with two hand-rolled scanners,

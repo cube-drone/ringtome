@@ -30019,3 +30019,50 @@ Every release still ships the AppImage, `.deb` and `.rpm`, and the Linux app's
 update notice still points at the AppImage. The server tarball now carries
 `LINUX.md` beside `SERVER.md`, the release notes link both, and README and
 SERVER.md point Linux desktop users to it.
+
+## Videos in Safari: the page's own AV1 player, and a note for what can't play (2026-11-28)
+
+A post's video showed as an empty box in Safari on an M1 (Curtis, 2026-11-28).
+Every video a node keeps is AV1 in WebM, and Safari plays AV1 only on Apple
+chips with an AV1 decoder: an A17 Pro or later (iPhone 15 Pro, every iPhone 16
+and 17), an M3 or later, the M4 iPads. On everything before those - most Apple
+devices in use, and the iOS app with them - every video was blank, with no word
+of why. Two answers, both from one page-wide watcher (`mediafallback.js`,
+started beside `rights.js`'s):
+
+- **The page plays a node's videos itself** where the browser can't. A new
+  workspace crate, `av1play/`, has the same decoder as the node's ingest (rav1d)
+  and WebM reader (webm-iterable). `just ui-wasm` builds it to WebAssembly
+  (`wasm32-wasip1`: rav1d names C types `wasm32-unknown-unknown` doesn't have),
+  and the node serves it at `/static/<version>/av1play.wasm`. `ui-build` and the
+  start recipes run it, so every workflow builds it without being edited.
+  `js/av1play.js` loads the module (stubbing its seven WASI calls) and decodes a
+  video's frames to RGBA for a canvas, about 1.6 ms a frame on an M1.
+  `mediafallback.js` hides the `<video>` and draws its own player beside it:
+  - the poster from the document's thumbnail
+  - play and pause, a seek bar and the time
+  - the sound through Web Audio, which is also the clock the frames follow
+  - silent loops (GIFs that became videos) play by themselves while on screen,
+    with no controls
+
+  The sound is decoded by whichever of WebCodecs' AudioDecoder, an Ogg rewrap
+  (the upload path's own muxer) or the whole file through `decodeAudioData` the
+  browser has. The page's security policy gains `'wasm-unsafe-eval'` (it allows
+  WebAssembly and nothing else; a test holds that `'unsafe-eval'` stays out).
+  `localStorage.softVideo = 'on'` forces the page's player in any browser.
+
+- **Anything that fails to play**, a video or a sound, ours or a link's, gets a
+  note in its place ("this browser can't play this video") and a download link.
+  A song this server won't carry keeps `rights.js`'s own note: `rights.js` now
+  hands out its answer (`uncarriedAnswer`), and `mediafallback.js` waits on it
+  before saying anything.
+
+Proven on Playwright's WebKit, which (like Safari on an M1) says it can't play
+AV1: the production video that started this played with its poster and sound,
+seeking and pausing worked, a silent loop played by itself, and a broken link
+got the note. Chrome without the override still plays natively. Tests:
+`av1play`'s own seven (play-through, picture sanity, sound, seek, refusal,
+truncation, the C ABI) against a new fixture the node's own crush made
+(`sample_media/crushed_av1_opus.webm`), and
+`integration/test/pure/softvideo.cjs` running the built WebAssembly through
+`av1play.js`. The decode glue now exists twice (REFACTOR.md).

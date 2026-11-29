@@ -528,6 +528,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "av1play"
+version = "0.1.0"
+dependencies = [
+ "rav1d",
+ "webm-iterable",
+]
+
+[[package]]
 name = "avif-parse"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

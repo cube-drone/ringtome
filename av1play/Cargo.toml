@@ -1,0 +1,26 @@
+[package]
+name = "av1play"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "The page's own AV1 player, as WebAssembly, for browsers that can't play the node's videos (Safari without an AV1 chip)."
+
+# Built twice: for the host, where `cargo test` and clippy see it like any other crate, and as
+# WebAssembly by `just ui-build` (`--target wasm32-wasip1`), which the node bakes in and serves
+# beside its bundle. wasip1 rather than wasm32-unknown-unknown because rav1d names C types
+# (`libc::ptrdiff_t`) that libc only defines for a target with a C library; the handful of WASI
+# calls that brings in are stubbed by the page (js/softvideo.js).
+#
+# Deliberately NOT a dependent of ringtome-node, whose crush pipeline (src/media/video.rs) has its
+# own demux and decode glue: that crate carries iroh and the database engine, none of which
+# compiles to WebAssembly, and this one is the same two dependencies at the same versions.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The same decoder as the node's ingest (node/Cargo.toml), 8-bit only: our encoder emits nothing
+# else. Feature unification with the node means the host build compiles it once.
+rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8"] }
+webm-iterable = "0.6"
