@@ -4,13 +4,23 @@
 // layer of its own (pure/drawing.js, `addImage`); the profile makes one its picture, and offers
 // drawings too (`drawings`, with `DrawingThumb` passed in to show them - this module is the
 // drawing's, and cannot import it back). The filtering is pure/imagepick.js.
+//
+// The video picker is this one, `videos` (Curtis, 2026-11-29: "in the same way that we have an
+// image-picker, if we've enabled video encoding, we should have a video picker"): every video of
+// yours - gifs that became silent loops too - for a post or a chat, wherever an image picker puts
+// a picture into one (the editor and the chat composer; not the drawing, nor a profile's or a
+// sound's picture). It has no upload button of its own: a video is encoded in the browser before
+// it goes up, which the upload chip beside it already does, progress and all. "Play as a silent
+// loop" turns any of them into a gif-like - looping, muted, autoplaying, no controls - for this
+// one reference (pure/imagepick.js `playsAsLoop`).
 import { h } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import htm from 'htm';
 
 import { Modal } from '../modal.js';
 import { openMirror, useLive } from '../mirror.js';
-import { pickPictures, isPicture } from '../pure/imagepick.js';
+import { pickPictures, isPicture, isVideo, playsAsLoop } from '../pure/imagepick.js';
+import { playLength } from '../pure/mediakind.js';
 import { api } from '../net.js';
 import { togglePick } from '../pure/facets.js';
 import { TagFacetRow, narrowTitle } from '../facets.js';
@@ -140,17 +150,19 @@ export const ImagePickModal = ({
     drawings = false,
     DrawingThumb = null,
     heading = null,
+    videos = false,
 }) => {
     const docs = useLive(() => openMirror(root).docs.toArray(), [root]);
     const [query, setQuery] = useState('');
     const [bucket, setBucket] = useState('');
     const [tags, setTags] = useState([]);
     const [shown, setShown] = useState(PAGE);
+    const [asLoop, setAsLoop] = useState(false);
     const {
         pictures,
         tags: cloud,
         buckets: holding,
-    } = pickPictures(docs || [], { query, bucket: bucket || null, tags, drawings });
+    } = pickPictures(docs || [], { query, bucket: bucket || null, tags, drawings, videos });
     // "files" always second, after "every notebook" (Curtis, 2026-09-27) - where uploads land, so the
     // first place to look - wearing a disk rather than a book; then the notebooks holding anything.
     const buckets = [FILES_BUCKET, ...holding.filter((b) => b !== FILES_BUCKET)];
@@ -160,7 +172,9 @@ export const ImagePickModal = ({
     };
 
     const fileRef = useRef(null);
-    const { upload, sendFile, busy, note: uploadNote, canUpload } = usePictureUpload(root, onPick);
+    const pictureUpload = usePictureUpload(root, onPick);
+    const { upload, sendFile, busy, note: uploadNote } = pictureUpload;
+    const canUpload = pictureUpload.canUpload && !videos;
     const fileChosen = (e) => {
         const input = e.currentTarget;
         sendFile(input.files && input.files[0]);
@@ -169,7 +183,24 @@ export const ImagePickModal = ({
     // Pasted (Curtis, 2026-10-19): a picture on the clipboard, pasted anywhere while the picker is
     // open, goes up as if it had been chosen.
     usePastedPicture(canUpload && !busy, sendFile);
-    return html`<${Modal} wide=${true} title=${heading || t('doc.imagepick.add-an-image', 'add an image')} onClose=${onClose}>
+    const title =
+        heading ||
+        (videos
+            ? t('doc.imagepick.add-a-video', 'add a video')
+            : t('doc.imagepick.add-an-image', 'add an image'));
+    const noneMatch = videos
+        ? t('doc.imagepick.no-videos-match', 'no videos match.')
+        : t('doc.imagepick.no-pictures-match', 'no pictures match.');
+    const noneYet = videos
+        ? t(
+              'doc.imagepick.no-videos-yet',
+              'no videos yet - upload one with the upload button and it will be here.',
+          )
+        : t(
+              'doc.imagepick.no-pictures-yet',
+              'no pictures yet - upload one in any notebook and it will be here.',
+          );
+    return html`<${Modal} wide=${true} title=${title} onClose=${onClose}>
         <div class="imagepick">
             <div class="imagepick-filters">
                 ${
@@ -196,6 +227,17 @@ export const ImagePickModal = ({
                     aria-label=${t('doc.imagepick.search-titles', 'search titles')}
                     onInput=${(e) => narrow(setQuery)(e.currentTarget.value)}
                 />
+                ${
+                    videos &&
+                    html`<label class="imagepick-loop">
+                    <input
+                        type="checkbox"
+                        checked=${asLoop}
+                        onChange=${(e) => setAsLoop(e.currentTarget.checked)}
+                    />
+                    ${t('doc.imagepick.play-as-a-silent-loop', 'play as a silent loop')}
+                </label>`
+                }
             </div>
             ${
                 upload &&
@@ -241,14 +283,7 @@ export const ImagePickModal = ({
             ${
                 pictures.length === 0
                     ? html`<p class="null-sub">
-                      ${
-                          docs && docs.length
-                              ? t('doc.imagepick.no-pictures-match', 'no pictures match.')
-                              : t(
-                                    'doc.imagepick.no-pictures-yet',
-                                    'no pictures yet - upload one in any notebook and it will be here.',
-                                )
-                      }
+                      ${(docs || []).some(videos ? isVideo : () => true) ? noneMatch : noneYet}
                   </p>`
                     : html`<ul class="imagepick-grid">
                       ${pictures.slice(0, shown).map(
@@ -262,7 +297,9 @@ export const ImagePickModal = ({
                                           format: doc.format,
                                           width: doc.media ? doc.media.width : null,
                                           height: doc.media ? doc.media.height : null,
-                                          animation: !!(doc.media && doc.media.animation),
+                                          animation: videos
+                                              ? playsAsLoop(doc, asLoop)
+                                              : !!(doc.media && doc.media.animation),
                                           title: doc.title || '',
                                           description: (doc.fields || {}).description || '',
                                       })}
@@ -277,6 +314,17 @@ export const ImagePickModal = ({
                                       }
                                   </span>
                                   <span class="imagepick-title">${doc.title || t('doc.imagepick.untitled', 'untitled')}</span>
+                                  ${
+                                      videos &&
+                                      html`<span class="imagepick-length">
+                                          <${Icons.mediaVideo} />
+                                          ${
+                                              playsAsLoop(doc, asLoop)
+                                                  ? t('doc.imagepick.loop', 'loop')
+                                                  : playLength(doc.media.duration_ms)
+                                          }
+                                      </span>`
+                                  }
                               </button>
                           </li>`,
                       )}

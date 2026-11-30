@@ -711,6 +711,122 @@ The kernel is three things: the roster's fold, members' own lanes and keys, and
 refusal at the door. A new group feature is built from those or it says, before
 anything else, why it can't be.
 
+### 13. Growing a group without being overrun (2026-11-29)
+
+Curtis: "I'm being pulled in two separate directions here: on one hand, a
+totally new user: I'd like to present them with communities they might like from
+the hop, give them a chance to join and interact and potentially become a part
+of them - on the other hand, this totally works against sybil resistance, which
+is absolutely necessary given our fully-distributed-a-persona-can-be-
+spun-up-in-3-seconds network." What follows is Claude's proposal, from that
+conversation; nothing in it is settled until Curtis rules, item by item.
+
+**Newcomers follow; they don't join.** Following a public group costs the group
+nothing: no roster entry, no lane for members' nodes to sync, nothing an owner
+polices. Ten thousand sybils following a group harm nobody. So a new player is
+handed public groups to _follow_, and joining stays a separate, slower step. For
+a public group's public posts, a silent member and a follower read the same
+feed. What joining adds is the members-only side (posts within the group, its
+rooms, what's shared into it), a public place on the roster, carrying the group
+to your followers, and keeping its lanes.
+
+**Finding groups:**
+
+- **The curated list.** Cube Drone hand-picks public groups a new player might
+  want to follow. Safe because a person picks it.
+- **Groups you've come across** (item 1 below): every public group one of whose
+  posts reached your feed. It can't be stuffed by strangers, because a post only
+  reaches your feed through people you follow. That makes it the "groups your
+  friends recommend" list without a recommending act.
+- **Users' recommendations**, if they come, count only from people the viewer
+  follows or trusts: anyone's recommendation would let ten thousand sybils
+  recommend a spam group.
+- **An open group is never curated or recommended.** It reaches only people who
+  went looking for it.
+
+**Why there's no rate limit by time.** The roster is folded by every member's
+node from the lanes alone, with no shared clock (section 3). An entry's time is
+its author's claim, so "one admit per day" rests on a number the admitter
+writes: they can stamp ten admits a day apart, or date them ahead. Judging by
+when a node first _saw_ an entry gives different nodes different rosters.
+Counting works instead: every join cites its grant, and every lane is a chain
+only its owner writes, so "how many has Dave admitted" is the same on every
+node.
+
+**Budgets mustn't compound.** If each member may admit N, every admitted sybil
+brings N more, and one bad admit becomes 10,000 in about fourteen rounds. Two
+ways to stop it:
+
+- **Budgets flow down the tree.** Each owner holds a quota, and anyone admitted
+  through an owner's line spends from that owner's pool rather than minting a
+  fresh one. Growth is capped at owners × quota, whatever the sybils do.
+- **Admit rights vest.** A new member admits nobody until enough has happened in
+  the group _after_ their join, counted in the group's own entries ("50 posts by
+  others"). It stands in for time without a clock.
+
+**Arresting a flood: two tools, one per kind of join.**
+
+- **Pruning by sponsor**, where joins name a member (invites, trust-based joins,
+  member invites): end every join that came in through this member, and every
+  join under those. It needs a new prune entry whose rule voids later joins
+  citing a pruned member's grant, or a sybil's invite made before the prune
+  still lets its friends in. It's the cascade a hostile demotion already does to
+  a rogue owner's appointees (section 4). Today only owners invite, so the only
+  sponsor is an owner.
+- **Close and accept**, where joins name no member (an open group, a link): the
+  closing write lists the joins it keeps, and every other join under the opening
+  is void (section 3, rule 6; built in the fold as `Grant::Open` and `Unlink`).
+  One write, whatever the flood's size. Void joins were never members, so their
+  posts stop counting too. Reopening is a new opening, cut the same way next
+  time. The app can say "everyone since about 3pm", worked out from what the
+  owner's node saw. The cost: a real person whose join hadn't reached the
+  owner's node is cut with the flood and needs an invite back. It catches a
+  surge, not a slow drip; a drip is removal and ban one at a time.
+
+**Quiet newcomers.** A new member reads but doesn't post until they've vested,
+so a flood that gets in can't post while an owner reacts.
+
+**Each node throttles its own sync.** A member's node takes on at most so many
+new members' lanes an hour. That decides only how fast a machine catches up,
+never who is a member, so nodes may differ. It keeps a flood from hurting
+anyone's computer.
+
+**Proof-of-work is not a defence here.** The delivery door charges every notice
+a stamp (`proto/src/pow.rs`, `pow_requested_bits`), a group invite and a request
+to join among them. At its default of 19 bits "a flood of 512 fresh identities
+pays a few seconds _in total_": the price exists so that turning it up is one
+number, not so it deters. Chat messages don't pay it at all, since they travel
+inside rooms. So a request to join is defended by how it's treated, not by its
+price: one pending request per persona, a cap on the pile, and requests from
+people no member trusts in a pile of their own that owners can ignore or clear
+at once. Raising the price taxes newcomers on slow phones as much as sybils.
+
+**The join settings, in the order proposed:**
+
+1. **Groups you've come across**, in the Groups tab, and **hiding one** from
+   that list. Local to your node, nothing on the wire. _Built 2026-11-29._
+2. **Who brought this member in**, from the fold's grants (proto `Admission`).
+   _Built 2026-11-29._
+3. **Open to anyone the owners trust**, and **open to anyone a member trusts**,
+   with **pruning by sponsor** beside them: each unsafe without the other. Trust
+   lives on the truster's own chain, outside the group's lanes, which the fold
+   alone reads. The proposal: the trusting member's node writes an admit entry
+   on their group lane when someone they trust asks to join, in effect an
+   automatic invite. It keeps the fold to the lanes, but it works only while a
+   member who trusts them has a computer on. The alternative, a grant citing a
+   trust entry, makes every node fetch and check the truster's chain.
+4. **Request to join, routed to owners**: an approval is an invite, and the
+   requests are handled as above.
+5. **Members invite and approve**, with budgets flowing down from owners.
+6. **Invite by shared secret** ("enter the password"): an invite link
+   (section 5) whose token can be typed. The group stores only its hash, since a
+   readable password would show it to every member and node operator, and it
+   carries an expiry and a use limit, because a password leaks.
+7. **Close and accept, for every kind of join**, which matters most once plain
+   open exists. Plain open itself waits until trust-based joining has been tried
+   and people still ask for it, and then comes with its warning, quiet newcomers
+   and close-and-accept, and never on the curated list.
+
 ## What it replaces
 
 PROJECT_PLAN's _Groups: Identity-Shaped_ gets a pointer here, and is marked as
@@ -911,6 +1027,12 @@ Dropped:
     [PUBLIC_GROUPS.md](PUBLIC_GROUPS.md).
 13. **More that a group owns**: drawings (their merge exists), then playlists
     (ordered-list merging, new).
+14. **Growing a group without being overrun** (section 13, proposed 2026-11-29):
+    groups you've come across, hiding one, and who brought a member in are built
+    (2026-11-29: `group_heard`, `roster::heard_handler`, proto `Admission`,
+    `publicgroups.cjs`). Trust-based joining with pruning by sponsor, request to
+    join, member invites with budgets, the password link and close-and-accept
+    for every join wait on Curtis's rulings.
 
 ## Open questions
 

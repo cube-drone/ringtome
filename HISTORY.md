@@ -30066,3 +30066,110 @@ truncation, the C ABI) against a new fixture the node's own crush made
 (`sample_media/crushed_av1_opus.webm`), and
 `integration/test/pure/softvideo.cjs` running the built WebAssembly through
 `av1play.js`. The decode glue now exists twice (REFACTOR.md).
+
+## A video picker, beside the image picker (2026-11-29)
+
+Curtis: "In the same way that we have an image-picker, if we've enabled video
+encoding, we should have a video picker." Once video upload is unlocked
+(`video-upload`), the editor's chips gain **video** beside **image**, and the
+chat composer gains a video button beside its picture button. Each opens the
+image picker in its `videos` mode (doc/imagepick.js):
+
+- every video of yours, newest-added first, with the same title search, notebook
+  row and tag cloud (`pickPictures(..., { videos: true })`, pure/imagepick.js
+  `isVideo`)
+- each tile shows the video's length under its title, or "loop" for a gif that
+  became one. Those loops were reachable from no picker before, since they
+  aren't images any more.
+
+A pick goes in as a picture's does (`pickedReference`): at the caret in the
+editor, as a line of its own in chat. Only the places where the image picker
+puts a picture _into_ something got one. The drawing doesn't, at Curtis's word,
+and neither do the profile, group and sound-cover pickers, which set a picture
+rather than add one. The video picker has no upload button: a video is encoded
+in the browser before it goes up, which the upload chip beside it already does
+with its progress, so the empty picker points there instead.
+
+**Play as a silent loop.** Curtis, testing: his gifs went in as single-play
+videos with sound and controls. They were very likely silent MP4s, which the
+crush doesn't mark as animations, rather than gifs. And then: "We could add them
+as options to the video selector: that'd allow folks to turn anything into a
+looping gif-like". The picker gained a **play as a silent loop** checkbox. With
+it on, any video picked goes in spelled `-loop`: looping, muted, autoplaying,
+with no controls. A gif that became a video always goes in that way. Silent,
+loop and autoplay stay one switch, not three. Browsers refuse autoplay with
+sound, and the spelling is the only thing that carries the choice
+(`playsAsLoop`, pure/imagepick.js). Nothing on the server changed: the route
+ignores the name, so the choice works on every video already uploaded, and
+belongs to each reference rather than to the video. The file keeps its sound,
+which a download still has.
+
+**...and a loop stays one once published.** Curtis, trying it: "it dropped in
+`believe-loop.webm`", and the editor played it as a loop, but the standalone
+post played it once, with sound and controls. Publishing rewrites every embed
+into the published copy's own address. The public road (`record/bake.rs`), a
+group's (`roster.rs`) and a chat line's (`chat.rs`) all chose `media-loop` or
+`media` from the video document's flag alone, so the author's spelling was lost.
+Each now keeps a loop when the document says so _or_ the author spelled it so
+(`spelled_loop`, the Rust twin of `isLoopTarget`). `video_posts.cjs` proves it
+with a clip that has sound (`sample_media/crushed_av1_opus_short.webm`, three
+seconds of the player's fixture cut without re-encoding, under the rig's blob
+cap): spelled `-loop` it publishes as `media-loop.webm`, and spelled plainly as
+`media.webm`. Posts published before this keep the plain spelling in their
+stored words until they are published again.
+
+## Growing a group without being overrun: the plan, and its first three pieces (2026-11-29)
+
+Curtis wants a brand-new player shown communities they might like straight away,
+on a network where a persona takes three seconds to make. A long conversation
+became section 13 of `plans/GROUPS.md`, which is Claude's proposal awaiting his
+rulings:
+
+- **Newcomers follow; they don't join.** A follow costs the group nothing, so
+  ten thousand sybils following a group harm nobody.
+- **Finding groups:** a Cube Drone-curated list to follow, and recommendations
+  only from people the viewer follows or trusts.
+- **Arresting a flood:** no rate limits by time (an entry's time is its author's
+  claim, and the roster has no clock). Budgets flow down from owners, because
+  per-member budgets compound. Pruning by sponsor where joins name a member, and
+  close-and-accept where they don't.
+- **Proof-of-work is named for what it is.** At 19 bits it isn't a defence, so
+  requests to join are defended by how they're handled.
+
+Then his list's first three, built:
+
+- **Public groups you've come across** (the Groups tab, under your own). Every
+  public group one of whose posts reached your feed, ever, that you aren't in,
+  newest first, each saying "following" or how many are in it. Kept in
+  `group_heard` (node rung 130, backfilled from the feed journal) so a feed's
+  eviction doesn't forget them. They're noted when the list is read and after
+  every public pass (`roster::note_heard`). Served by
+  `GET /api/identity/{root}/groups-heard`.
+- **Hiding one from that list**, and bringing it back
+  (`PUT`/`DELETE .../groups-heard/{group}`, `?hidden=true` lists them). Local,
+  and nobody is told.
+- **Who brought each member in.** The fold now says it (proto `Admission`):
+  founder, invited by, a link from, made an owner by, or joined while open,
+  opened by. A second computer's join answers as the persona's first. The roster
+  serves it as each member's `admitted`, and the member list shows "invited by
+  Ada" under each row.
+
+`proto/src/roster.rs` `every_member_says_who_brought_them_in` folds each kind in
+every arrival order. `publicgroups.cjs` adds two claims: bea is "invited by ada"
+in Cheese Group, and Brie Bunch is on dee's list until he hides it, among the
+hidden until he shows it, and never on ada's own.
+
+**...and the Groups tab, in shelves.** Curtis, trying it: "groups you're in
+should display in a separate list, above groups you're merely aware of". Some
+groups also opened onto "there's no public group here by that name - it may be
+private, or not reached yet".
+
+The tab now has three headed shelves: your groups, the invitations waiting on
+you (each with "no thanks"), and the public groups you've come across.
+
+The "may be private" page was a misread error. Opening an invite whose group
+can't be fetched just now answers 404 with `roster.the-group-cant-be-reached`,
+and the group page took every 404 for "not in it" and fell through to the public
+page. It now says the group can't be reached, with "try again". The come-across
+list also marks each group whose page this node can't open (`openable`), and
+draws those rows greyed out and unclickable, still hideable.

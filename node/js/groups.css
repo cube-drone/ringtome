@@ -251,9 +251,21 @@
     gap: 0.5rem;
 }
 
-.group-member > .person-row {
+.group-member > .person-row,
+.group-member-who {
     flex: 1;
     min-width: 0;
+}
+
+/* Who brought a member in (2026-11-29), under their row: quiet, as the roster's footnote. */
+.group-member-admitted {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding-left: 2.2rem;
+    font-size: 0.8rem;
+    color: var(--muted);
 }
 
 .group-member-acts {
@@ -553,3 +565,19 @@
     background: var(--surface); /* the page's panel (shell.css .app-frame-inner) */
 }
 
+
+/* The Groups tab's shelves (2026-11-29): your groups, the invites waiting on you, and the public
+   groups you've come across, each under its own heading. */
+.groups-shelf,
+.groups-heard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+/* A group you've come across that this node can't open (2026-11-29): there, but nothing to do. */
+.group-row-closed {
+    opacity: 0.55;
+    cursor: var(--cursor-default);
+}

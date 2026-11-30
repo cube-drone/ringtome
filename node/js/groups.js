@@ -19,7 +19,7 @@ import {
     roomHref,
 } from './links.js';
 import { openMirror, useLive } from './mirror.js';
-import { PersonChip, PersonRow, bannerStyle } from './person.js';
+import { PersonChip, PersonInline, PersonRow, bannerStyle } from './person.js';
 import { ImagePickModal } from './doc/imagepick.js';
 import { DrawingThumb } from './doc/drawing.js';
 import { avatarBytes } from './pickbytes.js';
@@ -140,6 +140,8 @@ export const GroupsTab = ({ current, searchQuery = '' }) => {
     const words = searchQuery.trim().toLowerCase();
     const all = groupsInOrder(rows || []);
     const list = words ? all.filter((g) => (g.name || '').toLowerCase().includes(words)) : all;
+    const mine = list.filter((g) => !isInvite(g));
+    const invites = list.filter(isInvite);
     return html`<div class="groups">
         ${
             /* Founding folds into a box of its own, as a group's members do (Curtis, 2026-10-18),
@@ -184,43 +186,169 @@ export const GroupsTab = ({ current, searchQuery = '' }) => {
 
         ${error && html`<p class="groups-error">${error.message}</p>`}
         ${
-            rows &&
+            /* Three shelves (Curtis, 2026-11-29: "groups you're in should display in a separate list,
+            above groups you're merely aware of"): your groups, then the invites waiting on you, then
+            the public groups you've come across. */ ''
+        }
+        <section class="groups-shelf">
+            <div class="people-shelf-head">
+                <span class="people-shelf-title">${t('apps.groups.your-groups', 'your groups')}</span>
+            </div>
+            ${
+                rows &&
+                mine.length === 0 &&
+                html`<p class="people-empty">
+                    ${words ? t('apps.groups.no-group-matches', 'no group of yours is called that.') : t('apps.groups.no-groups-yet', "no groups yet - found one, or wait for someone's invite.")}
+                </p>`
+            }
+            <div class="groups-list">${mine.map((g) => html`<${GroupRow} key=${g.group} g=${g} />`)}</div>
+        </section>
+        ${
+            invites.length > 0 &&
+            html`<section class="groups-shelf">
+                <div class="people-shelf-head">
+                    <span class="people-shelf-title">${t('apps.groups.invitations', 'invitations')}</span>
+                </div>
+                <div class="groups-list">
+                    ${invites.map(
+                        (g) => html`<div class="group-row-wrap" key=${g.group}>
+                            <${GroupRow} g=${g} />
+                            ${
+                                /* An invite can be turned down from the list, unopened (Curtis,
+                                2026-10-19). */ ''
+                            }
+                            <button
+                                class="group-decline jag-line"
+                                title=${t('apps.groups.no-thanks-title', 'no thanks - clear this invite')}
+                                onClick=${() => decline(g.group)}
+                            >
+                                ${t('apps.groups.no-thanks', 'no thanks')}
+                            </button>
+                        </div>`,
+                    )}
+                </div>
+            </section>`
+        }
+        <${HeardOf} root=${root} words=${words} />
+    </div>`;
+};
+
+/// One of your groups, or an invite to one, as the Groups tab lists it.
+const GroupRow = ({ g }) => html`<a
+    class=${isInvite(g) ? 'group-row group-row-invite jag-line-2' : 'group-row jag-line-2'}
+    href=${groupHref(g.group)}
+>
+    <span class="group-row-name">
+        <${GroupMark} group=${g.group} picture=${g.picture && `${g.picture}/thumb`} />
+        ${g.name}
+    </span>
+    <span class="group-row-standing">${(STANDING_WORDS[g.standing] || (() => g.standing))()}</span>
+</a>`;
+
+/// The public groups you've come across (Curtis, 2026-11-29: "in the groups window, show a list of
+/// any public groups I've ever heard about"): every public group one of whose posts reached your
+/// feed, ever, that you aren't in - newest first, the ones you follow saying so. Each can be hidden
+/// from the list, and the hidden ones brought back. Nobody hears about either.
+const HeardOf = ({ root, words }) => {
+    const [showHidden, setShowHidden] = useState(false);
+    const [answer, , reload] = useAnswer(
+        `/api/identity/${root}/groups-heard${showHidden ? '?hidden=true' : ''}`,
+    );
+    const toggle = async (group, hide) => {
+        try {
+            await api(`/api/identity/${root}/groups-heard/${group}`, {
+                method: hide ? 'PUT' : 'DELETE',
+            });
+        } catch {
+            // The list stays as it was; the next try says the same.
+        }
+        reload();
+    };
+    if (!answer) return null;
+    const all = answer.groups || [];
+    const list = words ? all.filter((g) => (g.name || '').toLowerCase().includes(words)) : all;
+    if (all.length === 0 && !answer.hidden && !showHidden) return null;
+    return html`<section class="groups-heard">
+        <div class="people-shelf-head">
+            <span class="people-shelf-title">
+                ${
+                    showHidden
+                        ? t('apps.groups.heard-hidden-title', 'public groups you hid')
+                        : t('apps.groups.heard-title', "public groups you've come across")
+                }
+            </span>
+            ${
+                (answer.hidden > 0 || showHidden) &&
+                html`<button class="group-act jag-line" onClick=${() => setShowHidden(!showHidden)}>
+                    ${
+                        showHidden
+                            ? t('apps.groups.heard-back-to-the-list', 'back to the list')
+                            : t('apps.groups.heard-show-hidden', 'hidden ({count})', {
+                                  count: answer.hidden,
+                              })
+                    }
+                </button>`
+            }
+        </div>
+        ${
             list.length === 0 &&
             html`<p class="people-empty">
-                ${words ? t('apps.groups.no-group-matches', 'no group of yours is called that.') : t('apps.groups.no-groups-yet', "no groups yet - found one, or wait for someone's invite.")}
+                ${
+                    showHidden
+                        ? t('apps.groups.heard-none-hidden', 'nothing hidden.')
+                        : t('apps.groups.heard-none-match', 'none of them is called that.')
+                }
             </p>`
         }
         <div class="groups-list">
-            ${list.map((g) => {
-                const row = html`<a
-                    key=${g.group}
-                    class=${isInvite(g) ? 'group-row group-row-invite jag-line-2' : 'group-row jag-line-2'}
-                    href=${groupHref(g.group)}
-                >
-                    <span class="group-row-name">
-                        <${GroupMark} group=${g.group} picture=${g.picture && `${g.picture}/thumb`} />
-                        ${g.name}
-                    </span>
-                    <span class="group-row-standing">
-                        ${(STANDING_WORDS[g.standing] || (() => g.standing))()}
-                    </span>
-                </a>`;
-                // An invite can be turned down from the list, unopened (Curtis, 2026-10-19).
-                return isInvite(g)
-                    ? html`<div class="group-row-wrap" key=${g.group}>
-                          ${row}
-                          <button
-                              class="group-decline jag-line"
-                              title=${t('apps.groups.no-thanks-title', 'no thanks - clear this invite')}
-                              onClick=${() => decline(g.group)}
-                          >
-                              ${t('apps.groups.no-thanks', 'no thanks')}
-                          </button>
-                      </div>`
-                    : row;
-            })}
+            ${list.map(
+                (g) => html`<div class="group-row-wrap" key=${g.group}>
+                    <a
+                        class=${g.openable === false ? 'group-row group-row-closed jag-line-2' : 'group-row jag-line-2'}
+                        href=${g.openable === false ? null : groupHref(g.group)}
+                        aria-disabled=${g.openable === false ? 'true' : null}
+                        title=${
+                            g.openable === false
+                                ? t(
+                                      'apps.groups.heard-not-here',
+                                      "its page can't be opened from here yet",
+                                  )
+                                : g.description || ''
+                        }
+                    >
+                        <span class="group-row-name">
+                            <${GroupMark} group=${g.group} picture=${g.picture && `${g.picture}/thumb`} />
+                            ${g.name}
+                        </span>
+                        <span class="group-row-standing">
+                            ${
+                                g.following
+                                    ? t('apps.groups.heard-following', 'following')
+                                    : g.members != null &&
+                                      t('apps.groups.heard-members', '{count} in it', {
+                                          count: g.members,
+                                      })
+                            }
+                        </span>
+                    </a>
+                    <button
+                        class="group-decline jag-line"
+                        title=${
+                            showHidden
+                                ? t('apps.groups.heard-unhide-title', 'put it back on the list')
+                                : t(
+                                      'apps.groups.heard-hide-title',
+                                      'hide it from this list - nobody is told',
+                                  )
+                        }
+                        onClick=${() => toggle(g.group, !showHidden)}
+                    >
+                        ${showHidden ? t('apps.groups.heard-unhide', 'show') : t('apps.groups.heard-hide', 'hide')}
+                    </button>
+                </div>`,
+            )}
         </div>
-    </div>`;
+    </section>`;
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -273,6 +401,7 @@ export const GroupPage = ({ group, current, searchQuery = '', onSearch }) => {
         if (!base) return undefined;
         let live = true;
         setMissing(false);
+        setError(null);
         api(base)
             .catch((e) => {
                 if (e.status !== 404) throw e;
@@ -281,7 +410,11 @@ export const GroupPage = ({ group, current, searchQuery = '', onSearch }) => {
             .then((r) => live && setRoster(r))
             .catch((e) => {
                 if (!live) return;
-                if (e.status === 404) setMissing(true);
+                // An invite whose group can't be fetched just now is not a group that isn't there
+                // (Curtis, 2026-11-29: an invite to a private group showed "there's no public group
+                // here by that name"): it says so, and may be tried again.
+                if (e.status === 404 && e.key !== 'roster.the-group-cant-be-reached')
+                    setMissing(true);
                 else setError(e.message);
             });
         return () => {
@@ -322,7 +455,14 @@ export const GroupPage = ({ group, current, searchQuery = '', onSearch }) => {
         return html`<${PublicGroupPage} group=${group} current=${current} searchQuery=${searchQuery} />`;
     if (!roster) {
         return html`<div class="group-page">
-            ${error ? html`<p class="groups-error">${error}</p>` : html`<p class="people-empty">${t('apps.groups.fetching', 'fetching the group…')}</p>`}
+            ${
+                error
+                    ? html`<p class="groups-error">${error}</p>
+                          <button class="group-act jag-line" onClick=${refresh}>
+                              ${t('apps.groups.try-again', 'try again')}
+                          </button>`
+                    : html`<p class="people-empty">${t('apps.groups.fetching', 'fetching the group…')}</p>`
+            }
         </div>`;
     }
     const you = roster.you || {};
@@ -637,6 +777,23 @@ const StandingMark = ({ founder, owner }) => {
     </span>`;
 };
 
+/// Who brought a member in (Curtis, 2026-11-29: "find out who invited this user"), under their
+/// row: the roster's own answer (proto `Admission`), so every member's node says the same. The
+/// founder's row says nothing more - its hat already does.
+const AdmittedBy = ({ admitted, current }) => {
+    if (!admitted || !admitted.by) return null;
+    const who = html`<${PersonInline} root=${admitted.by} current=${current} />`;
+    const words =
+        admitted.how === 'appointed'
+            ? t('apps.groups.made-an-owner-by', 'made an owner by')
+            : admitted.how === 'link'
+              ? t('apps.groups.came-by-a-link-from', 'came in by a link from')
+              : admitted.how === 'open'
+                ? t('apps.groups.joined-while-open', 'joined while it was open, opened by')
+                : t('apps.groups.invited-by', 'invited by');
+    return html`<span class="group-member-admitted">${words} ${who}</span>`;
+};
+
 /// The whole roster, each name wearing its standing, with an owner's verbs on each row, and the
 /// invited. Seniority
 /// is the node's to judge: a junior's act against a senior is refused there, and the refusal shows
@@ -647,11 +804,14 @@ const Roster = ({ roster, current, act }) => {
     return html`<div class="people-list">
             ${membersInOrder(roster).map(
                 (m) => html`<div class="group-member" key=${m.root}>
-                    <${PersonRow}
-                        root=${m.root}
-                        current=${current}
-                        mark=${html`<${StandingMark} founder=${m.root === roster.founder} owner=${m.owner} />`}
-                    />
+                    <div class="group-member-who">
+                        <${PersonRow}
+                            root=${m.root}
+                            current=${current}
+                            mark=${html`<${StandingMark} founder=${m.root === roster.founder} owner=${m.owner} />`}
+                        />
+                        <${AdmittedBy} admitted=${m.admitted} current=${current} />
+                    </div>
                     ${
                         owner &&
                         m.root !== me &&

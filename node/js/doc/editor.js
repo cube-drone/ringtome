@@ -271,9 +271,14 @@ export const Editor = ({
 
     // The image picker (Curtis, 2026-09-27): a picture or a drawing of yours, dropped in at the caret
     // as an upload's reference would be - a drawing copied in flat first (doc/pickref.js).
+    // And the video picker beside it (2026-11-29), once video upload is unlocked: a video of yours,
+    // dropped in the same way.
     const [picking, setPicking] = useState(false);
+    const [pickingVideo, setPickingVideo] = useState(false);
+    const videos = useUnlocked(root, 'video-upload');
     const insertPicked = async (pick) => {
         setPicking(false);
+        setPickingVideo(false);
         try {
             insertText(await pickedReference(root, pick, format));
         } catch (e) {
@@ -656,6 +661,15 @@ export const Editor = ({
                       title=${t('doc.editor.insert-an-image', 'insert an image from your pictures and drawings')}
                       onClick=${() => setPicking(true)}
                   />
+                  ${
+                      videos &&
+                      html`<${Chip}
+                          icon=${Icons.mediaVideo}
+                          word=${t('chips.video', 'video')}
+                          title=${t('doc.editor.insert-a-video', 'insert one of your videos')}
+                          onClick=${() => setPickingVideo(true)}
+                      />`
+                  }
                   <${TextHelpers}
                       onSpan=${(open) => helpWith((s, a, b) => applySpan(s, a, b, open))}
                       onLink=${(address) => helpWith((s, a, b) => applyLink(s, a, b, address))}
@@ -819,6 +833,16 @@ export const Editor = ({
                     heading=${t('doc.editor.insert-an-image-heading', 'insert an image')}
                     onPick=${insertPicked}
                     onClose=${() => setPicking(false)}
+                />`
+                }
+                ${
+                    pickingVideo &&
+                    html`<${ImagePickModal}
+                    root=${root}
+                    videos=${true}
+                    heading=${t('doc.editor.insert-a-video-heading', 'insert a video')}
+                    onPick=${insertPicked}
+                    onClose=${() => setPickingVideo(false)}
                 />`
                 }
                 ${

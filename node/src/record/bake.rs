@@ -622,6 +622,17 @@ pub fn public_media_refs(body: &str, author_hex: &str) -> Vec<(String, [u8; 16])
     found
 }
 
+/// Whether an embed's target is spelled as a silent loop - `name-loop.webm` - by its author: the
+/// Rust of pure/mediakind.js `isLoopTarget`. The video picker's "play as a silent loop" (Curtis,
+/// 2026-11-29) spells any video that way, for that one reference, whatever its document says; so
+/// every rewrite of a reference into a published one keeps the spelling it was given, as well as
+/// the one the document's own flag would give it.
+pub fn spelled_loop(target: &str) -> bool {
+    let path = target.split(['?', '#']).next().unwrap_or_default();
+    let Some((stem, ext)) = path.rsplit_once('.') else { return false };
+    !ext.is_empty() && ext.bytes().all(|b| b.is_ascii_alphanumeric()) && stem.ends_with("-loop")
+}
+
 pub fn public_media_target(
     root_hex: &str,
     public_doc: &[u8; 16],
@@ -885,7 +896,12 @@ pub async fn publish_reporting(
                     Ok((public, fmt, anim)) => {
                         swaps.push((
                             target.clone(),
-                            public_media_target(root_hex, &public, fmt, anim),
+                            public_media_target(
+                                root_hex,
+                                &public,
+                                fmt,
+                                anim || spelled_loop(target),
+                            ),
                         ));
                         baked.push(public);
                         if fmt == crate::record::documents::Format::OggOpus {
@@ -947,7 +963,12 @@ pub async fn publish_reporting(
                             };
                         swaps.push((
                             target.clone(),
-                            public_media_target(root_hex, &public, fmt, animation),
+                            public_media_target(
+                                root_hex,
+                                &public,
+                                fmt,
+                                animation || spelled_loop(target),
+                            ),
                         ));
                         baked.push(public);
                         if fmt == crate::record::documents::Format::OggOpus {
@@ -1670,6 +1691,19 @@ async fn bake_one(state: &AppState, root: &str, url: &str) -> Result<[u8; 16], S
 
 #[cfg(test)]
 mod tests {
+
+    /// A loop the author spelled (the video picker's "play as a silent loop", 2026-11-29) is read
+    /// as one, so a publish keeps it - and nothing else is.
+    #[test]
+    fn an_author_spelled_loop_is_read_as_one() {
+        use super::spelled_loop;
+        assert!(spelled_loop("/api/identity/r/docs/d/body/believe-loop.webm"));
+        assert!(spelled_loop("/ringtome/user/s/doc/d/body/media-loop.webm?v=2#t"));
+        assert!(!spelled_loop("/api/identity/r/docs/d/body/believe.webm"));
+        assert!(!spelled_loop("/api/identity/r/docs/d/body/loop.webm"), "a name, not the suffix");
+        assert!(!spelled_loop("/api/identity/r/docs/d/body-loop"), "no extension");
+        assert!(!spelled_loop(""));
+    }
 
     /// The person a `/ringtome/` link names (publinks.rs reads front-page posts for them): any
     /// spelling of the root, any origin, whatever the link points at under them - and nothing for

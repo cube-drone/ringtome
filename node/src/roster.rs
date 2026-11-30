@@ -25,8 +25,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use ringtome_proto::registry::{entry_type, service, DocHeaderPlain, PostRetraction};
 use ringtome_proto::roster::{
-    self as fold, Founding, Grant, GroupEntry, GroupId, Hash, JoinMode, Lane, LaneAnchor,
-    LaneEntry, Root, Roster, Setting,
+    self as fold, Admission, Founding, Grant, GroupEntry, GroupId, Hash, JoinMode, Lane,
+    LaneAnchor, LaneEntry, Root, Roster, Setting,
 };
 use ringtome_proto::Payload;
 use serde::Deserialize;
@@ -709,6 +709,142 @@ struct FollowRequest {
     via: Vec<String>,
     #[serde(default)]
     members: Vec<String>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Public groups you've come across (Curtis, 2026-11-29: "in the groups window, show a list of any
+// public groups I've ever heard about ... hide a group from this list").
+
+/// Every public group one of whose posts reached a feed here is heard of by that feed's reader,
+/// for good: `group_heard` keeps it past the feed's own eviction. `reader` narrows it to one.
+pub async fn note_heard(state: &AppState, reader: Option<&str>) -> Result<()> {
+    state
+        .node_db
+        .execute(
+            "INSERT OR IGNORE INTO group_heard (reader_root, group_id, first_ms)
+             SELECT j.reader_root, p.group_id, MIN(j.arrived_ms)
+             FROM feed_journal j
+             JOIN group_public_posts p ON p.author = j.author_root AND p.doc = j.doc_id
+             WHERE ?1 IS NULL OR j.reader_root = ?1
+             GROUP BY j.reader_root, p.group_id",
+            (reader,),
+        )
+        .await
+        .context("noting the public groups heard of")?;
+    Ok(())
+}
+
+#[derive(serde::Deserialize, Default)]
+struct HeardQuery {
+    /// The hidden ones instead, to bring one back.
+    #[serde(default)]
+    hidden: bool,
+}
+
+/// GET `.../groups-heard` - the public groups `root` has come across and isn't in, newest first:
+/// each with its face, how many are in it, and whether `root` follows it. `?hidden=true` lists
+/// the ones hidden instead.
+async fn heard_handler(
+    session: Session,
+    State(state): State<AppState>,
+    Path(root): Path<String>,
+    axum::extract::Query(q): axum::extract::Query<HeardQuery>,
+) -> Answer {
+    me_of(&state, &session, &root).await?;
+    note_heard(&state, Some(&root)).await.map_err(AppError::Internal)?;
+    // (group, name, first heard, hidden at, followed)
+    type Heard = (Vec<u8>, String, i64, Option<i64>, i64);
+    let rows: Vec<Heard> = state
+        .node_db
+        .fetch_all(
+            "SELECT h.group_id, r.name, h.first_ms, h.hidden_ms,
+                    EXISTS (SELECT 1 FROM group_follows f
+                            WHERE f.local_root = h.reader_root AND f.group_id = h.group_id)
+             FROM group_heard h
+             JOIN group_rosters r ON r.group_id = h.group_id AND r.public = 1
+             WHERE h.reader_root = ?1
+               AND (h.hidden_ms IS NOT NULL) = ?2
+               AND NOT EXISTS (SELECT 1 FROM group_people p
+                               WHERE p.group_id = h.group_id AND p.root = h.reader_root)
+             ORDER BY h.first_ms DESC
+             LIMIT 200",
+            (root.as_str(), q.hidden),
+        )
+        .await
+        .context("listing the public groups heard of")
+        .map_err(AppError::Internal)?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (g, name, first_ms, hidden_ms, following) in rows {
+        let Ok(group) = <[u8; 16]>::try_from(g.as_slice()) else { continue };
+        let roster = folded(&state, &group).await.ok().flatten().map(|(r, _)| r);
+        // Whether its page opens here, as `public_page_handler` decides (Curtis, 2026-11-29: one
+        // that can't shows "there's no public group here", and is better greyed out).
+        let openable = roster.as_ref().is_some_and(|r| r.public);
+        out.push(serde_json::json!({
+            "openable": openable,
+            "group": hex::encode(group),
+            "name": roster.as_ref().map_or(name, |r| r.name.clone()),
+            "description": roster.as_ref().map(|r| r.description.clone()).unwrap_or_default(),
+            "picture": roster.as_ref().and_then(|r| r.picture).map(|d| face_url(&group, &d)),
+            "members": roster.as_ref().map(|r| r.members.len()),
+            "following": following != 0,
+            "first_ms": first_ms,
+            "hidden": hidden_ms.is_some(),
+        }));
+    }
+    let hidden: i64 = state
+        .node_db
+        .fetch_one(
+            "SELECT COUNT(*) FROM group_heard WHERE reader_root = ?1 AND hidden_ms IS NOT NULL",
+            (root.as_str(),),
+        )
+        .await
+        .map(|(n,): (i64,)| n)
+        .unwrap_or(0);
+    Ok(Json(serde_json::json!({ "groups": out, "hidden": hidden })))
+}
+
+/// PUT `.../groups-heard/{group}` - hide it from the list. Hiding asks nothing of the group and
+/// tells nobody; it can be undone.
+async fn hide_heard_handler(
+    session: Session,
+    State(state): State<AppState>,
+    Path((root, group)): Path<(String, String)>,
+) -> Answer {
+    set_heard_hidden(&state, &session, &root, &group, Some(now_ms())).await
+}
+
+/// DELETE `.../groups-heard/{group}` - show it again.
+async fn unhide_heard_handler(
+    session: Session,
+    State(state): State<AppState>,
+    Path((root, group)): Path<(String, String)>,
+) -> Answer {
+    set_heard_hidden(&state, &session, &root, &group, None).await
+}
+
+async fn set_heard_hidden(
+    state: &AppState,
+    session: &Session,
+    root: &str,
+    group: &str,
+    hidden_ms: Option<i64>,
+) -> Answer {
+    me_of(state, session, root).await?;
+    let group = group_of(group)?;
+    // A group can be hidden before it was ever noted - from its page, say - so the row is made.
+    state
+        .node_db
+        .execute(
+            "INSERT INTO group_heard (reader_root, group_id, first_ms, hidden_ms)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (reader_root, group_id) DO UPDATE SET hidden_ms = excluded.hidden_ms",
+            (root, group.to_vec(), now_ms(), hidden_ms),
+        )
+        .await
+        .context("hiding a public group from the list")
+        .map_err(AppError::Internal)?;
+    Ok(Json(serde_json::json!({ "ok": true, "hidden": hidden_ms.is_some() })))
 }
 
 /// POST `.../groups/{group}/follow` - follow a public group itself (plans/PUBLIC_GROUPS.md,
@@ -2459,6 +2595,8 @@ async fn public_pass(state: &AppState) -> Result<()> {
                 .await?;
         }
     }
+    // What the passes carried into feeds is heard of, kept past the feeds' own eviction.
+    note_heard(state, None).await?;
     Ok(())
 }
 
@@ -2805,6 +2943,9 @@ fn roster_json(group: &GroupId, roster: &Roster, lanes: &[Lane], me: &Root) -> s
         "members": roster.members.iter().map(|m| serde_json::json!({
             "root": hex::encode(m),
             "owner": roster.owners.contains_key(m),
+            // Who brought them in (Curtis, 2026-11-29), as the fold says: `how` and, but for the
+            // founder, `by`.
+            "admitted": roster.admitted.get(m).map(admission_json),
         })).collect::<Vec<_>>(),
         "invited": list(&roster.invited),
         "banned": list(&roster.banned),
@@ -2814,6 +2955,18 @@ fn roster_json(group: &GroupId, roster: &Roster, lanes: &[Lane], me: &Root) -> s
             "owner": roster.owners.contains_key(me),
         },
     })
+}
+
+/// A member's admission (`proto::roster::Admission`) as the app reads it.
+fn admission_json(a: &Admission) -> serde_json::Value {
+    let (how, by) = match a {
+        Admission::Founder => ("founder", None),
+        Admission::Invited(r) => ("invited", Some(r)),
+        Admission::Link(r) => ("link", Some(r)),
+        Admission::Appointed(r) => ("appointed", Some(r)),
+        Admission::Open(r) => ("open", Some(r)),
+    };
+    serde_json::json!({ "how": how, "by": by.map(hex::encode) })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2847,6 +3000,11 @@ pub fn router(upload_limit: usize) -> Router<AppState> {
         .route(
             "/api/identity/{root}/groups/{group}/follow",
             get(follow_state_handler).post(follow_handler).delete(unfollow_handler),
+        )
+        .route("/api/identity/{root}/groups-heard", get(heard_handler))
+        .route(
+            "/api/identity/{root}/groups-heard/{group}",
+            axum::routing::put(hide_heard_handler).delete(unhide_heard_handler),
         )
         .route(
             "/api/identity/{root}/groups/{group}/publish/drawing",
@@ -4273,7 +4431,9 @@ pub async fn publish(
             if let Some(track) = tracks.get_mut(&target) {
                 track.doc = hex::encode(media);
             }
-            swaps.push((target, media_target(group, &media, fmt, animation)));
+            // The author's own `-loop` spelling stays (bake.rs `spelled_loop`).
+            let looping = animation || crate::record::bake::spelled_loop(&target);
+            swaps.push((target, media_target(group, &media, fmt, looping)));
             if !refs.contains(&media) {
                 refs.push(media);
             }
@@ -4285,7 +4445,8 @@ pub async fn publish(
             if let Some(track) = tracks.get_mut(&target) {
                 track.doc = hex::encode(media);
             }
-            swaps.push((target, media_target(group, &media, fmt, animation)));
+            let looping = animation || crate::record::bake::spelled_loop(&target);
+            swaps.push((target, media_target(group, &media, fmt, looping)));
             if !refs.contains(&media) {
                 refs.push(media);
             }

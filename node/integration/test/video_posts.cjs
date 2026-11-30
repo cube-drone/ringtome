@@ -14,6 +14,10 @@ const path = require('node:path');
 const { makeUserFetch } = require('./helpers.cjs');
 const { beat } = require('./beat.cjs');
 
+// A video with sound - a clip, not a loop: three seconds of the page's own player's fixture, cut
+// without re-encoding (`ffmpeg -t 3 -c copy`), so it fits under the rig's blob cap.
+const CLIP = path.join(__dirname, '..', '..', '..', 'sample_media', 'crushed_av1_opus_short.webm');
+
 const SQUIRREL = path.join(
     __dirname,
     '..',
@@ -159,5 +163,63 @@ describe('video posts: an already-crushed video bakes a public twin', function (
         const anyone = await dana(`id/${adaRoot}/docs/${openTwin}/body`);
         assert.equal(anyone.status, 200, await anyone.clone().text());
         assert.equal(anyone.headers.get('content-type'), 'video/webm');
+    });
+
+    // The video picker's "play as a silent loop" (Curtis, 2026-11-29): any video spelled `-loop`
+    // by its author stays a loop once published - the picker inserted `believe-loop.webm`, and
+    // the standalone post played it once, with its sound and controls, because the bake spelled
+    // every twin from its document's flag alone.
+    it('a clip the author spelled as a loop publishes as one; spelled plainly, it stays a clip', async () => {
+        const queued = await (
+            await ada(`api/identity/${adaRoot}/docs/binary?title=clip`, {
+                method: 'POST',
+                body: fs.readFileSync(CLIP),
+                file: true,
+            })
+        ).json();
+        const clip = queued.doc_id;
+        let doc = null;
+        let job = null;
+        for (let i = 0; i < 1500 && !(doc && doc.media); i++) {
+            doc = await (await ada(`api/identity/${adaRoot}/docs/${clip}`)).json();
+            if (doc && doc.media) break;
+            const jobs = await (await ada(`api/identity/${adaRoot}/ingest`)).json();
+            job = (jobs || []).find((j) => j.job_id === queued.job_id) || job;
+            if (job && job.status === 'failed') break;
+            await new Promise((res) => setTimeout(res, 400));
+        }
+        assert.ok(
+            doc && doc.media,
+            `the clip was taken in: ${JSON.stringify({ queued, job, doc })}`,
+        );
+        assert.equal(!!doc.media.animation, false, 'a clip with sound is no animation');
+        const publishWords = async (title, body) => {
+            const made = await (
+                await ada(`api/identity/${adaRoot}/docs`, {
+                    method: 'POST',
+                    body: JSON.stringify({ title, body, format: 'marquee' }),
+                })
+            ).json();
+            for (let i = 0; i < 60; i++) {
+                const r = await ada(`api/identity/${adaRoot}/docs/${made.doc_id}/publish`, {
+                    method: 'POST',
+                });
+                const t = JSON.parse(await r.text());
+                if (r.status === 200 && t.post_id)
+                    return (await ada(`id/${adaRoot}/docs/${t.post_id}/body`)).text();
+                await new Promise((res) => setTimeout(res, 500));
+            }
+            assert.fail(`${title} never published`);
+        };
+        const looped = await publishWords(
+            'clip, looping',
+            `![clip](/api/identity/${adaRoot}/docs/${clip}/body/clip-loop.webm)`,
+        );
+        assert.match(looped, /\/body\/media-loop\.webm\)/, `kept as a loop: ${looped}`);
+        const plain = await publishWords(
+            'clip, plainly',
+            `![clip](/api/identity/${adaRoot}/docs/${clip}/body/clip.webm)`,
+        );
+        assert.match(plain, /\/body\/media\.webm\)/, `kept as a clip: ${plain}`);
     });
 });

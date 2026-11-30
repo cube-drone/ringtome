@@ -1509,7 +1509,12 @@ async fn bake_words(
                 crate::roster::room_media(state, data, root_hex, group, doc, media).await?;
             swaps.push((
                 target.clone(),
-                crate::roster::room_media_target(group, &minted, fmt, anim),
+                crate::roster::room_media_target(
+                    group,
+                    &minted,
+                    fmt,
+                    anim || crate::record::bake::spelled_loop(target),
+                ),
             ));
             if !baked.contains(&minted) {
                 baked.push(minted);
@@ -1519,7 +1524,12 @@ async fn bake_words(
         let (public, fmt, anim) = docs.bake_private_media(media, key, seal_of, head.onward).await?;
         swaps.push((
             target.clone(),
-            crate::record::bake::public_media_target(root_hex, &public, fmt, anim),
+            crate::record::bake::public_media_target(
+                root_hex,
+                &public,
+                fmt,
+                anim || crate::record::bake::spelled_loop(target),
+            ),
         ));
         if !baked.contains(&public) {
             baked.push(public);

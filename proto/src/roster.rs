@@ -808,6 +808,23 @@ pub struct Appointment {
     pub standing: bool,
 }
 
+/// How a member came to be in the group (Curtis, 2026-11-29: "find out who invited this user"):
+/// the grant of the join that let them in, named by the person behind it. Another computer's join
+/// cites the persona's own earlier one, so it answers as that one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Admission {
+    /// They founded it.
+    Founder,
+    /// An owner's invite naming them.
+    Invited(Root),
+    /// An owner's invite link.
+    Link(Root),
+    /// An owner made them an owner, and taking it up let them in.
+    Appointed(Root),
+    /// The group was open, opened by this owner.
+    Open(Root),
+}
+
 /// The fold's verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Roster {
@@ -815,6 +832,9 @@ pub struct Roster {
     pub founder: Root,
     /// Everyone in the group now.
     pub members: BTreeSet<Root>,
+    /// How each member now came in (`Admission`). A member whose admitting grant names nothing
+    /// this fold counts - an owner since gone from the held lanes - has no row.
+    pub admitted: BTreeMap<Root, Admission>,
     /// Owners now, each by their most senior standing appointment's path.
     pub owners: BTreeMap<Root, Path>,
     pub name: String,
@@ -945,6 +965,10 @@ fn head(writes: &[Write]) -> Option<Hash> {
 }
 
 /// Fold a group's lanes into its roster. `None` when no valid founding for `group` is held.
+/// How many of a persona's own computers' joins `Admission` follows back to the one that let them
+/// in: each cites an earlier one, so a chain is as long as the computers it has.
+const MAX_DEVICE_HOPS: usize = 16;
+
 pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     // One lane per device, in device order, so nothing below depends on the order lanes arrived.
     let mut by_device: BTreeMap<Device, &Lane> = BTreeMap::new();
@@ -1295,6 +1319,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     let mut member_pins: Vec<Hash> = Vec::new();
     let mut posts: BTreeSet<Hash> = BTreeSet::new();
     let mut claims: Vec<(Root, [u8; 16], bool, Hash)> = Vec::new();
+    let mut admitting: Vec<(Root, Option<&Grant>)> = Vec::new();
     for lane in &lanes {
         // Where removals cut this lane, and the leaves written on the persona's other lanes.
         // `-1` is "before the first entry".
@@ -1315,6 +1340,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         cuts.sort_by_key(|(at, r)| (*at, r.map(|r| r.hash)));
         let mut cuts = cuts.into_iter().peekable();
         let mut member = false;
+        let mut admitted_by: Option<&Grant> = None; // the grant that made it a member, if a join
         let mut pending: BTreeSet<Hash> = BTreeSet::new(); // removals a rejoin must readmit
         for e in &lane.entries {
             while let Some((_, removal)) = cuts.next_if(|(at, _)| *at < i128::from(e.seq)) {
@@ -1326,6 +1352,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             match &e.body {
                 GroupEntry::Found(_) if e.hash == found_hash => {
                     member = true;
+                    admitted_by = None;
                     counted.insert(e.hash);
                 }
                 GroupEntry::Join { .. } if member => {
@@ -1346,6 +1373,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                     });
                     if lifted && grant_ok(&lane.persona, &e.hash, grant, &ctx, 0) {
                         member = true;
+                        admitted_by = Some(grant);
                         pending.clear();
                         counted.insert(e.hash);
                     }
@@ -1380,6 +1408,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         }
         if member {
             members.insert(lane.persona);
+            admitting.push((lane.persona, admitted_by));
         }
     }
 
@@ -1392,6 +1421,50 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         let best = owners.entry(a.persona).or_insert_with(|| a.path.clone());
         if a.path < *best {
             *best = a.path.clone();
+        }
+    }
+
+    // How each member came in: their lane's admitting grant, named by the person behind it. A
+    // second computer's join cites the persona's earlier one; that is followed, a few steps at most.
+    let holder = |appt: &Hash| appts.get(appt).map(|a| a.persona);
+    let by_of = |h: &Hash| entry(h).and_then(|(_, e)| e.body.by().and_then(holder));
+    let admission = |grant: Option<&Grant>, persona: &Root| -> Option<Admission> {
+        let mut grant = match grant {
+            None => return (*persona == founding.founder).then_some(Admission::Founder),
+            Some(g) => g,
+        };
+        for _ in 0..MAX_DEVICE_HOPS {
+            return match grant {
+                Grant::Founder => Some(Admission::Founder),
+                Grant::Invite(h) => by_of(h).map(Admission::Invited),
+                Grant::Link(h) => by_of(h).map(Admission::Link),
+                Grant::Appointment(h) => appts
+                    .get(h)
+                    .and_then(|a| a.parent.as_ref())
+                    .and_then(holder)
+                    .map(Admission::Appointed),
+                Grant::Open(h) => by_of(h).map(Admission::Open),
+                Grant::Device(earlier) => match entry(earlier).map(|(_, e)| &e.body) {
+                    Some(GroupEntry::Join { grant: g }) => {
+                        grant = g;
+                        continue;
+                    }
+                    Some(GroupEntry::Found(_)) => Some(Admission::Founder),
+                    _ => None,
+                },
+            };
+        }
+        None
+    };
+    let mut admitted: BTreeMap<Root, Admission> = BTreeMap::new();
+    for (persona, grant) in &admitting {
+        if let Some(a) = admission(*grant, persona) {
+            // Lanes of one persona name one admission; should two differ, the least, so every
+            // node says the same.
+            let slot = admitted.entry(*persona).or_insert(a);
+            if a < *slot {
+                *slot = a;
+            }
         }
     }
 
@@ -1511,6 +1584,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         founder: founding.founder,
         public: founding.public,
         members,
+        admitted,
         owners,
         name: match setting(0) {
             Some(Setting::Name(n)) => n,
@@ -2084,6 +2158,45 @@ mod tests {
         let r = w.fold();
         assert!(!r.posts.contains(&from_phone));
         assert_eq!(r.members, set(&[F]));
+    }
+
+    /// Who brought each member in (Curtis, 2026-11-29: "find out who invited this user"): the
+    /// person behind the grant, whichever kind it was, and a second computer answering as the
+    /// persona's first.
+    #[test]
+    fn every_member_says_who_brought_them_in() {
+        let mut w = World::new();
+        let found = w.found;
+        let founding = w.founding.clone();
+        let jb = w.invite(B);
+        w.add(B, 1, GroupEntry::Join { grant: Grant::Device(jb) }); // B's phone
+        let ap = w.appoint(F, found, A);
+        let inv =
+            w.add(A, 0, GroupEntry::Invite { by: ap, invitee: C, readmits: vec![], founding });
+        w.add(C, 0, GroupEntry::Join { grant: Grant::Invite(inv) });
+        let link = w.add(F, 0, GroupEntry::Link { by: found, token: [9; 16] });
+        w.add(J, 0, GroupEntry::Join { grant: Grant::Link(link) });
+        let open = w.add(
+            A,
+            0,
+            GroupEntry::Set {
+                by: ap,
+                setting: Setting::JoinMode(JoinMode::Open),
+                replaces: vec![],
+                accepted: vec![],
+            },
+        );
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Open(open) });
+        let r = w.fold();
+        assert_eq!(r.admitted.get(&F), Some(&Admission::Founder));
+        assert_eq!(r.admitted.get(&B), Some(&Admission::Invited(F)), "both of B's computers");
+        assert_eq!(r.admitted.get(&A), Some(&Admission::Appointed(F)));
+        assert_eq!(r.admitted.get(&C), Some(&Admission::Invited(A)), "an owner's own invite");
+        assert_eq!(r.admitted.get(&J), Some(&Admission::Link(F)));
+        assert_eq!(r.admitted.get(&Z), Some(&Admission::Open(A)));
+        // Only members have one.
+        let members: BTreeSet<Root> = r.admitted.keys().copied().collect();
+        assert_eq!(members, r.members);
     }
 
     #[test]

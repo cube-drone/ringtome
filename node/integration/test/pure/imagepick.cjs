@@ -186,3 +186,56 @@ describe('the sticker shelf', () => {
         assert.deepEqual(two.points, [-10, 0], 'part of it may hang off the edge, as a brush may');
     });
 });
+
+describe('the video picker (2026-11-29)', () => {
+    const withVideos = () => [
+        ...docs(),
+        {
+            doc_id: 'v2',
+            title: 'a gif that became a loop',
+            format: 'webm',
+            media: { ...media, animation: true },
+            created_ms: 9500,
+            tags: ['horse'],
+            buckets: ['barn'],
+        },
+        { doc_id: 'v3', title: 'still processing', format: 'webm', created_ms: 9900 },
+    ];
+
+    it('offers only videos the node has taken in, newest-added first - loops too', () => {
+        assert.deepEqual(ids(p.pickPictures(withVideos(), { videos: true })), ['v2', 'v1']);
+        assert.ok(!ids(p.pickPictures(withVideos())).includes('v1'), 'and the pictures, none');
+    });
+
+    it('narrows and lists notebooks and tags among videos alone', () => {
+        const r = p.pickPictures(withVideos(), { videos: true, bucket: 'barn' });
+        assert.deepEqual(ids(r), ['v2']);
+        assert.deepEqual(r.buckets, ['barn'], 'only notebooks holding a video');
+        assert.deepEqual(
+            p.pickPictures(withVideos(), { videos: true }).tags,
+            [['horse', 1]],
+            'the tag cloud counts videos',
+        );
+        assert.deepEqual(ids(p.pickPictures(withVideos(), { videos: true, query: 'HORSE' })), [
+            'v1',
+        ]);
+    });
+
+    it('says what a video is: a webm with its media known', () => {
+        assert.ok(p.isVideo({ format: 'webm', media }));
+        assert.ok(!p.isVideo({ format: 'webm' }));
+        assert.ok(!p.isVideo({ format: 'avif', media }));
+        assert.ok(!p.isVideo(null));
+    });
+
+    it('goes in as a silent loop when it is a gif, or when the picker says so', () => {
+        const gif = { format: 'webm', media: { ...media, animation: true } };
+        const clip = { format: 'webm', media };
+        assert.equal(p.playsAsLoop(gif), true, 'a gif always loops');
+        assert.equal(p.playsAsLoop(gif, false), true);
+        assert.equal(p.playsAsLoop(clip), false, 'a clip plays once, with its controls');
+        assert.equal(p.playsAsLoop(clip, true), true, 'unless asked to loop');
+        assert.equal(p.playsAsLoop({ format: 'avif', media }, true), false, 'never a picture');
+        assert.equal(p.playsAsLoop(null, true), false);
+    });
+});

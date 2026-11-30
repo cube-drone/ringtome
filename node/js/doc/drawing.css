@@ -755,6 +755,14 @@
     font: inherit;
 }
 
+/* The video picker's "play as a silent loop" (2026-11-29), at the end of the row. */
+.imagepick-loop {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
 /* The notebook row (above the tags): a chip per notebook, one chosen at a time. */
 .imagepick-buckets {
     display: flex;
@@ -864,6 +872,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* A video's length under its title, in the video picker (doc/imagepick.js `videos`): or "loop",
+   for a gif that became one. */
+.imagepick-length {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
 }
 
 .imagepick-more {

@@ -1550,9 +1550,13 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
     // The image picker (Curtis, 2026-09-27): a picture or a drawing of yours goes into the room at
     // once, as a line of its own - the draft left as it was. The say bakes it as it bakes an
     // attachment: a public twin, sealed under the room's key in a sealed room (CHAT.md ruling 11).
+    // And a video of yours the same way (2026-11-29), once video upload is unlocked.
     const [picking, setPicking] = useState(false);
+    const [pickingVideo, setPickingVideo] = useState(false);
+    const videos = useUnlocked(root, 'video-upload');
     const sendPicked = async (pick) => {
         setPicking(false);
+        setPickingVideo(false);
         setSending(true);
         setSendError(null);
         try {
@@ -2369,6 +2373,29 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                           heading=${t('apps.chat.send-a-picture-heading', 'send a picture')}
                           onPick=${sendPicked}
                           onClose=${() => setPicking(false)}
+                      />`
+                      }
+                      ${
+                          videos &&
+                          html`<button
+                          class="chat-composer-attach"
+                          type="button"
+                          disabled=${sending}
+                          title=${t('apps.chat.send-a-video', 'send one of your videos - it goes at once')}
+                          aria-label=${t('apps.chat.send-a-video', 'send one of your videos - it goes at once')}
+                          onClick=${() => setPickingVideo(true)}
+                      >
+                          <${Icons.mediaVideo} />
+                      </button>`
+                      }
+                      ${
+                          pickingVideo &&
+                          html`<${ImagePickModal}
+                          root=${root}
+                          videos=${true}
+                          heading=${t('apps.chat.send-a-video-heading', 'send a video')}
+                          onPick=${sendPicked}
+                          onClose=${() => setPickingVideo(false)}
                       />`
                       }
                       <button

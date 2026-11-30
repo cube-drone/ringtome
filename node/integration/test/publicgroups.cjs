@@ -108,6 +108,10 @@ const DOC_HEADER = 7;
                 roster2.members.some((m) => m.root === beaRoot),
                 'and bea is in',
             );
+            // Who brought each in (Curtis, 2026-11-29: "find out who invited this user").
+            const admitted = (r) => roster2.members.find((m) => m.root === r).admitted;
+            assert.deepEqual(admitted(adaRoot), { how: 'founder', by: null });
+            assert.deepEqual(admitted(beaRoot), { how: 'invited', by: adaRoot }, 'bea, by ada');
 
             const held = await lanes(HOST);
             const pub = held.filter((r) => r.service === GROUP_PUBLIC_SERVICE);
@@ -460,6 +464,46 @@ const DOC_HEADER = 7;
                 "ada's stays",
             );
             adasPost = hers;
+        });
+
+        // The public groups you've come across (Curtis, 2026-11-29): dee isn't in Brie Bunch, and its
+        // posts have reached his feed, so it's on his list - until he hides it.
+        it('a public group whose posts reached your feed is one you have come across, until you hide it', async () => {
+            const heard = async (hidden = false) =>
+                await (
+                    await dee(`api/identity/${deeRoot}/groups-heard${hidden ? '?hidden=true' : ''}`)
+                ).json();
+            let list = await heard();
+            const brie = list.groups.find((g) => g.group === group);
+            assert.ok(brie, `dee has come across Brie Bunch: ${JSON.stringify(list)}`);
+            assert.equal(brie.name, 'Brie Bunch');
+            assert.equal(brie.following, false, 'he follows a member, not the group');
+            assert.equal(brie.openable, true, 'its page opens here');
+            assert.equal(list.hidden, 0);
+
+            const hide = await dee(`api/identity/${deeRoot}/groups-heard/${group}`, {
+                method: 'PUT',
+            });
+            assert.equal(hide.status, 200, await hide.text());
+            list = await heard();
+            assert.ok(!list.groups.some((g) => g.group === group), 'hidden, it leaves the list');
+            assert.equal(list.hidden, 1);
+            assert.ok(
+                (await heard(true)).groups.some((g) => g.group === group),
+                'and is among the hidden',
+            );
+            const show = await dee(`api/identity/${deeRoot}/groups-heard/${group}`, {
+                method: 'DELETE',
+            });
+            assert.equal(show.status, 200, await show.text());
+            assert.ok(
+                (await heard()).groups.some((g) => g.group === group),
+                'shown again',
+            );
+
+            // A group of your own is never on it: ada's list leaves out the group she founded.
+            const adas = await (await ada(`api/identity/${adaRoot}/groups-heard`)).json();
+            assert.ok(!adas.groups.some((g) => g.group === group), 'not your own group');
         });
 
         it('following the group itself brings its public posts, direct, until you stop', async () => {
