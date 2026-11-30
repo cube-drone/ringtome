@@ -199,6 +199,8 @@
 
 .tree-act {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: none;
     border: 0;
     padding: 0.1rem;

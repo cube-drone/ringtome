@@ -1627,6 +1627,8 @@
 
 .feed-saved-forget {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 0.28rem 0.3rem;
     color: var(--muted);
     opacity: 0.6;

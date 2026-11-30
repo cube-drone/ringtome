@@ -30173,3 +30173,17 @@ and the group page took every 404 for "not in it" and fell through to the public
 page. It now says the group can't be reached, with "try again". The come-across
 list also marks each group whose page this node can't open (`openable`), and
 draws those rows greyed out and unclickable, still hideable.
+
+## Icons centred in their buttons on a phone (2026-11-29)
+
+Curtis: on a narrow window, Wordaga's sound button drew its speaker in the
+top-left corner of the button rather than its middle. Under 900px, tokens.css
+gives every button a fingertip's minimum (2.25rem each way), and a button laid
+out as `inline-flex` with no centring of its own leaves its icon at the start of
+the grown box. An audit of every button class laid out as flex or grid without
+centring found seven more icon-only buttons with the same gap: the player's
+thumb button, Amp's new-playlist plus and pin, the chat group caret, the file
+tree's row actions, a saved feed's forget, and a toast's close. Each now centres
+its icon in its own rule. The floor rule itself was left alone, because centring
+there would also centre the full-width row buttons (note rows, menu items) that
+are meant to stay left-aligned.

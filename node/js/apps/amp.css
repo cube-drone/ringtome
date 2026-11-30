@@ -480,6 +480,8 @@
     background: none;
     cursor: var(--cursor-pointer);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
@@ -912,6 +914,8 @@
     color: var(--muted);
     cursor: var(--cursor-pointer);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 0.1rem 0.3rem;
 }
 
@@ -1333,6 +1337,8 @@
     border: 0;
     cursor: var(--cursor-pointer);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 0.28rem 0.3rem;
     color: var(--muted);
     opacity: 0.6;

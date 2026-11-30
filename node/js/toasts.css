@@ -79,6 +79,8 @@
 
 .toast-close {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: none;
     border: none;
     color: inherit;
