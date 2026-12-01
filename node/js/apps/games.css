@@ -218,9 +218,11 @@
     text-align: center;
 }
 
-/* The dice bar: a shallow tray the dice spill into from the left. It clips them on the way in. */
+/* The dice bar: a shallow tray the dice spill into from the left. It clips them on the way in.
+   Dice that don't fit the row go on to a second (twelve at most in a hand: wordagagame.js). */
 .wordaga-dice {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.7rem 0.5rem;
     overflow: hidden;

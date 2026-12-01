@@ -30240,3 +30240,12 @@ player may own, not the hand's room. `MOST_HAND` is now 8, and buying or running
 a die asks for room in the hand as lending and splitting already did. The help
 line reads the constant, so it says eight. The rules' tests now cover a full
 hand for all four ways to add a die; 33 passing, `just ui-check` green.
+
+## Wordaga: the dice bar wraps, twelve dice in a hand (2026-11-30)
+
+A friend's tiny phone fits only six dice across, so the cap of eight still hid
+dice. Curtis: let the bar take a second row, and raise the cap to twelve. The
+dice bar (`.wordaga-dice`) now wraps, so any die that doesn't fit its row goes
+on to the next. Each die still spills in from the left along its own row, inside
+the tray's clip. `MOST_HAND` is 12, and the help line follows the constant. The
+full-hand tests are written at twelve; `just ui-check` green.
