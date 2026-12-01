@@ -96,6 +96,11 @@ notify-rust = "4.18"
 # The Mac's alone: one call on the window AppKit made for us (src/lib.rs, cursor rects off).
 # The versions tao already builds with, so nothing new is compiled.
 [target.'cfg(target_os = "macos")'.dependencies]
+# The cursor probe (src/cursor_probe.rs) asks AppKit by message, at tao's version of objc2.
+objc2 = "0.6"
+# ...and the window server, to name the window it finds in front: at tao's versions.
+core-foundation = "0.10"
+core-graphics = "0.25"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
 
 # Android's alone: certificate checks through the platform's trust manager (src/android_tls.rs).

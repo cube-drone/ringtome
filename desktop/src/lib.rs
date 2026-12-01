@@ -32,6 +32,19 @@ mod port;
 mod requests;
 #[cfg(desktop)]
 mod tray;
+#[cfg(target_os = "macos")]
+mod cursor_probe;
+#[cfg(target_os = "macos")]
+mod page_cursor;
+
+/// The page's halves of the Mac's cursor (page_cursor.rs) and of its probe (cursor_probe.rs,
+/// with RINGTOME_CURSOR_PROBE set); nothing anywhere else.
+fn mac_cursor_scripts() -> String {
+    #[cfg(target_os = "macos")]
+    return format!("{}\n{}", page_cursor::page_script(), cursor_probe::page_script());
+    #[cfg(not(target_os = "macos"))]
+    return String::new();
+}
 #[cfg(desktop)]
 mod update;
 
@@ -98,6 +111,9 @@ pub fn run() {
                 }
             }
         });
+    // The page names its cursor and the Mac app puts it up (page_cursor.rs).
+    #[cfg(target_os = "macos")]
+    let builder = builder.invoke_handler(tauri::generate_handler![page_cursor::page_cursor]);
     builder
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -149,6 +165,11 @@ pub fn run() {
             };
             #[cfg(mobile)]
             let first = WebviewUrl::App("index.html".into());
+            // The node's page, and only it, may name its cursor to the Mac app (page_cursor.rs).
+            #[cfg(target_os = "macos")]
+            if let Some(node) = origin.get() {
+                page_cursor::grant(app, node)?;
+            }
             let (nav_app, nav_origin) = (app.handle().clone(), origin.clone());
             let (win_app, win_origin) = (app.handle().clone(), origin.clone());
             let window = WebviewWindowBuilder::new(app, "main", first)
@@ -183,27 +204,30 @@ pub fn run() {
             let _window = window
                 .visible(!hidden)
                 .initialization_script(format!(
-                    "window.__ringtome_launch_token = {}; window.__ringtome_platform = {};\n{}\n{}",
+                    "window.__ringtome_launch_token = {}; window.__ringtome_platform = {};\n{}\n{}\n{}",
                     serde_json::to_string(&token).expect("a hex string is JSON"),
                     serde_json::to_string(std::env::consts::OS).expect("an OS name is JSON"),
                     links::BLANK_CLICKS,
-                    test_sign_in()
+                    test_sign_in(),
+                    mac_cursor_scripts(),
                 ))
                 .build()?;
-            // The page owns the cursor (Curtis, 2026-11-25: in the Mac app the pixel cursors
-            // "stick" - a zoom, a grab or a pointing hand held until something else changed it,
-            // links and buttons ignored; Safari, the same WebKit, fine). tao's view, under the web
-            // view, keeps an AppKit cursor rect over the whole window wearing the plain arrow, and
-            // WebKit's own cursor fights it for the NSCursor. Cursor rects off for this window,
-            // so WebKit's is the only word; nothing here asks tao for a cursor. (Unseen yet: that
-            // the window's edges still show their resize arrows - they belong to the frame, not to
-            // a cursor rect of ours, but say so here once it's been looked at.)
+            // The cursor (Curtis, 2026-11-25: in the Mac app the pixel cursors "stick"). The first
+            // theory was tao's cursor rect fighting WebKit's, so cursor rects are off for this
+            // window - harmless, but it was not the cause: wry makes its own view the window's
+            // content, and tao's isn't in it. The probe (cursor_probe.rs, 2026-11-30) found
+            // WebKit failing to put up the pixel cursors the page asked for, so the app puts up
+            // the page's cursor itself (page_cursor.rs).
             #[cfg(target_os = "macos")]
             if let Ok(ns_window) = _window.ns_window() {
                 // SAFETY: `ns_window` is this live window's NSWindow, and `setup` runs on the
                 // main thread, where AppKit wants it called.
                 let ns_window = unsafe { &*(ns_window as *const objc2_app_kit::NSWindow) };
                 ns_window.disableCursorRects();
+                // The cursor proper is the page's, put up by the app (page_cursor.rs); the probe,
+                // installed after, wraps it to log what is put up.
+                page_cursor::install();
+                cursor_probe::start(app.handle().clone(), ns_window as *const _ as usize);
             }
             // The phone's boot (above): on a thread of its own while the main thread draws the
             // starting page, which then becomes the node's page - or, if the node won't start,

@@ -14,8 +14,10 @@
 
 export const START_DICE = 4;
 export const MOST_DICE = 7;
-/// The most dice a hand holds in one cycle, with the temporary ones a daily special lends.
-export const MOST_HAND = 9;
+/// The most dice a hand holds in one cycle, with the temporary ones a daily special lends. Eight
+/// (Curtis, 2026-11-30: it was nine, and a phone's dice bar shows eight - past that a die is out of
+/// sight, and a game that needs it can't go on), and every way to add a die asks for room.
+export const MOST_HAND = 8;
 /// The fewest dice a player may be left owning: a die is destroyed only above this.
 export const FEWEST_DICE = 3;
 /// What three of a kind may win at the day's gamble: this, or nothing.
@@ -284,7 +286,8 @@ export function can(state, id, picked) {
             return absent(state).length > 0;
         case 'buy-die':
         case 'run-die':
-            return state.count < MOST_DICE;
+            // A die kept is thrown into this cycle's hand too, so it needs room there as well.
+            return state.count < MOST_DICE && state.hand.length < MOST_HAND;
         case 'temp-dice':
         case 'split':
             return state.hand.length < MOST_HAND;

@@ -30187,3 +30187,56 @@ tree's row actions, a saved feed's forget, and a toast's close. Each now centres
 its icon in its own rule. The floor rule itself was left alone, because centring
 there would also centre the full-width row buttons (note rows, menu items) that
 are meant to stay left-aligned.
+
+## The Mac app puts up the page's cursor itself (2026-11-30)
+
+Curtis: in the Mac app the pixel cursors still stuck in 0.7.8 (the arrow, a hand
+or the text bar held while the page under the mouse asked for another), worse
+the longer the app had been open and not always cured by leaving the window and
+coming back. The 11-25 fix (cursor rects off) aimed at tao's view, which turns
+out not to be in the window at all: wry makes its own view the content.
+
+A probe (desktop/src/cursor_probe.rs, only with `RINGTOME_CURSOR_PROBE=1`)
+settled it over five runs. It read the five checks WebKit makes before setting a
+cursor in the app's process, the app's cursor beside the screen's, the page's
+own reading of the cursor under the mouse (reported through the node's request
+log), and every `[NSCursor set]`. The page always named the right cursor, and
+WebKit's checks never refused one, but WebKit did not put them up: the pixel
+arrow not once in thirty asks, and for five seconds at a time nothing at all. An
+image cursor crosses from WebKit's page process to the app as a bitmap drawn
+afresh on every mouse move, and one that can't be made crosses as no cursor,
+which sets nothing and says nothing. Safari has a milder form (WebKit bug
+270386, open since 2024); tauri-apps/tauri#16593 is the same trouble in another
+app, where setting the cursor through Tauri's API alone didn't hold.
+
+So on the Mac the page names its cursor and the app puts it up
+(desktop/src/page_cursor.rs). The window's startup script reads which
+`--cursor-*` token the element under the mouse wears, known by its picture, and
+calls the app's one command, `page_cursor`, when that changes, or with nothing
+when the mouse leaves the page. The app puts up that cursor from pictures made
+once at launch. `[NSCursor set]` is wrapped so that while the page owns the
+cursor, the app is active and no button is held, anything else put up (WebKit's,
+AppKit's on activation) becomes the page's. The pictures and hotspots come from
+node/tools/cursors.mjs, which now also writes desktop/src/cursor_table.rs beside
+the stylesheet's tokens. The command is declared in desktop/build.rs and granted
+at launch to the node's own origin and nothing else. The stylesheets don't
+change: the web and the other apps keep their cursors as they were.
+
+Unit tests: every pixel cursor becomes a 16-point cursor with its hotspot, and
+the wrapper passes everything through while the page owns no cursor. The page
+script, run in Node against the real tokens, names each cursor right (rotate and
+crosshair told apart by picture) and hands back on leaving the page. Clippy
+clean; `just ui-check` green. Not yet seen in the app, because the installed app
+was running and a second launch hands off to it. To look at: links, buttons,
+text, the drawing's grips and rotate, window edges and the title bar, a native
+drag, and a long session.
+
+## Wordaga: eight dice in a hand at most (2026-11-30)
+
+Curtis: on a phone, past eight dice the dice bar shows no more, and a die out of
+sight can soft-lock a game. A hand could reach nine with dice lent by a 2 or a
+split 6, and ten by then buying or running a die, which checked only the seven a
+player may own, not the hand's room. `MOST_HAND` is now 8, and buying or running
+a die asks for room in the hand as lending and splitting already did. The help
+line reads the constant, so it says eight. The rules' tests now cover a full
+hand for all four ways to add a die; 33 passing, `just ui-check` green.

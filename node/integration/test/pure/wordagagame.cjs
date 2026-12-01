@@ -141,6 +141,13 @@ describe("Wordaga's rules", () => {
         assert.equal(G.priceOf(start, 'earn'), 0);
         const full = dealt('neon', [2, 2, 2, 2, 2, 2, 2], { apostrophes: 6 });
         assert.equal(G.can(full, 'buy-die', [0, 1]), false);
+        // Six owned and two lent: a seventh would be a ninth die in the hand.
+        const crowded = dealt('neon', [2, 2, 1, 1, 1, 1, 1, 1], { apostrophes: 10, count: 6 });
+        assert.equal(G.can(crowded, 'buy-die', [0, 1]), false, 'no room in the hand');
+        assert.equal(
+            G.can({ ...crowded, hand: crowded.hand.slice(0, 7) }, 'buy-die', [0, 1]),
+            true,
+        );
     });
 
     it('tests a vowel for three of a kind', () => {
@@ -341,9 +348,12 @@ describe("Wordaga's daily specials", () => {
         assert.equal(g.apostrophes, 0);
         const full = withSpecial('run-die', 'neon', [1, 2, 3, 4, 6, 6, 6]);
         assert.equal(G.can(full, 'run-die', [0, 1, 2, 3]), false, 'seven is the most');
+        // Six owned and two lent: the hand is full, so a seventh can't be thrown into it.
+        const crowded = withSpecial('run-die', 'neon', [1, 2, 3, 4, 6, 6, 6, 6], { count: 6 });
+        assert.equal(G.can(crowded, 'run-die', [0, 1, 2, 3]), false, 'no room in the hand');
     });
 
-    it('a 2 lends two dice for the cycle, to nine in a hand, and they are gone the next', () => {
+    it('a 2 lends two dice for the cycle, to eight in a hand, and they are gone the next', () => {
         let g = withSpecial('temp-dice', 'neon', [2, 5, 5, 5]);
         assert.equal(G.can(g, 'temp-dice', [1]), false, 'a 2 and nothing else');
         g = G.play(g, 'temp-dice', [0]);
@@ -355,13 +365,13 @@ describe("Wordaga's daily specials", () => {
         );
         const next = G.pass(G.play(g, 'earn', [1, 2, 3, 4, 5]));
         assert.equal(next.hand.length, 4, 'the next cycle throws only the dice owned');
-        const crowded = withSpecial('temp-dice', 'neon', [2, 1, 1, 1, 1, 1, 1, 1], { count: 7 });
+        const crowded = withSpecial('temp-dice', 'neon', [2, 1, 1, 1, 1, 1, 1], { count: 7 });
         assert.equal(
             G.play(crowded, 'temp-dice', [0]).hand.length,
-            9,
+            8,
             'one, where two will not fit',
         );
-        const full = withSpecial('temp-dice', 'neon', [2, 1, 1, 1, 1, 1, 1, 1, 1], { count: 7 });
+        const full = withSpecial('temp-dice', 'neon', [2, 1, 1, 1, 1, 1, 1, 1], { count: 7 });
         assert.equal(G.can(full, 'temp-dice', [0]), false);
         // A lent die thrown again is still lent.
         const again = G.play(g, 'reroll', [1], [4]);
@@ -547,7 +557,7 @@ describe("Wordaga's daily specials", () => {
         assert.equal(g.count, 4, 'not owned');
         const next = G.pass(G.play(g, 'earn', [0, 1, 2, 3, 4]));
         assert.equal(next.hand.length, 4, 'gone the next cycle');
-        const full = withSpecial('split', 'neon', [6, 1, 1, 1, 1, 1, 1, 1, 1], { count: 7 });
+        const full = withSpecial('split', 'neon', [6, 1, 1, 1, 1, 1, 1, 1], { count: 7 });
         assert.equal(G.can(full, 'split', [0]), false, 'no room in the hand');
     });
 });
