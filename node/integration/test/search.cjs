@@ -93,6 +93,46 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
             );
         });
 
+        it('a quoted phrase finds its words side by side and in order, on the feed and on a page (2026-12-02)', async () => {
+            const q = (s) => encodeURIComponent(s);
+            assert.deepEqual(
+                ids(
+                    await (
+                        await ada(`api/identity/${adaRoot}/feed?q=${q('overnight rose')}`)
+                    ).json(),
+                ),
+                [bread],
+                'unquoted, both words anywhere',
+            );
+            assert.deepEqual(
+                ids(
+                    await (
+                        await ada(`api/identity/${adaRoot}/feed?q=${q('"overnight rose"')}`)
+                    ).json(),
+                ),
+                [],
+                'quoted, in that order or not at all',
+            );
+            assert.deepEqual(
+                ids(
+                    await (
+                        await ada(`api/identity/${adaRoot}/feed?q=${q('"rose overnight" crust')}`)
+                    ).json(),
+                ),
+                [bread],
+                'a phrase and a word',
+            );
+            assert.deepEqual(
+                ids(
+                    await (
+                        await ada(`api/id/${adaRoot}/posts?q=${q('“the canal”')}&as=${adaRoot}`)
+                    ).json(),
+                ),
+                [ride],
+                "a phone's curly quotes, on a person's page",
+            );
+        });
+
         it("a follower's feed on another node finds the words once they have arrived, and never the sealed post", async () => {
             let found = [];
             for (let i = 0; i < 20 && found.length === 0; i++) {

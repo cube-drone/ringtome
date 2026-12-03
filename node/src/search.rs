@@ -17,6 +17,14 @@
 //! words nobody has read, and the bodies sweep brings the words when it brings them.
 //!
 //! Matching is prefix-by-token, every term required: "sour bread" finds "sourdough bread".
+//! A quoted phrase (2026-12-02, Curtis: "the who" is two words nearly every post has, and the
+//! phrase five posts have) is asked of a second index, `post_pairs`: every two words that stand
+//! side by side in a post, in order. A phrase needs each of its pairs, word for word - so a
+//! phrase is a lookup however common its words are. Two pairs of a longer phrase met apart in
+//! one post count as the phrase; the index has no positions, and that miss is rare.
+//!
+//! Web addresses are not words (2026-12-02, Curtis: "HTTP status codes" found every post with a
+//! link): an address in a post's text is indexed as its site's name alone (`without_addresses`).
 //!
 //! Sealed posts (2026-09-07, the NEXT_STEPS residual): a trusted-only body opens with the
 //! post key the node holds in its key memo - the author's own at mint, a trusted reader's
@@ -45,12 +53,109 @@ pub fn terms(query: &str) -> Vec<String> {
     out.into_iter().collect()
 }
 
-/// The token bag for a title and a body, space-joined and sorted.
+/// The quote marks a phrase stands between: straight, and the curly ones a phone types for them.
+const QUOTES: [char; 4] = ['"', '\u{201C}', '\u{201D}', '\u{201E}'];
+
+/// A query read the way a search box is (2026-12-02): every word required, and each quoted
+/// phrase's words side by side in order. The terms are every word, the phrases' too, so the
+/// word index still narrows; the pairs are each phrase's adjacent words, "the who". A quote left
+/// open runs to the end of the query. A phrase of one word is that word.
+pub fn query_words(query: &str) -> (Vec<String>, Vec<String>) {
+    let mut pairs = std::collections::BTreeSet::new();
+    for (i, part) in query.split(QUOTES).enumerate() {
+        if i % 2 == 1 {
+            pairs.extend(pairs_in(part));
+        }
+    }
+    (terms(query), pairs.into_iter().collect())
+}
+
+/// A text's words in order, by the index's rule (`tokenize_into`): lowercase alphanumeric runs of
+/// 2..=32 characters. A word too short or too long is skipped in a post and a query alike, so the
+/// pairs either side of it still meet.
+fn words_in_order(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|run| (2..=32).contains(&run.chars().count()))
+        .map(str::to_lowercase)
+}
+
+/// Every two words side by side in a text, space-joined.
+fn pairs_in(text: &str) -> std::collections::BTreeSet<String> {
+    let words: Vec<String> = words_in_order(text).collect();
+    words.windows(2).map(|w| format!("{} {}", w[0], w[1])).collect()
+}
+
+/// A post's pairs: its title's and its body's, never one across the two. Addresses go as in
+/// `tokens_of`.
+pub fn pairs_of(title: &str, body: &str) -> std::collections::BTreeSet<String> {
+    let mut out = pairs_in(&without_addresses(title));
+    out.extend(pairs_in(&without_addresses(body)));
+    out
+}
+
+/// The token bag for a title and a body, space-joined and sorted. Web addresses go first.
 pub fn tokens_of(title: &str, body: &str) -> String {
     let mut out = std::collections::BTreeSet::new();
-    crate::record::documents::tokenize_into(title, &mut out);
-    crate::record::documents::tokenize_into(body, &mut out);
+    crate::record::documents::tokenize_into(&without_addresses(title), &mut out);
+    crate::record::documents::tokenize_into(&without_addresses(body), &mut out);
     out.into_iter().collect::<Vec<_>>().join(" ")
+}
+
+/// A text with each web address (`http://`, `https://`, or `www.` at the start of a word) put
+/// down to its site's name: the host's labels less `www` and the last, so
+/// `https://www.example.org/a/b` is "example". A link's own words, `[these](...)`, stay. The
+/// address runs to a space or a bracket or quote that closes it, and gives back the punctuation
+/// that ends a sentence after it.
+pub fn without_addresses(text: &str) -> std::borrow::Cow<'_, str> {
+    let lower = text.to_ascii_lowercase();
+    if !lower.contains("://") && !lower.contains("www.") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut kept = 0;
+    let mut i = 0;
+    while i < text.len() {
+        let word_start = text[..i].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+        let rest = &lower[i..];
+        let host_at = if !word_start {
+            None
+        } else if rest.starts_with("https://") {
+            Some(i + 8)
+        } else if rest.starts_with("http://") {
+            Some(i + 7)
+        } else if rest.starts_with("www.") {
+            Some(i)
+        } else {
+            None
+        };
+        let Some(host_at) = host_at else {
+            i += text[i..].chars().next().map_or(1, char::len_utf8);
+            continue;
+        };
+        let mut end = text[i..]
+            .find(|c: char| c.is_whitespace() || "()[]<>\"'".contains(c))
+            .map_or(text.len(), |n| i + n);
+        while end > host_at && text[..end].ends_with(['.', ',', ';', ':', '!', '?']) {
+            end -= 1;
+        }
+        let address = &lower[host_at.min(end)..end];
+        let host = address.split(['/', '?', '#', ':']).next().unwrap_or("");
+        let mut labels: Vec<&str> = host.split('.').filter(|l| !l.is_empty()).collect();
+        if labels.first() == Some(&"www") {
+            labels.remove(0);
+        }
+        if labels.len() > 1 {
+            labels.pop();
+        }
+        out.push_str(&text[kept..i]);
+        out.push(' ');
+        out.push_str(&labels.join(" "));
+        out.push(' ');
+        kept = end;
+        i = end.max(i + 1);
+    }
+    out.push_str(&text[kept..]);
+    std::borrow::Cow::Owned(out)
 }
 
 /// How many distinct words a post's index entry holds - 0 for a post not indexed (yet): the oats'
@@ -83,6 +188,8 @@ pub fn hits(tokens: &str, terms: &[String]) -> bool {
 #[derive(Default, Debug, Clone)]
 pub struct Narrow {
     pub terms: Vec<String>,
+    /// The quoted phrases' adjacent words, "the who" (`query_words`): each must stand in the post.
+    pub pairs: Vec<String>,
     pub buckets: Vec<String>,
     pub tags: Vec<String>,
     /// The kind row (2026-09-08): `post`, `reply`, `rebroadcast`, `book`, `room`.
@@ -137,7 +244,8 @@ pub fn kind_counts<'a>(kinds: impl Iterator<Item = &'a str>) -> Vec<(String, i64
 
 impl Narrow {
     pub fn parse(raw_query: Option<&str>, q: Option<&str>) -> Self {
-        let mut n = Narrow { terms: terms(q.unwrap_or("")), ..Default::default() };
+        let (terms, pairs) = query_words(q.unwrap_or(""));
+        let mut n = Narrow { terms, pairs, ..Default::default() };
         for (k, v) in url::form_urlencoded::parse(raw_query.unwrap_or("").as_bytes()) {
             let v = v.trim();
             if v.is_empty() {
@@ -275,15 +383,16 @@ async fn body_facts(state: &AppState, author_hex: &str, doc_id: &[u8; 16]) -> Op
     })
 }
 
-/// A post's kept bag: its stamp, its words, and whether - a book's - it carries the pages' words.
+/// A post's kept bag: its stamp, its words, whether - a book's - it carries the pages' words, and
+/// whether its pairs are kept (node rung 0131).
 async fn stored(
     node_db: &Db,
     author_hex: &str,
     doc_hex: &str,
-) -> Result<Option<(i64, String, i64)>> {
+) -> Result<Option<(i64, String, i64, i64)>> {
     node_db
         .fetch_optional(
-            "SELECT updated_ms, tokens, pages FROM post_search WHERE author_root = ?1 AND doc_id = ?2",
+            "SELECT updated_ms, tokens, pages, pairs FROM post_search WHERE author_root = ?1 AND doc_id = ?2",
             (author_hex, doc_hex),
         )
         .await
@@ -295,20 +404,25 @@ async fn stored(
 /// the title. `budget` is the caller's remaining allowance of body reads.
 async fn bag_for(state: &AppState, c: &Candidate, budget: &mut usize) -> Result<Option<String>> {
     let kept = stored(&state.node_db, &c.author_root, &c.doc_hex).await?;
-    if let Some((stamp, tokens, pages)) = &kept {
-        // A book's bag from before it carried its pages is read again (node rung 0077).
-        if *stamp == c.updated_ms && (c.kind != "book" || *pages == 1) {
+    if let Some((stamp, tokens, pages, pairs)) = &kept {
+        // A book's bag from before it carried its pages is read again (node rung 0077), and a bag
+        // from before pairs were kept (node rung 0131).
+        if *stamp == c.updated_ms && (c.kind != "book" || *pages == 1) && *pairs == 1 {
             return Ok(Some(tokens.clone()));
         }
     }
+    // A bag current but for what a rung added still has the post's words: it answers until the
+    // body is read again, rather than the title alone.
+    let never = kept.is_none();
+    let standing = kept.filter(|k| k.0 == c.updated_ms && k.0 != 0).map(|k| k.1);
     // Never indexed: the title's words go in at once, stamped 0 so the body's still wanted - a
     // search finds the post by its title until its words are read (2026-09-28: the index is what a
     // search asks now, so a post not in it is a post no search finds).
-    if kept.is_none() {
-        keep_bag(&state.node_db, c, 0, &tokens_of(&c.title, "")).await?;
+    if never {
+        keep_bag(&state.node_db, c, 0, &tokens_of(&c.title, ""), &pairs_of(&c.title, "")).await?;
     }
     if *budget == 0 {
-        return Ok(None);
+        return Ok(standing);
     }
     // A followed feed's item: its words are in the feed reader's cache, not a blob.
     if let Some(words) =
@@ -316,26 +430,26 @@ async fn bag_for(state: &AppState, c: &Candidate, budget: &mut usize) -> Result<
     {
         *budget -= 1;
         let tokens = tokens_of(&c.title, &words);
-        keep_bag(&state.node_db, c, c.updated_ms, &tokens).await?;
+        keep_bag(&state.node_db, c, c.updated_ms, &tokens, &pairs_of(&c.title, &words)).await?;
         return Ok(Some(tokens));
     }
-    let Ok(raw) = hex::decode(&c.doc_hex) else { return Ok(None) };
-    let Ok(doc_id) = <[u8; 16]>::try_from(raw.as_slice()) else { return Ok(None) };
+    let Ok(raw) = hex::decode(&c.doc_hex) else { return Ok(standing) };
+    let Ok(doc_id) = <[u8; 16]>::try_from(raw.as_slice()) else { return Ok(standing) };
     let Some(BodyFacts { file_hash: hash, format, trusted_only, sealed_title }) =
         body_facts(state, &c.author_root, &doc_id).await
     else {
-        return Ok(None);
+        return Ok(standing);
     };
     let blob = iroh_blobs::Hash::from_bytes(hash);
     if !state.files.has(blob).await {
-        return Ok(None);
+        return Ok(standing);
     }
     // A sealed body needs the post key the node holds; without it, the title stands and
     // nothing is stored (the key may arrive later, and the stamp would not move).
     let key = if trusted_only {
         match crate::postkeys::lookup(&state.node_db, &c.author_root, &c.doc_hex).await? {
             Some(k) => Some(k),
-            None => return Ok(None),
+            None => return Ok(standing),
         }
     } else {
         None
@@ -383,7 +497,7 @@ async fn bag_for(state: &AppState, c: &Candidate, budget: &mut usize) -> Result<
         _ => c.title.clone(),
     };
     let tokens = tokens_of(&title, &body);
-    keep_bag(&state.node_db, c, c.updated_ms, &tokens).await?;
+    keep_bag(&state.node_db, c, c.updated_ms, &tokens, &pairs_of(&title, &body)).await?;
     if format == crate::record::documents::Format::Book {
         state
             .node_db
@@ -507,12 +621,19 @@ fn pages_in_order(node: &serde_json::Value) -> Vec<(String, String)> {
     out
 }
 
-/// Keep one post's word bag, stamped (0 for a title alone), and its terms - the inverted index a
-/// search reads (node rung 0059): the post's old terms go and its new ones come, together.
-async fn keep_bag(db: &Db, c: &Candidate, stamp: i64, tokens: &str) -> Result<()> {
+/// Keep one post's word bag, stamped (0 for a title alone), its terms - the inverted index a
+/// search reads (node rung 0059) - and its pairs (rung 0131): the post's old terms and pairs go
+/// and its new ones come, together.
+async fn keep_bag(
+    db: &Db,
+    c: &Candidate,
+    stamp: i64,
+    tokens: &str,
+    pairs: &std::collections::BTreeSet<String>,
+) -> Result<()> {
     db.execute(
-        "INSERT INTO post_search (author_root, doc_id, updated_ms, tokens) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(author_root, doc_id) DO UPDATE SET updated_ms = excluded.updated_ms, tokens = excluded.tokens",
+        "INSERT INTO post_search (author_root, doc_id, updated_ms, tokens, pairs) VALUES (?1, ?2, ?3, ?4, 1)
+         ON CONFLICT(author_root, doc_id) DO UPDATE SET updated_ms = excluded.updated_ms, tokens = excluded.tokens, pairs = 1",
         (c.author_root.as_str(), c.doc_hex.as_str(), stamp, tokens),
     )
     .await
@@ -543,23 +664,80 @@ async fn keep_bag(db: &Db, c: &Candidate, stamp: i64, tokens: &str) -> Result<()
         .await
         .context("writing a post's terms")?;
     }
+    db.execute(
+        "DELETE FROM post_pairs WHERE author_root = ?1 AND doc_id = ?2",
+        (c.author_root.as_str(), c.doc_hex.as_str()),
+    )
+    .await
+    .context("clearing a post's pairs")?;
+    let pairs: Vec<&String> = pairs.iter().collect();
+    for chunk in pairs.chunks(200) {
+        let rows = chunk.iter().map(|_| "(?, ?, ?)").collect::<Vec<_>>().join(", ");
+        let params: Vec<turso::Value> = chunk
+            .iter()
+            .flat_map(|p| {
+                [
+                    turso::Value::Text(p.to_string()),
+                    turso::Value::Text(c.author_root.clone()),
+                    turso::Value::Text(c.doc_hex.clone()),
+                ]
+            })
+            .collect();
+        db.execute(
+            &format!("INSERT OR IGNORE INTO post_pairs (pair, author_root, doc_id) VALUES {rows}"),
+            turso::params_from_iter(params),
+        )
+        .await
+        .context("writing a post's pairs")?;
+    }
     Ok(())
 }
 
-/// The posts whose words hold every one of `terms` (each a prefix of some word - `hits`' rule),
-/// off the inverted index - when the rarest term names at most `cap` posts; `None` when every
-/// term is commoner than that, and walking the feed newest first is the cheaper road. Node-wide:
-/// the caller meets it with the reader's journal.
+/// Whether one post holds every one of `pairs`, off the pair index.
+async fn has_pairs(db: &Db, author_root: &str, doc_id: &str, pairs: &[String]) -> Result<bool> {
+    for p in pairs {
+        let hit: Option<(i64,)> = db
+            .fetch_optional(
+                "SELECT 1 FROM post_pairs WHERE pair = ?1 AND author_root = ?2 AND doc_id = ?3",
+                (p.as_str(), author_root, doc_id),
+            )
+            .await
+            .context("asking a post for a pair")?;
+        if hit.is_none() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The posts whose words hold every one of `terms` (each a prefix of some word - `hits`' rule)
+/// and every one of `pairs` (word for word), off the inverted indexes - when the rarest term or
+/// pair names at most `cap` posts; `None` when every one is commoner than that, and walking the
+/// feed newest first is the cheaper road. Node-wide: the caller meets it with the reader's journal.
 pub async fn posts_with_terms(
     db: &Db,
     terms: &[String],
+    pairs: &[String],
     cap: usize,
 ) -> Result<Option<std::collections::HashSet<(String, String)>>> {
-    if terms.is_empty() {
+    if terms.is_empty() && pairs.is_empty() {
         return Ok(None);
     }
-    // The rarest term first: each counted up to cap + 1, off the index's range.
+    // The rarest term or pair first: each counted up to cap + 1, off the index's range. A phrase's
+    // pair is nearly always the rarest - "the who" beside "the" and "who".
     let mut rarest: Option<(usize, Vec<(String, String)>)> = None;
+    for p in pairs {
+        let posts: Vec<(String, String)> = db
+            .fetch_all(
+                "SELECT author_root, doc_id FROM post_pairs WHERE pair = ?1 LIMIT ?2",
+                (p.as_str(), cap as i64 + 1),
+            )
+            .await
+            .context("reading a pair's posts")?;
+        if posts.len() <= cap && rarest.as_ref().is_none_or(|(n, _)| posts.len() < *n) {
+            rarest = Some((posts.len(), posts));
+        }
+    }
     for t in terms {
         let hi = format!("{t}\u{10FFFF}");
         let posts: Vec<(String, String)> = db
@@ -589,6 +767,9 @@ pub async fn posts_with_terms(
             if hit.is_none() {
                 continue 'post;
             }
+        }
+        if !has_pairs(db, &a, &d, pairs).await? {
+            continue 'post;
         }
         out.insert((a, d));
     }
@@ -675,7 +856,10 @@ async fn admitted(
                 None => tokens_of(&c.title, ""),
             }
         };
-        if hits(&bag, &narrow.terms) {
+        if hits(&bag, &narrow.terms)
+            && (narrow.pairs.is_empty()
+                || has_pairs(&state.node_db, &c.author_root, &c.doc_hex, &narrow.pairs).await?)
+        {
             out.push(i);
             if out.len() >= cap {
                 break;
@@ -1110,6 +1294,10 @@ pub async fn forget_author(node_db: &Db, author_hex: &str) -> Result<()> {
         .execute("DELETE FROM post_terms WHERE author_root = ?1", (author_hex,))
         .await
         .context("forgetting an author's terms")?;
+    node_db
+        .execute("DELETE FROM post_pairs WHERE author_root = ?1", (author_hex,))
+        .await
+        .context("forgetting an author's pairs")?;
     Ok(())
 }
 
@@ -1134,13 +1322,33 @@ mod tests {
     async fn terms_find_posts_by_prefix_and_all_of_them() {
         let db = crate::db::test_node_db().await;
         let (loaf, bagel, ride) = ("11".repeat(16), "22".repeat(16), "33".repeat(16));
-        keep_bag(&db, &cand(&loaf, "Loaf"), 1, &tokens_of("Loaf", "a sourdough bread loaf"))
-            .await
-            .unwrap();
-        keep_bag(&db, &cand(&bagel, "Bagels"), 1, &tokens_of("Bagels", "boiled bread"))
-            .await
-            .unwrap();
-        keep_bag(&db, &cand(&ride, "Ride"), 1, &tokens_of("Ride", "a canal ride")).await.unwrap();
+        keep_bag(
+            &db,
+            &cand(&loaf, "Loaf"),
+            1,
+            &tokens_of("Loaf", "a sourdough bread loaf"),
+            &pairs_of("Loaf", "a sourdough bread loaf"),
+        )
+        .await
+        .unwrap();
+        keep_bag(
+            &db,
+            &cand(&bagel, "Bagels"),
+            1,
+            &tokens_of("Bagels", "boiled bread"),
+            &pairs_of("Bagels", "boiled bread"),
+        )
+        .await
+        .unwrap();
+        keep_bag(
+            &db,
+            &cand(&ride, "Ride"),
+            1,
+            &tokens_of("Ride", "a canal ride"),
+            &pairs_of("Ride", "a canal ride"),
+        )
+        .await
+        .unwrap();
         let docs = |found: Option<std::collections::HashSet<(String, String)>>| {
             let mut v: Vec<String> = found.expect("a set").into_iter().map(|(_, d)| d).collect();
             v.sort();
@@ -1149,7 +1357,7 @@ mod tests {
         let find = |t: &[&str], cap| {
             let db = db.clone();
             let terms: Vec<String> = t.iter().map(|s| s.to_string()).collect();
-            async move { posts_with_terms(&db, &terms, cap).await.unwrap() }
+            async move { posts_with_terms(&db, &terms, &[], cap).await.unwrap() }
         };
         assert_eq!(docs(find(&["sour"], 10).await), vec![loaf.clone()], "a prefix");
         assert_eq!(docs(find(&["bread"], 10).await), [loaf.clone(), bagel.clone()]);
@@ -1164,9 +1372,84 @@ mod tests {
             vec![loaf.clone()],
             "the rarer term names the set"
         );
-        keep_bag(&db, &cand(&loaf, "Loaf"), 2, &tokens_of("Loaf", "rye now")).await.unwrap();
+        keep_bag(
+            &db,
+            &cand(&loaf, "Loaf"),
+            2,
+            &tokens_of("Loaf", "rye now"),
+            &pairs_of("Loaf", "rye now"),
+        )
+        .await
+        .unwrap();
         assert!(docs(find(&["sour"], 10).await).is_empty(), "indexed again, the old words go");
         assert_eq!(docs(find(&["rye"], 10).await), vec![loaf.clone()]);
+    }
+
+    /// Quoted phrases (2026-12-02): "the who" names the few posts with the words side by side,
+    /// however many have both; a longer phrase needs each of its pairs; words outside the quotes
+    /// stay prefixes, and every word is still a term.
+    #[tokio::test]
+    async fn a_phrase_is_its_pairs() {
+        let db = crate::db::test_node_db().await;
+        let (band, owl, tour) = ("11".repeat(16), "22".repeat(16), "33".repeat(16));
+        let keep = |doc: &str, title: &'static str, body: &'static str| {
+            let (db, doc) = (db.clone(), doc.to_string());
+            async move {
+                let c = cand(&doc, title);
+                keep_bag(&db, &c, 1, &tokens_of(title, body), &pairs_of(title, body)).await.unwrap()
+            }
+        };
+        keep(&band, "Records", "I saw the Who at the Rainbow in 1971.").await;
+        keep(&owl, "Owls", "Who is the owl? The owl knows who.").await;
+        keep(&tour, "Tour", "HTTP status codes, and the who of them.").await;
+        let find = |q: &'static str| {
+            let db = db.clone();
+            async move {
+                let (terms, pairs) = query_words(q);
+                let mut v: Vec<String> = posts_with_terms(&db, &terms, &pairs, 10)
+                    .await
+                    .unwrap()
+                    .expect("a set")
+                    .into_iter()
+                    .map(|(_, d)| d)
+                    .collect();
+                v.sort();
+                v
+            }
+        };
+        assert_eq!(find("the who").await, [band.clone(), owl.clone(), tour.clone()], "both words");
+        assert_eq!(find("\"the who\"").await, [band.clone(), tour.clone()], "side by side");
+        assert_eq!(find("\u{201C}the who\u{201D} rain").await, vec![band.clone()], "curly quotes");
+        assert_eq!(find("\"http status codes\"").await, vec![tour.clone()], "every pair");
+        assert!(find("\"status http\"").await.is_empty(), "in order");
+        assert!(find("\"the owl knows who").await.contains(&owl), "a quote left open");
+        assert_eq!(
+            query_words("\"The Who\" rain"),
+            (
+                vec!["rain".to_string(), "the".to_string(), "who".to_string()],
+                vec!["the who".to_string()]
+            )
+        );
+        assert_eq!(query_words("\"who\"").1, Vec::<String>::new(), "a phrase of one word");
+    }
+
+    /// An address is its site's name; a link's own words stay; a sentence's end stays outside.
+    #[test]
+    fn addresses_are_their_sites_names() {
+        let bag = tokens_of(
+            "Links",
+            "See https://www.example.org/http/status?x=1, and [the codes](http://mdn.dev/docs). \
+             Also www.horses.co.uk/page.",
+        );
+        for gone in ["https", "http", "www", "org", "status", "docs", "dev", "page", "uk"] {
+            assert!(!bag.split(' ').any(|w| w == gone), "{gone} is in {bag}");
+        }
+        for kept in ["example", "codes", "mdn", "horses", "co", "see", "also"] {
+            assert!(bag.split(' ').any(|w| w == kept), "{kept} is not in {bag}");
+        }
+        assert_eq!(without_addresses("no links here"), "no links here");
+        assert!(tokens_of("", "wwwhat thwww.").contains("wwwhat"), "only at a word's start");
+        assert!(pairs_of("", "go to https://a.example.com/x now").contains("example now"));
     }
 
     /// The term read is a range scan of the index, never the table.

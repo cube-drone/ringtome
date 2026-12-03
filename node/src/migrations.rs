@@ -534,6 +534,12 @@ pub const NODE: &[Rung] = &[
         sql: include_str!("../migrations/node/0130_group_heard.sql"),
         refold: &[],
     },
+    Rung {
+        version: 131,
+        name: "0131_search_pairs.sql",
+        sql: include_str!("../migrations/node/0131_search_pairs.sql"),
+        refold: &[],
+    },
 ];
 
 /// The ladder for the per-user databases (`data/users/<root>.db`).

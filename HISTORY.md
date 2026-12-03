@@ -30249,3 +30249,31 @@ dice bar (`.wordaga-dice`) now wraps, so any die that doesn't fit its row goes
 on to the next. Each die still spills in from the left along its own row, inside
 the tray's clip. `MOST_HAND` is 12, and the help line follows the constant. The
 full-hand tests are written at twelve; `just ui-check` green.
+
+## Search: quoted phrases, and web addresses aren't words (2026-12-02)
+
+Curtis searched for HTTP Status Codes and it felt like the box did nothing:
+"http" is in every post with a link. Two changes in `node/src/search.rs`:
+
+- **Quoted phrases.** `"the who"` finds the words side by side and in order.
+  Unquoted words still each match the start of a word, all of them required;
+  `["amazon wingledingle" jingleberry]` is the phrase and the word. A phone's
+  curly quotes count, and a quote left open runs to the end. Curtis's worry was
+  a phrase of common words: "the" and "who" are in nearly every post, and
+  reading them one by one under the 400-body budget would miss the five that
+  matter. So phrases have an index of their own: node rung 0131 adds
+  `post_pairs`, every two adjacent words of a post, and a phrase needs each of
+  its pairs. "the who" is one lookup, however common its words. A longer phrase
+  whose pairs occur apart in one post counts as a match; the index keeps no
+  positions, and that case is rare.
+- **Web addresses.** An address in a post (`http://`, `https://`, or `www.` at a
+  word's start) is indexed as its site's name alone, `example` for
+  `https://www.example.org/a/b`; a link's own words stay. Private notes' search
+  is unchanged.
+
+Every bag from before the rung is read again as the backlog walk or a search
+meets it, and its old words answer until then. A phrase finds a post only once
+it has been read again. Tests: `a_phrase_is_its_pairs` and
+`addresses_are_their_sites_names` in search.rs, and a phrase claim in the search
+acceptance file. `cargo test -p ringtome-node` passes 769; the search and facets
+areas pass 18.

@@ -2515,12 +2515,14 @@ async fn feed_labels_answer(
     if !narrow.terms.is_empty() {
         crate::search::index_head(&state, &root).await.map_err(AppError::Internal)?;
     }
-    if let Some(found) = crate::search::posts_with_terms(&state.node_db, &narrow.terms, 5000)
-        .await
-        .map_err(AppError::Internal)?
+    if let Some(found) =
+        crate::search::posts_with_terms(&state.node_db, &narrow.terms, &narrow.pairs, 5000)
+            .await
+            .map_err(AppError::Internal)?
     {
         rows.retain(|r| found.contains(&(r.author_root.clone(), r.doc_id.clone())));
         narrow.terms.clear();
+        narrow.pairs.clear();
     }
     // The groups row (Curtis, 2026-10-16): each group's posts in the window, counted before the
     // group picks narrow the rows - a group row lists the groups to pick from - and then the
@@ -2555,7 +2557,11 @@ async fn feed_labels_answer(
     let known = crate::annotations::for_journal_since(&state, &root, since)
         .await
         .map_err(AppError::Internal)?;
-    let unpicked = crate::search::Narrow { terms: narrow.terms.clone(), ..Default::default() };
+    let unpicked = crate::search::Narrow {
+        terms: narrow.terms.clone(),
+        pairs: narrow.pairs.clone(),
+        ..Default::default()
+    };
     let whole = crate::search::facets_json_with(
         &state,
         &candidates,
@@ -3207,7 +3213,7 @@ async fn narrowed_public(
         crate::search::index_head(state, root).await.map_err(AppError::Internal)?;
     }
     let mut sets: Vec<std::collections::HashSet<(String, String)>> = Vec::new();
-    if let Some(found) = crate::search::posts_with_terms(db, &narrow.terms, SET_CAP)
+    if let Some(found) = crate::search::posts_with_terms(db, &narrow.terms, &narrow.pairs, SET_CAP)
         .await
         .map_err(AppError::Internal)?
     {
