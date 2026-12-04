@@ -50,17 +50,17 @@ const WhatToDoNow = () => html`<div class="quarantine-now">
     <h3>${t('quarantine.what-to-do-now', 'What to do now')}</h3>
     <ol>
         <li>
-            ${t('quarantine.dont-look', "Don't look at it again, and don't screenshot, save, download or forward it - not even to report it. Quarantining it here is enough to stop this server showing it to anyone.")}
+            ${t('quarantine.dont-look', "Don't look at it again, and don't screenshot, save, download or forward it, even to report it. Quarantining it here is enough to stop this server showing it to anyone.")}
         </li>
         <li>
-            ${t('quarantine.report-it', 'If it shows a child being sexually abused or exploited, report it. Where you live, the law may say you must - in Canada, anyone providing an internet service to the public has to. Give them the address of the post, not the picture.')}
+            ${t('quarantine.report-it', 'If it shows a child being sexually abused or exploited, report it. Where you live, the law may say you must. In Canada, anyone providing an internet service to the public has to. Give them the address of the post, not the picture.')}
             <${Hotlines} />
         </li>
         <li>
             ${t('quarantine.keep-it', "Keep it quarantined. This server keeps the file, sealed, because you may have to preserve it for the authorities; release it only when they say, or when the time the law sets is up. The list below is this server's record of what it held, when, and who acted.")}
         </li>
         <li>
-            ${t('quarantine.purge-the-cdn', "If a CDN sits in front of this server, purge the picture's address from its cache too - a copy there would outlive the one here.")}
+            ${t('quarantine.purge-the-cdn', "If a CDN sits in front of this server, purge the picture's address from its cache too, because a copy there would outlive the one here.")}
         </li>
     </ol>
     <p class="null-sub">${t('quarantine.not-legal-advice', 'This is not legal advice.')}</p>
@@ -181,7 +181,7 @@ const Quarantine = () => {
                 title: t('quarantine.release-all-title', 'release everything they reported'),
                 body: t(
                     'quarantine.release-all-body',
-                    "Every file still sealed by this person's reports - {n} of them - is served here again. Each row stays on the list, released, as the record.",
+                    "Every file still sealed by this person's reports ({n} of them) is served here again. Each row stays on the list as a record that it was released.",
                     { n: count },
                 ),
                 yes: t('quarantine.release-all-yes', 'release them'),
@@ -214,10 +214,10 @@ const Quarantine = () => {
                 ${t('quarantine.quarantine-something-dangerous', 'Quarantine Something Dangerous')}
             </summary>
             <p class="null-sub">
-                ${t('quarantine.what-it-does', 'Seal a picture this server holds: nobody here - on the web, in the app, or another server asking - gets it again, and the file is kept, untouched, until you release it.')}
+                ${t('quarantine.what-it-does', 'Seal a picture this server holds so that nobody here gets it again, whether on the web, in the app, or from another server asking. The file is kept untouched until you release it.')}
             </p>
             <label class="device-field">
-                <span>${t('quarantine.the-pictures-address', "the picture's address, or its post's - or a file's hash")}</span>
+                <span>${t('quarantine.the-pictures-address', "the picture's address, its post's, or a file's hash")}</span>
                 <input value=${address} onInput=${(e) => setAddress(e.currentTarget.value)} />
             </label>
             <label class="device-field">
@@ -274,11 +274,11 @@ const ReportPolicy = () => {
             ${t('reports.allow-users-to-accept-reports', 'Allow Users to Accept Reports')}
         </label>
         <p class="null-sub">
-            ${t('reports.allow-why', "On, people here may turn on Accept Reports and take reports from the people who trust them to moderate. A report's pictures arrive over this server's public address, so put an upload-scanning layer in front of it first - Bunny's Upload Scanning, Cloudflare's CSAM scanning, or another - if you let anyone report to anyone here. Strongly advised; SERVER.md says how.")}
+            ${t('reports.allow-why', "When this is on, people here may turn on Accept Reports and take reports from the people who trust them to moderate. A report's pictures arrive over this server's public address, so if you let anyone report to anyone here, first put an upload-scanning layer in front of it, such as Bunny's Upload Scanning or Cloudflare's CSAM scanning. We strongly advise it, and SERVER.md says how.")}
         </p>
         ${
             !policy.public &&
-            html`<p class="null-sub">${t('reports.no-public-address', 'This server has no public address, so reports arrive without pictures - the moderator sees only the words.')}</p>`
+            html`<p class="null-sub">${t('reports.no-public-address', 'This server has no public address, so reports arrive without pictures and the moderator sees only the words.')}</p>`
         }
         <label class="device-field">
             <span>${t('reports.strangers-pool', "how many strangers' reports each person keeps")}</span>

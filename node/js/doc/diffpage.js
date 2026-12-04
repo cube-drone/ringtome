@@ -105,7 +105,7 @@ export const DiffPage = ({ doc, current }) => {
         </header>
         ${
             same
-                ? html`<p class="diff-page-same">${t('doc.diffpage.the-public-version-says-exactly', 'the public version says exactly this - nothing to update')}</p>`
+                ? html`<p class="diff-page-same">${t('doc.diffpage.the-public-version-says-exactly', "the public version says exactly this, so there's nothing to update")}</p>`
                 : html`${
                       words.publicTitle !== null &&
                       words.publicTitle !== words.privateTitle &&

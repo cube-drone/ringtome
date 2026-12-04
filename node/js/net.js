@@ -249,10 +249,14 @@ const megabytes = (n) => `${Math.round(n / (1024 * 1024))} MB`;
 /// What a file too large for the node is told: its size when known, and the cap.
 function tooLarge(size, max) {
     return size && max
-        ? t('net.upload-too-large', 'that file is {size} - more than this place takes ({max})', {
-              size: megabytes(size),
-              max: megabytes(max),
-          })
+        ? t(
+              'net.upload-too-large',
+              'that file is {size}, which is more than this place takes ({max})',
+              {
+                  size: megabytes(size),
+                  max: megabytes(max),
+              },
+          )
         : t('net.upload-too-large-plain', 'that file is larger than this place takes');
 }
 
@@ -306,7 +310,7 @@ export function xhrUpload(url, body, onPct) {
                 new Error(
                     t(
                         'net.upload-cut-off',
-                        'the upload was cut off before it finished - the connection dropped, or something between here and the server refused a file this size. Try again, or try a smaller file.',
+                        'the upload was cut off before it finished, because either the connection dropped or something between here and the server refused a file this size. Try again, or try a smaller file.',
                     ),
                 ),
             );

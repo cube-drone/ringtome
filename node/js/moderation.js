@@ -148,7 +148,7 @@ export const ReasonInput = ({ value, onInput, placeholder = null, wide = false }
         <input
             class="profile-input"
             value=${value}
-            placeholder=${placeholder || t('moderation.reason-placeholder', 'why - everyone who reads your list sees this')}
+            placeholder=${placeholder || t('moderation.reason-placeholder', 'why (everyone who reads your list sees this)')}
             onInput=${(e) => onInput(e.currentTarget.value)}
         />
         <small class=${used > MAX_REASON_BYTES ? 'moderation-count moderation-over' : 'moderation-count'}>

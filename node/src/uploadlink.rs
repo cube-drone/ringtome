@@ -72,7 +72,7 @@ impl Links {
         if all.values().filter(|l| l.account == link.account).count() >= OPEN_PER_ACCOUNT {
             return Err(AppError::BadRequest(crate::msg!(
                 "upload-link.too-many",
-                "this account has {n} upload links open already - use one, or wait half an hour",
+                "this account has {n} upload links open already, so use one or wait half an hour",
                 n = OPEN_PER_ACCOUNT
             )));
         }
@@ -100,7 +100,7 @@ fn hash(token: &str) -> [u8; 32] {
 fn gone() -> AppError {
     AppError::NotFound(crate::msg!(
         "upload-link.gone",
-        "this upload link has been used, or has expired - ask for another"
+        "this upload link has been used or has expired, so ask for another"
     ))
 }
 
@@ -209,7 +209,7 @@ pub async fn upload_handler(
     if body.is_empty() {
         return Err(AppError::BadRequest(crate::msg!(
             "upload-link.empty",
-            "that upload was empty - send the file as the request's body"
+            "that upload was empty, so send the file as the request's body"
         )));
     }
     let link = state.upload_links.take(&token).ok_or_else(gone)?;

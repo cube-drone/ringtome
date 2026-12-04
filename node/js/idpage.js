@@ -99,7 +99,7 @@ const ReachPill = ({ root }) => {
         /
         <span
             class="person-reach-n"
-            title=${t('idpage.reach-fetches-title', '{n} computers fetched your posts this week, your own devices left out - private followers among them, since a private follow leaves no other trace', { n: n.computers })}
+            title=${t('idpage.reach-fetches-title', '{n} computers, not counting your own devices, fetched your posts this week. Private followers are among them, since a private follow leaves no other trace', { n: n.computers })}
         >${n.computers}</span>
     </span>`;
 };
@@ -264,7 +264,7 @@ export const IdPage = ({
             <p>
                 ${tNodes(
                     'idpage.the-path-after-should-be',
-                    "The path after {path} should be a persona's address - two words and a key, like {example}",
+                    "The path after {path} should be a persona's address, which is two words and a key, like {example}",
                     { path: html`<code>/ringtome/user/</code>`, example: html`<code>AwTy…</code>` },
                 )}
             </p>
@@ -317,11 +317,11 @@ export const IdPage = ({
                 via
                     ? t(
                           'idpage.couldnt-reach-none-answered',
-                          "Couldn't reach this persona just now - it isn't carried on your node, and none of the computers its address points at answered.",
+                          "This persona couldn't be reached just now, because it isn't carried on your node and none of the computers its address points at answered.",
                       )
                     : t(
                           'idpage.couldnt-reach-no-hints',
-                          "Couldn't reach this persona just now - it isn't carried on your node, and its address carries no hints about where to find it.",
+                          "This persona couldn't be reached just now, because it isn't carried on your node and its address carries no hints about where to find it.",
                       )
             }</p>
             <p class="id-address"><code>/ringtome/user/${speak}</code></p>
@@ -367,11 +367,11 @@ export const IdPage = ({
             ${
                 profile.peek &&
                 !profile.peek_full &&
-                html`<p class="id-words">${t('idpage.a-look-at-their-newest', 'a look at their newest posts - follow them to keep up')}</p>`
+                html`<p class="id-words">${t('idpage.a-look-at-their-newest', 'this is a look at their newest posts, so follow them to keep up')}</p>`
             }
             ${
                 profile.peek_full &&
-                html`<p class="id-words">${t('idpage.this-look-is-full', 'this look is full - follow them to keep everything')}</p>`
+                html`<p class="id-words">${t('idpage.this-look-is-full', 'this look is full, so follow them to keep everything')}</p>`
             }
             ${
                 profile.foreign &&

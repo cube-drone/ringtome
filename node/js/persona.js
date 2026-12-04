@@ -464,7 +464,7 @@ export const FarewellScreen = ({ persona }) => {
             </p>
             ${error && html`<p class="form-error">${error}</p>`}
             <button class="welcome-go" disabled=${busy} onClick=${letGo}>
-                ${busy ? '…' : t('persona.okay-let-it-go', 'okay - let it go')}
+                ${busy ? '…' : t('persona.okay-let-it-go', 'okay, let it go')}
             </button>
         </div>
     `;
@@ -486,7 +486,7 @@ export const NullState = ({ persona }) => {
         <div class="null-state">
             <p class="null-title">${t('persona.nobody-lives-here-yet', 'Nobody lives here yet.')}</p>
             <p class="null-sub">
-                ${t('persona.a-persona-is-who-you', 'A persona is who you are around here - your name, your pages, your stuff. You can have more than one, later.')}
+                ${t('persona.a-persona-is-who-you', 'A persona is who you are around here, meaning your name, your pages and your stuff. You can have more than one later.')}
             </p>
             ${persona.error && html`<p class="form-error">${persona.error}</p>`}
             <button class="welcome-go" disabled=${busy} onClick=${run(persona.create)}>
@@ -543,7 +543,7 @@ export const JoinFlow = ({ persona }) => {
             </p>
             <code class="spare-key">${persona.join.requestCode}</code>
             <p class="null-sub">
-                <span class="waiting-dot"></span> ${t('persona.waiting---when-the-other', "Waiting - when the other computer accepts, your persona walks in here on its own. If it can't reach this computer, it will hand you an invite code instead; paste that below. Keep both computers awake either way.")}
+                <span class="waiting-dot"></span> ${t('persona.waiting---when-the-other', "We're waiting for the other computer to accept, and when it does, your persona walks in here on its own. If it can't reach this computer, it will hand you an invite code instead, which you paste below. Keep both computers awake either way.")}
             </p>
             <form class="welcome-form" onSubmit=${finish}>
                 <textarea
@@ -595,7 +595,7 @@ export const SpareKeyCeremony = ({ persona }) => {
             <p class="null-sub">
                 ${tNodes(
                     'persona.if-you-ever-lose-every',
-                    "If you ever lose every computer that knows you, this - and only this - brings you back. We don't keep a copy. {warning}",
+                    "If you ever lose every computer that knows you, only this brings you back, and we don't keep a copy. {warning}",
                     {
                         warning: html`<strong
                             >${t('persona.we-can-never-show-it', "We can't show it again.")}</strong
@@ -650,7 +650,7 @@ export const PersonaLook = ({ persona }) => {
             <p class="null-sub">
                 ${t(
                     'persona.look-sub',
-                    'Every persona gets a colour and a pair of words that are theirs for good. A name and a picture come later, and those you can change - these you cannot. Roll again until you like them.',
+                    'Every persona gets a colour and a pair of words that are theirs for good. A name and a picture come later, and you can change those but not these. Roll again until you like them.',
                 )}
             </p>
             <div class="persona-look" style=${bannerStyle(root)}>
@@ -662,7 +662,7 @@ export const PersonaLook = ({ persona }) => {
                 ${t('persona.look-reroll', 'roll again')}
             </button>
             <button class="welcome-go" disabled=${busy} onClick=${run(persona.keepLook)}>
-                ${busy ? '…' : t('persona.look-keep', "that's me - keep this one")}
+                ${busy ? '…' : t('persona.look-keep', "that's me, keep this one")}
             </button>
             <button type="button" class="skip-link" disabled=${busy} onClick=${persona.cancelLook}>
                 ${t('persona.look-cancel', 'never mind')}
@@ -699,7 +699,7 @@ export const NamePicker = ({ persona, account }) => {
         <div class="ceremony">
             <p class="null-title">${t('persona.what-should-people-call-you', 'What should people call you?')}</p>
             <p class="null-sub">
-                ${t('persona.this-is-the-name-people', "This is the name people see next to your stuff. It's yours to change whenever - it doesn't have to match your sign-in.")}
+                ${t('persona.this-is-the-name-people', "This is the name people see next to your stuff. You can change it, and it doesn't have to match your sign-in.")}
             </p>
             <form class="welcome-form" onSubmit=${submit}>
                 <input
@@ -1097,7 +1097,7 @@ const AiAssistants = () => {
             html`<p class="form-error">
             ${t(
                 'persona.assistants-only-this-computer',
-                "This address only works on this computer, so assistants on the web - claude.ai, ChatGPT - can't reach it. One running here, like Claude Code, can.",
+                "This address only works on this computer, so assistants on the web (claude.ai, ChatGPT) can't reach it. An assistant running here, like Claude Code, can.",
             )}
         </p>`
         }
@@ -1202,13 +1202,13 @@ const ApiKeys = () => {
         <p class="null-sub">
             ${t(
                 'persona.api-keys-explain',
-                "A key lets another program use this node as you: everything you can do here, except managing keys or the server. Anyone holding a key is you - keep it secret, and revoke one you've lost. Keys belong to your account on this server, not to this browser, and work only here.",
+                "A key lets another program use this node as you and do everything you can do here except manage keys or the server. Anyone holding a key is you, so keep it secret and revoke one you've lost. Keys belong to your account on this server, not to this browser, and work only here.",
             )}
         </p>
         ${
             made &&
             html`<div class="settings-key-made jag-line">
-            <p>${t('persona.new-key-copy-now', 'Your new key, "{name}". Copy it now - it won\'t be shown again.', { name: made.name })}</p>
+            <p>${t('persona.new-key-copy-now', 'Here is your new key, "{name}". Copy it now, because it won\'t be shown again.', { name: made.name })}</p>
             <code class="settings-key-value">${made.key}</code>
             <div class="settings-key-acts">
                 <button class="profile-save" onClick=${copy}>${copied ? t('persona.copied', 'copied') : t('persona.copy', 'copy')}</button>
@@ -1236,7 +1236,7 @@ const ApiKeys = () => {
                 class="settings-key-input jag-field"
                 maxlength="80"
                 value=${name}
-                placeholder=${t('persona.key-name-placeholder', "what it's for - my backup script")}
+                placeholder=${t('persona.key-name-placeholder', "what it's for, such as my backup script")}
                 onInput=${(e) => setName(e.currentTarget.value)}
             />
             <button class="profile-save" disabled=${busy || !name.trim()}>${t('persona.make-a-key', 'make a key')}</button>
@@ -1687,7 +1687,7 @@ const DomainClaim = ({ root }) => {
                 setNote(
                     t(
                         'persona.domain-not-yet',
-                        'Checked just now: {name} has no record naming you yet. A new record can take a while to spread.',
+                        'We checked just now, and {name} has no record naming you yet. A new record can take a while to spread.',
                         { name: r.record_name },
                     ),
                 );
@@ -1695,7 +1695,7 @@ const DomainClaim = ({ root }) => {
                 setNote(
                     t(
                         'persona.domain-not-answering',
-                        'Checked just now: {domain} doesn’t answer as this node yet. Its record may still be spreading, or whatever is in front of this node may not know {domain} yet.',
+                        'We checked just now, and {domain} doesn’t answer as this node yet. Its record may still be spreading, or whatever is in front of this node may not know {domain} yet.',
                         { domain: r.domain },
                     ),
                 );
@@ -1735,7 +1735,7 @@ const DomainClaim = ({ root }) => {
             </span>
             ${
                 !held.domain &&
-                html`<small class="profile-domain-note">${t('persona.domain-is-public', 'Your domain is public: anyone can see it is yours, and through it who registered it.')}</small>`
+                html`<small class="profile-domain-note">${t('persona.domain-is-public', 'Your domain is public, so anyone can see that it is yours and look up who registered it.')}</small>`
             }
             ${
                 held.state === 'verified' &&

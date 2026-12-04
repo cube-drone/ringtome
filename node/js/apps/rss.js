@@ -122,7 +122,10 @@ const FeedsColumn = ({ root, feeds, max, selected, onSelect, onFollowed, onTuck,
             html`<p class="rss-empty">${
                 filtered
                     ? t('apps.rss.no-feeds-wear-those-tags', 'no feeds wear those tags')
-                    : t('apps.rss.no-feeds-yet', 'no feeds yet - paste a feed or a blog above')
+                    : t(
+                          'apps.rss.no-feeds-yet',
+                          'you have no feeds yet, so paste a feed or a blog above',
+                      )
             }</p>`
         }
     </aside>`;

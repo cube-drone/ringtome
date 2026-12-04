@@ -149,7 +149,7 @@ export const PushToggle = ({ root, withTest = false }) => {
         return html`<p class="push-note">${t('push.needs-https', 'notifications in this browser need https (or localhost)')}</p>`;
     }
     if (state === 'denied') {
-        return html`<p class="push-note">${t('push.blocked', "notifications are blocked for this site - your browser's settings can allow them")}</p>`;
+        return html`<p class="push-note">${t('push.blocked', "notifications are blocked for this site, but your browser's settings can allow them")}</p>`;
     }
     return html`<div class="push-toggle">
         <button class="push-button jag-line" disabled=${busy} onClick=${on ? turnOff : turnOn}>
@@ -167,7 +167,7 @@ export const PushToggle = ({ root, withTest = false }) => {
             }
             ${
                 report.some((d) => d.outcome === 'delivered') &&
-                html` - ${t('push.delivered-but-nothing', 'delivered; if nothing popped up, look in your notification centre - a Focus mode like Do Not Disturb files them silently, and on a Mac System Settings > Notifications decides for this browser')}`
+                html` - ${t('push.delivered-but-nothing', 'delivered. If nothing popped up, look in your notification centre, because a Focus mode like Do Not Disturb files them silently, and on a Mac System Settings > Notifications decides for this browser')}`
             }
         </span>`
         }

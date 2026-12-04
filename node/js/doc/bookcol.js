@@ -338,7 +338,7 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                               ? html`${t('doc.bookcol.title-page', 'title page:')} <a class="book-title-link" data-settles href=${docHref(root, titleRow.doc_id)} title=${t('doc.bookcol.the-first-page-names-the', 'the first page in reading order names the book and opens it')}>${titleRow.title || t('doc.bookcol.untitled', 'untitled')}</a>`
                               : t(
                                     'doc.bookcol.untitled---the-first-page',
-                                    'untitled - the first page in reading order will name the book',
+                                    'untitled (the first page in reading order will name the book)',
                                 )
                       }
                   </p>
@@ -431,7 +431,7 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                               ? t('doc.bookcol.roll-out-the-changes-the', 'publish the changes')
                               : t(
                                     'doc.bookcol.publish-the-whole-notebook-as',
-                                    'publish the whole notebook as one book - every page that is not hidden, and the tree',
+                                    'publish the whole notebook as one book, with every page that is not hidden and the tree',
                                 )
                       }
                       onClick=${rollOut}

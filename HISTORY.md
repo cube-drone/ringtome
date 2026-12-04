@@ -30277,3 +30277,21 @@ it has been read again. Tests: `a_phrase_is_its_pairs` and
 `addresses_are_their_sites_names` in search.rs, and a phrase claim in the search
 acceptance file. `cargo test -p ringtome-node` passes 769; the search and facets
 areas pass 18.
+
+## The UI copy follows COPY.md (2026-12-03)
+
+COPY.md's new rules were checked against every string in
+`node/js/locales/en.js`, and 325 strings were rewritten to follow them. Most of
+the changes remove dashes, including the spaced hyphen the catalog used as one.
+Each dash became "because", "but", "so", a comma or two sentences. Other changes
+fix colons and semicolons standing in for "but" or "because", clipped fragments,
+trailing tags, a few cases of contrast framing and one reflexive reassurance.
+Curtis reviewed the whole list as a table and took all of it.
+
+Every "Whoa there" confirmation now reads "Whoa there, …". Deletion and takedown
+wording stays as cautious as it was. Three jokey strings that Curtis wrote
+himself were left alone: the follow-me-home link, the bucket's "all 1 of it",
+and the only-on-this-computer warning. `just strings` carried the new wording to
+344 call sites, 26 of them in Rust. `just strings-check`, `just ui-check` and
+`cargo test -p ringtome-node` all pass, and the acceptance tests that quote
+these strings still match.

@@ -23,7 +23,7 @@ export async function avatarBytes(root, pick) {
             throw new Error(
                 t(
                     'persona.drawing-not-here-yet',
-                    'that drawing has not reached this computer yet - try again in a moment',
+                    'that drawing has not reached this computer yet, so try again in a moment',
                 ),
             );
         return flattenToBlob(root, readBody(detail.body));

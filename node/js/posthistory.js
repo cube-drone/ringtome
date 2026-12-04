@@ -65,7 +65,7 @@ export const PostHistory = ({ seg, doc }) => {
                 const when = new Date(v.at_ms).toLocaleString();
                 return html`<article class="post-history-version" key=${v.version}>
                 <h3 class="post-history-when">
-                    ${i === 0 ? t('posthistory.now', 'now - {when}', { when }) : when}
+                    ${i === 0 ? t('posthistory.now', 'now ({when})', { when }) : when}
                     ${!older && html` <span class="post-history-first">${t('posthistory.first-published', 'first published')}</span>`}
                 </h3>
                 ${

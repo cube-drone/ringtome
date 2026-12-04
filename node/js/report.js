@@ -82,14 +82,14 @@ const Results = ({ sent, current, child }) =>
               )}
           </ul>`
         : html`<p class="null-sub">
-              ${t('report.nobody-to-send-it-to', "You don't trust anyone to moderate for you, so it went nowhere - the post is hidden here, which no one else can undo.")}
+              ${t('report.nobody-to-send-it-to', "You don't trust anyone to moderate for you, so it went nowhere. The post is hidden here, and no one else can undo that.")}
           </p>`;
 
 const ChildAbuse = ({ item }) => {
     const [copied, setCopied] = useState(false);
     const path = `/ringtome/user/${item.author}/post/${item.doc_id}`;
     return html`<div class="report-child">
-        <p><strong>${t('report.dont-send-it', "Don't screenshot, save or forward it - not even to report it. Sending a picture of a child being abused is distributing it.")}</strong></p>
+        <p><strong>${t('report.dont-send-it', "Don't screenshot, save or forward it, even to report it. Sending a picture of a child being abused is distributing it.")}</strong></p>
         <p>${t('report.where-to-report', "Report it where you live. Send the post's address, not the picture:")}</p>
         <${Hotlines} />
         <button
@@ -153,7 +153,7 @@ export const ReportModal = ({ item, current, onClose }) => {
                               ? html`<ul class="report-moderators">
                                     ${moderators.map((m) => html`<li key=${m}><${PersonInline} root=${m} current=${current} /></li>`)}
                                 </ul>`
-                              : html`<p class="null-sub">${t('report.you-trust-nobody-to-moderate', "You don't trust anyone to moderate for you - it will only be hidden here.")}</p>`
+                              : html`<p class="null-sub">${t('report.you-trust-nobody-to-moderate', "You don't trust anyone to moderate for you, so it will only be hidden here.")}</p>`
                       }
                       <label class="profile-setting">
                           <input type="radio" name="report-kind" checked=${!child} onChange=${() => setChild(false)} />
@@ -169,7 +169,7 @@ export const ReportModal = ({ item, current, onClose }) => {
                               : html`<${ReasonInput}
                                         wide
                                         value=${reason}
-                                        placeholder=${t('report.reason-placeholder', 'why - your moderators see this')}
+                                        placeholder=${t('report.reason-placeholder', 'why (your moderators see this)')}
                                         onInput=${setReason}
                                     />
                                     <label class="profile-setting">
@@ -203,7 +203,7 @@ async function protectFromSpeaker(root, speaker, block) {
 const LineWarning = ({ room }) =>
     room.trusted_only
         ? html`<p class="report-warning">
-              ${t('report.what-a-line-report-hands-over', "Your moderators will see this line and the 50 or so around it. To read them, their computers are given this chat's key - a moderator who wanted to misuse it could read the rest of this chat, including what's said later. Only report to moderators you trust.")}
+              ${t('report.what-a-line-report-hands-over', "Your moderators will see this line and the 50 or so around it. To read them, their computers are given this chat's key, so a moderator who wanted to misuse it could read the rest of this chat, including what's said later. Only report to moderators you trust.")}
               ${!room.im && html` ${t('report.other-peoples-words-too', 'The lines around it include what other people here said.')}`}
           </p>`
         : html`<p class="null-sub">
@@ -252,12 +252,12 @@ export const LineReportModal = ({ line, room, current, onClose }) => {
                               ? html`<ul class="report-moderators">
                                     ${moderators.map((m) => html`<li key=${m}><${PersonInline} root=${m} current=${current} /></li>`)}
                                 </ul>`
-                              : html`<p class="null-sub">${t('report.you-trust-nobody-so-nowhere-line', "You don't trust anyone to moderate for you, so this has nowhere to go - but you can still block them.")}</p>`
+                              : html`<p class="null-sub">${t('report.you-trust-nobody-so-nowhere-line', "You don't trust anyone to moderate for you, so this has nowhere to go, but you can still block them.")}</p>`
                       }
                       <${ReasonInput}
                           wide
                           value=${reason}
-                          placeholder=${t('report.reason-placeholder', 'why - your moderators see this')}
+                          placeholder=${t('report.reason-placeholder', 'why (your moderators see this)')}
                           onInput=${setReason}
                       />
                       <label class="profile-setting">
@@ -331,7 +331,7 @@ export const NodeReportModal = ({ endpoint, name, current, onClose }) => {
                       <${ReasonInput}
                           wide
                           value=${reason}
-                          placeholder=${t('report.reason-placeholder', 'why - your moderators see this')}
+                          placeholder=${t('report.reason-placeholder', 'why (your moderators see this)')}
                           onInput=${setReason}
                       />
                       ${error && html`<p class="form-error">${error}</p>`}

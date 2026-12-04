@@ -145,7 +145,7 @@ async fn delete_account_handler(
     {
         return Err(AppError::BadRequest(crate::msg!(
             "leaving.you-run-this-server",
-            "you run this server - hand that to someone else before deleting your account"
+            "you run this server, so hand that to someone else before deleting your account"
         )));
     }
     let mut personas = Vec::new();

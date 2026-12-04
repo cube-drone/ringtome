@@ -67,11 +67,11 @@ export const UploadLink = ({ token }) => {
                 : done.status === 'pending'
                   ? t(
                         'uploadlink.pending',
-                        "It's uploaded, and still being made - tell your assistant, and it can use it in a minute.",
+                        "It's uploaded and still being made. Tell your assistant, and it can use it in a minute.",
                     )
                   : t(
                         'uploadlink.ready',
-                        "It's uploaded. Tell your assistant it's there - it can use it now.",
+                        "It's uploaded. Tell your assistant it's there, and it can use it now.",
                     );
         return html`<div class="console upload-link">${head}<p>${words}</p></div>`;
     }

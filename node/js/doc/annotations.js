@@ -274,7 +274,7 @@ export const TagField = ({
             ? html`<span
                   class="annot-tag annot-tag-implicit jag-line"
                   key=${tag}
-                  title=${t('doc.annotations.tagged-for-what-it-holds', 'tagged for what it holds - it comes and goes with the media')}
+                  title=${t('doc.annotations.tagged-for-what-it-holds', 'tagged for what it holds, so the tag comes and goes with the media')}
               >${tag}</span>`
             : html`<span class="annot-tag jag-line" key=${tag}>
                   ${tag}
@@ -353,7 +353,7 @@ export const DateInputs = ({ root, docId }) => {
 export const dateMeaning = () =>
     t(
         'doc.annotations.the-date-and-time-this',
-        'the date and time this document is filed and sorted under - your claim, authoritative over the real save date. Published with a future date, it waits: nothing goes out until then',
+        'the date and time this document is filed and sorted under. It is your claim, and it is authoritative over the real save date. If you publish it with a future date, nothing goes out until then',
     );
 
 /// The notebook a document is filed in, and a button to move it to another (Curtis, 2026-10-11).

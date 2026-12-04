@@ -411,7 +411,7 @@ const NewIm = ({ current, rooms }) => {
                 contactRows &&
                 known.length === 0 &&
                 html`<p class="chat-rooms-empty">
-                    ${t('apps.chat.nobody-to-start-an-im-with', 'everyone you know already has a chat with you - or find new people in Neighborhood')}
+                    ${t('apps.chat.nobody-to-start-an-im-with', 'everyone you know already has a chat with you, but you can find new people in Neighborhood')}
                 </p>`
             }
             ${
@@ -500,7 +500,7 @@ const NewRoom = ({ root, onMade }) => {
             setTagRefused(
                 t(
                     'apps.chat.no-reacting-to-your-own-room',
-                    "a reaction is for somebody else's post - tag your room with words",
+                    "reactions are for somebody else's post, so tag your room with words instead",
                 ),
             );
             return;
@@ -1020,7 +1020,7 @@ const LineBody = ({
                             <${MarqueeBody} source=${m.words} profile=${bare} onUnparsable=${bareSource} />
                         </div>
                         <button class="feed-entry-unveil" type="button" onClick=${() => setRevealed(true)}>
-                            ${t('apps.chat.media-from-someone-you-dont-trust', "media from someone you don't trust - click to see")}
+                            ${t('apps.chat.media-from-someone-you-dont-trust', "this media is from someone you don't trust. Click to see it")}
                         </button>
                     </div>`
                       : html`<${MarqueeBody} source=${m.words} profile=${profile} onUnparsable=${bareSource} />`
@@ -1035,7 +1035,7 @@ const LineBody = ({
                         key=${r.emoji}
                         r=${r}
                         mine=${mine}
-                        title=${mine ? t('apps.chat.who-said-click-to-take-yours-back', '{who} - click to take yours back', { who: whoSaid(r) }) : whoSaid(r)}
+                        title=${mine ? t('apps.chat.who-said-click-to-take-yours-back', '{who} (click to take yours back)', { who: whoSaid(r) }) : whoSaid(r)}
                         onClick=${() => reacting && onReact && onReact(m.hash, r.emoji, mine)}
                     />`;
                 })}
@@ -1630,7 +1630,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                         setSendError(
                             t(
                                 'apps.chat.upload-never-finished',
-                                "that upload didn't finish processing - try it again",
+                                "that upload didn't finish processing, so try it again",
                             ),
                         );
                     }
@@ -1641,7 +1641,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                         setSendError(
                             t(
                                 'apps.chat.upload-never-finished',
-                                "that upload didn't finish processing - try it again",
+                                "that upload didn't finish processing, so try it again",
                             ),
                         );
                     }
@@ -1937,12 +1937,12 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                             ? hidden > 0
                                 ? t(
                                       'apps.chat.hiding-n-lines-click-to-show',
-                                      "hiding {n} lines from people you don't trust - click to show them",
+                                      "this hides {n} lines from people you don't trust. Click to show them",
                                       { n: hidden },
                                   )
                                 : t(
                                       'apps.chat.hiding-untrusted-click-to-show',
-                                      "hiding people you don't trust - click to show them",
+                                      "this hides people you don't trust. Click to show them",
                                   )
                             : t(
                                   'apps.chat.hide-lines-from-people-you-dont-trust',
@@ -1966,7 +1966,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                         room.archived
                             ? t(
                                   'apps.chat.kept-whole-here-click-to-release',
-                                  'this computer keeps the whole conversation - click to stop',
+                                  'this computer keeps the whole conversation. Click to stop',
                               )
                             : t(
                                   'apps.chat.pull-the-whole-room-and-keep-it',
@@ -2098,7 +2098,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                                 html`<button
                                 class=${c.deputy ? 'chat-chatters-mute chat-chatters-on' : 'chat-chatters-mute'}
                                 type="button"
-                                title=${c.deputy ? t('apps.chat.take-the-badge-back', 'take the badge back') : t('apps.chat.deputize-this-person', 'deputize them - their mutes count as yours')}
+                                title=${c.deputy ? t('apps.chat.take-the-badge-back', 'take the badge back') : t('apps.chat.deputize-this-person', 'deputize them so their mutes count as yours')}
                                 onClick=${() => setDeputy(c.root, !c.deputy)}
                             ><${Icons.deputy} /></button>`
                             }
@@ -2157,7 +2157,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                         /* Plain words for the person deciding (Curtis, 2026-09-19): the
                         machinery behind a takedown is CHAT.md's business, not theirs. */ ''
                     }
-                    ${t('apps.chat.do-you-want-to-take-the-room-down', 'Whoa there - take the room down? It may take a while.')}
+                    ${t('apps.chat.do-you-want-to-take-the-room-down', 'Whoa there, take the room down? It may take a while.')}
                 </p>
                 <div class="feed-unpublish-acts">
                     <button class="feed-unpublish-go jag-line" disabled=${going} onClick=${takeDown}>
@@ -2202,11 +2202,11 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                                   m.count === 1
                                       ? t(
                                             'apps.chat.one-line-hidden',
-                                            "one line hidden - from someone you don't trust",
+                                            "one line from someone you don't trust is hidden",
                                         )
                                       : t(
                                             'apps.chat.n-lines-hidden',
-                                            "{n} lines hidden - from people you don't trust",
+                                            "{n} lines from people you don't trust are hidden",
                                             { n: m.count },
                                         )
                               }
@@ -2272,7 +2272,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                 title=${t('apps.chat.delete-this-line-title', 'delete this line')}
                 onClose=${() => setDeletingLine(null)}
             >
-                <p class="feed-unpublish-warn">${t('apps.chat.delete-this-line-question', 'Whoa there - delete this line? It may take a while to disappear everywhere.')}</p>
+                <p class="feed-unpublish-warn">${t('apps.chat.delete-this-line-question', 'Whoa there, delete this line? It may take a while to disappear everywhere.')}</p>
                 <div class="feed-unpublish-acts">
                     <button class="feed-unpublish-go jag-line" onClick=${deleteLine}>${t('apps.chat.delete', 'delete')}</button>
                     <button class="feed-unpublish-no" onClick=${() => setDeletingLine(null)}>${t('apps.chat.keep-it', 'keep it')}</button>
@@ -2349,7 +2349,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                           html`<button
                           class="chat-composer-attach"
                           type="button"
-                          title=${t('apps.chat.send-a-file', 'send a picture, a sound or a video - it goes in once it is ready (drop or paste into the message to add it there instead)')}
+                          title=${t('apps.chat.send-a-file', 'send a picture, a sound or a video, which goes in once it is ready (drop or paste into the message to add it there instead)')}
                           onClick=${pickAndSend}
                       >
                           <${Icons.upload} />
@@ -2359,7 +2359,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                           class="chat-composer-attach"
                           type="button"
                           disabled=${sending}
-                          title=${t('apps.chat.send-a-picture', 'send one of your pictures or drawings - it goes at once')}
+                          title=${t('apps.chat.send-a-picture', 'send one of your pictures or drawings, which goes at once')}
                           onClick=${() => setPicking(true)}
                       >
                           <${Icons.addImage} />
@@ -2381,8 +2381,8 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                           class="chat-composer-attach"
                           type="button"
                           disabled=${sending}
-                          title=${t('apps.chat.send-a-video', 'send one of your videos - it goes at once')}
-                          aria-label=${t('apps.chat.send-a-video', 'send one of your videos - it goes at once')}
+                          title=${t('apps.chat.send-a-video', 'send one of your videos, which goes at once')}
+                          aria-label=${t('apps.chat.send-a-video', 'send one of your videos, which goes at once')}
                           onClick=${() => setPickingVideo(true)}
                       >
                           <${Icons.mediaVideo} />
@@ -2418,11 +2418,11 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                           landing.length === 1
                               ? t(
                                     'apps.chat.preparing-a-file',
-                                    'preparing a file - it goes in once it is ready',
+                                    'preparing a file, which goes in once it is ready',
                                 )
                               : t(
                                     'apps.chat.preparing-n-files',
-                                    'preparing {n} files - each goes in once it is ready',
+                                    'preparing {n} files, and each goes in once it is ready',
                                     { n: landing.length },
                                 )
                       }
@@ -2734,7 +2734,7 @@ export const ChatApp = ({ current, author, doc, line, mode, admin, searchQuery, 
                                 rooms && rooms.length === 0
                                     ? t(
                                           'apps.chat.no-rooms-yet',
-                                          'no rooms yet - open one above, or follow someone who has',
+                                          'you have no rooms yet, so open one above or follow someone who has',
                                       )
                                     : t(
                                           'apps.chat.pick-a-chat',

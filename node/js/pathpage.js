@@ -50,7 +50,7 @@ export const PathPost = ({ seg, path, ...props }) => {
     if (post === undefined)
         return html`<p class="postpage-loading">${t('pathpage.looking', 'looking for the post…')}</p>`;
     if (post === null)
-        return html`<p class="postpage-missing">${t('pathpage.nothing-here', 'nothing lives at this address - it may have been taken down, or never existed')}</p>`;
+        return html`<p class="postpage-missing">${t('pathpage.nothing-here', 'nothing lives at this address. It may have been taken down, or never existed')}</p>`;
     if (post.folder) return html`<${IdPage} ...${props} seg=${seg} folder=${post.bucket} />`;
     return html`<${PostPage} seg=${seg} doc=${post.post} current=${current} onTitle=${onTitle} />`;
 };

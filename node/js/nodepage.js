@@ -38,7 +38,7 @@ const WHY_WORDS = () => ({
     ),
     'no-answer': t(
         'nodepage.why-no-answer',
-        "It answered, but didn't introduce itself - an older version, perhaps.",
+        "It answered but didn't introduce itself, so it may be an older version.",
     ),
 });
 
@@ -172,7 +172,7 @@ export const NodePage = ({ endpoint, current }) => {
             </div>
         </div>
         ${page.ours && html`<p class="null-sub">${t('nodepage.this-is-us', 'This is the server you are on. This is how it introduces itself to others.')}</p>`}
-        ${page.blocked_here && html`<p class="form-error">${t('nodepage.blocked-here', "This server's administrators have blocked it: they don't connect to each other.")}</p>`}
+        ${page.blocked_here && html`<p class="form-error">${t('nodepage.blocked-here', "This server's administrators have blocked it, so the two servers don't connect.")}</p>`}
         ${facts && html`<p class="machine-facts">${facts}</p>`}
         ${
             said &&

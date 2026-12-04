@@ -229,11 +229,11 @@ export const BookReader = ({ root, book, page: asked, title, group = null }) => 
                             picked.has(tag)
                                 ? t(
                                       'doc.bookreader.selected---click-to-lift',
-                                      'selected - click to lift it',
+                                      'selected. Click to lift it',
                                   )
                                 : t(
                                       'doc.bookreader.n-pages-carry-this-tag',
-                                      '{count} pages carry this tag - click to show only those',
+                                      '{count} pages carry this tag. Click to show only those',
                                       { count },
                                   )
                         }

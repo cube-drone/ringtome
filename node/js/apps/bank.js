@@ -102,7 +102,7 @@ const Contracts = ({ contracts, owns }) => {
                   <span class="bank-contract-top-reward">${formatHorseBucks(top.pennies)}</span>
                   <${FinePrint} id=${top.id} />
               </section>`
-                : html`<p class="null-sub">${t('apps.bank.every-contract-done', 'every contract is done - more to come.')}</p>`
+                : html`<p class="null-sub">${t('apps.bank.every-contract-done', 'every contract is done, and more are to come.')}</p>`
         }
         ${rest.length > 0 && html`<ul class="bank-contract-list">${rest.map(item)}</ul>`}
         <hr class="bank-rule" />
@@ -368,7 +368,7 @@ const UnlockCard = ({ root, unlock, balance, owned, onBought }) => {
         }${
             /* A seasonal sale (bank.rs `SALES`): the list price struck, and how much is off. */
             !!unlock.sale &&
-            html` <span class="bank-unlock-discount" title=${t('apps.bank.on-sale-title', 'on sale this month - {full} the rest of the year', { full: formatHorseBucks(unlock.full_pennies) })}>${t('apps.bank.on-sale', '{percent}% off this month', { percent: unlock.sale })}</span>`
+            html` <span class="bank-unlock-discount" title=${t('apps.bank.on-sale-title', 'on sale this month, and {full} the rest of the year', { full: formatHorseBucks(unlock.full_pennies) })}>${t('apps.bank.on-sale', '{percent}% off this month', { percent: unlock.sale })}</span>`
         }${
             unlock.elsewhere &&
             html` <span class="bank-unlock-discount" title=${t('apps.bank.owned-elsewhere', 'you already own this somewhere else')}>${t('apps.bank.discount-95', '95% discount')}</span>`
@@ -651,7 +651,7 @@ const Portfolio = ({ root, instruments, lots, inDebt, onSold }) => {
         return t('apps.bank.day-of', 'day {days} of {of}', { days: b.days, of: b.of_days });
     };
     if (instruments.length === 0 && lots.length === 0)
-        return html`<p class="null-sub bank-portfolio-empty">${t('apps.bank.nothing-held-yet', 'nothing held yet - the market is to the left.')}</p>`;
+        return html`<p class="null-sub bank-portfolio-empty">${t('apps.bank.nothing-held-yet', "you don't hold anything yet, but the market is to the left.")}</p>`;
     return html`<ul class="bank-holdings">
         ${instruments.map(
             (b) => html`<li class="bank-holding" key=${b.id}>
@@ -807,7 +807,7 @@ export const BankApp = ({ current }) => {
         <hr class="bank-rule" />
         ${
             months.length === 0
-                ? html`<p class="null-sub">${t('apps.bank.nothing-yet', 'nothing earned yet - write something, draw something, say something.')}</p>`
+                ? html`<p class="null-sub">${t('apps.bank.nothing-yet', "you haven't earned anything yet, so write, draw or say something.")}</p>`
                 : html`<ul class="bank-months">
                   ${months.map(
                       (m) => html`<${Month}

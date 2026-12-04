@@ -292,7 +292,7 @@ fn checked(root: &str, req: &Items) -> Result<(), AppError> {
         if item.author == root {
             return Err(AppError::BadRequest(crate::msg!(
                 "trash.not-your-own",
-                "the trash is for other people's songs - delete your own in hrseFiles"
+                "the trash is for other people's songs, so delete your own in hrseFiles"
             )));
         }
     }

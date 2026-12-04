@@ -123,7 +123,7 @@ export const QrBadge = ({ webPath, appPath, web, name }) => {
     return html`<button
             type="button"
             class="qr-badge"
-            title=${t('qr.persons-code', "{name}'s QR code - press to make it bigger", { name })}
+            title=${t('qr.persons-code', "{name}'s QR code, which you can press to make bigger", { name })}
             onClick=${() => setOpen(true)}
         >
             <${QrCode} text=${text} />

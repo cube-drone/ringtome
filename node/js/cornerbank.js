@@ -53,7 +53,7 @@ export const CornerBank = ({ root }) => {
     return html`<span class="quickbar-clock-sep" aria-hidden="true"></span><button
             class="quickbar-bank"
             type="button"
-            title=${t('cornerbank.open-hrsebank', 'your HorseBucks - open hrseBank')}
+            title=${t('cornerbank.open-hrsebank', 'open hrseBank to see your HorseBucks')}
             onClick=${() => loc.route(appHref('bank'))}
         >${formatHorseBucks(shown)}</button>`;
 };

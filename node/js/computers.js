@@ -103,13 +103,13 @@ const RemovalFlow = ({ current, target, keys, onDone, onClose }) => {
             <button class="removal-option" onClick=${() => setStep('leave')}>
                 <span class="removal-option-title">${t('computers.have-this-computer-leave', 'have this computer leave')}</span>
                 <span class="removal-option-sub">
-                    ${t('computers.a-graceful-goodbye-everything-it', 'A graceful goodbye. Everything it wrote stays good, and any computers it invited stay too.')}
+                    ${t('computers.a-graceful-goodbye-everything-it', 'Use this for a graceful goodbye. Everything it wrote stays good, and any computers it invited stay too.')}
                 </span>
             </button>
             <button class="removal-option removal-option-forceful" onClick=${() => setStep('lockout')}>
                 <span class="removal-option-title">${t('computers.lock-this-computer-out', 'lock this computer out')}</span>
                 <span class="removal-option-sub">
-                    ${t('computers.for-a-computer-you-dont', "For a computer you don't trust anymore. It is shut out - and every computer it invited is shut out with it.")}
+                    ${t('computers.for-a-computer-you-dont', "Use this for a computer you don't trust anymore. It is shut out, and every computer it invited is shut out with it.")}
                 </span>
             </button>`
         }
@@ -139,7 +139,7 @@ const RemovalFlow = ({ current, target, keys, onDone, onClose }) => {
             >
                 <span class="removal-option-title">${t('computers.it-was-me-until-now', 'it was me, until now')}</span>
                 <span class="removal-option-sub">
-                    ${t('computers.it-was-mine-but-it', "It was mine, but it isn't safe anymore. What it already wrote stands; nothing new gets in.")}
+                    ${t('computers.it-was-mine-but-it', "Use this for a computer that was yours but isn't safe anymore. What it already wrote stands, but nothing new from it gets in.")}
                 </span>
             </button>
             <button
@@ -148,7 +148,7 @@ const RemovalFlow = ({ current, target, keys, onDone, onClose }) => {
             >
                 <span class="removal-option-title">${t('computers.it-was-never-me', 'it was never me')}</span>
                 <span class="removal-option-sub">
-                    ${t('computers.an-impostor-all-along-everything', 'An impostor all along. Everything it ever wrote is struck from the record.')}
+                    ${t('computers.an-impostor-all-along-everything', 'Use this for a computer that was an impostor all along. Everything it ever wrote is struck from the record.')}
                 </span>
             </button>
             ${
@@ -226,20 +226,20 @@ const FirstSync = ({ first }) => {
         asking: t('computers.first-sync-asking', 'asking your other computer how much there is…'),
         entries: t(
             'computers.first-sync-entries',
-            'bringing your things here from your other computer - {brought} of about {missing}',
+            'bringing your things here from your other computer ({brought} of about {missing})',
             {
                 brought: Number(first.brought || 0).toLocaleString(),
                 missing: Number(first.missing || 0).toLocaleString(),
             },
         ),
-        files: t('computers.first-sync-files', 'and the files - {waiting} still on their way', {
+        files: t('computers.first-sync-files', 'and the files, with {waiting} still on their way', {
             waiting: Number(first.bodies_waiting || 0).toLocaleString(),
         }),
         done:
             first.bodies_lost > 0
                 ? t(
                       'computers.first-sync-done-lost',
-                      "everything's here - but {n} old files are on none of your computers, so they can't come.",
+                      "everything's here, but {n} old files are on none of your computers, so they can't come.",
                       { n: Number(first.bodies_lost).toLocaleString() },
                   )
                 : t('computers.first-sync-done', "everything's here."),
@@ -254,7 +254,7 @@ const FirstSync = ({ first }) => {
             p.phase !== 'done' &&
             html`<p class="null-sub">${t(
                 'computers.first-sync-keep-open',
-                'leave your other computer on and online until this fills - it is where your things are coming from.',
+                'leave your other computer on and online until this fills, because it is where your things are coming from.',
             )}</p>`
         }
     </section>`;
@@ -408,7 +408,7 @@ const AddComputer = ({ current }) => {
         ${
             delivered &&
             html`<p class="field-note ok">
-                    ${t('computers.it-moved-right-in--', 'It moved right in - nothing to carry back. It should be itself over there already.')}
+                    ${t('computers.it-moved-right-in--', "It moved right in, so there's nothing to carry back. It should be itself over there already.")}
                 </p>
                 <button class="skip-link" onClick=${() => setDelivered(false)}>
                     ${t('computers.invite-another-computer', 'invite another computer')}
@@ -417,7 +417,7 @@ const AddComputer = ({ current }) => {
         ${
             grantCode
                 ? html`<p class="null-sub">
-                          ${t('computers.couldnt-reach-the-new-computer', "Couldn't reach the new computer directly - carry this invite back and paste it there. Keep this computer awake while it moves in.")}
+                          ${t('computers.couldnt-reach-the-new-computer', "Couldn't reach the new computer directly, so carry this invite back and paste it there. Keep this computer awake while it moves in.")}
                       </p>
                       <code class="spare-key">${grantCode}</code>
                       <button class="skip-link" onClick=${() => setGrantCode(null)}>
@@ -427,7 +427,7 @@ const AddComputer = ({ current }) => {
                   html`<p class="null-sub">
                           ${tNodes(
                               'computers.on-the-new-computer-sign',
-                              'On the new computer, sign in and choose {action} - it will give you a code to paste here.',
+                              'On the new computer, sign in and choose {action}. It will give you a code to paste here.',
                               {
                                   action: html`<strong
                                       >${t(

@@ -729,7 +729,7 @@ pub(crate) async fn embeds(
     if refs.len() > ringtome_proto::DocHeaderPlain::MAX_REFS {
         return Err(AppError::BadRequest(crate::msg!(
             "record.bake.post-embeds-too-many-documents",
-            "this post embeds {count} documents - one post may carry {cap}. A collection this size wants to be several posts.",
+            "this post embeds {count} documents, but one post may carry {cap}. A collection this size wants to be several posts.",
             count = refs.len(),
             cap = ringtome_proto::DocHeaderPlain::MAX_REFS
         )));
@@ -837,7 +837,7 @@ pub async fn publish_reporting(
     {
         return Err(AppError::BadRequest(crate::msg!(
             "record.bake.trusted-cant-bake-external",
-            "a trusted-only post can't bake media from the open web yet - save the image and attach it directly"
+            "a trusted-only post can't bake media from the open web yet, so save the image and attach it directly"
         )));
     }
     let mut swaps: Vec<(String, String)> = Vec::new();
@@ -1276,7 +1276,7 @@ pub(crate) async fn media_budget_of(state: &AppState, hashes: &[[u8; 32]]) -> Re
     if total > MAX_POST_MEDIA_BYTES {
         return Err(AppError::BadRequest(crate::msg!(
             "record.bake.post-media-over-budget",
-            "this post's media adds up to {total} - one post may carry {cap}. Split it across several posts.",
+            "this post's media adds up to {total}, but one post may carry {cap}. Split it across several posts.",
             total = human_bytes(total),
             cap = human_bytes(MAX_POST_MEDIA_BYTES)
         )));

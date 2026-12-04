@@ -329,7 +329,7 @@ const Limits = ({ status, mode, onSaved }) => {
             html`<hr class="device-rule" />
         <h3 class="computers-title">${t('device.limits', 'Limits')}</h3>
         <label class="device-field">
-            <span>${t('device.most-accounts', 'the number of accounts that can exist before we stop accepting registrations (currently we have {n} accounts on this server) - leave empty for no limit', { n: status.accounts })}</span>
+            <span>${t('device.most-accounts', 'the number of accounts that can exist before we stop accepting registrations (currently we have {n} accounts on this server), or leave it empty for no limit', { n: status.accounts })}</span>
             <input type="number" min="1" value=${maxAccounts} onInput=${(e) => setMaxAccounts(e.currentTarget.value)} />
         </label>
         <label class="device-field">
@@ -407,7 +407,7 @@ const SignupGroup = ({ status, mode, onSaved }) => {
         <p class="null-sub">
             ${t(
                 'device.signup-group-explained',
-                "Every persona made on this server joins this group - the sign-up page tells people so before they sign up. Choose one of the groups your personas own: that persona sends each newcomer's invite, and they're in. Anyone can leave it later, like any group. Nobody already here is added.",
+                "Every persona made on this server joins this group, and the sign-up page tells people so before they sign up. Choose one of the groups your personas own, and that persona sends each newcomer's invite and they're in. Anyone can leave it later, like any group. Nobody already here is added.",
             )}
         </p>
         ${
@@ -479,7 +479,7 @@ const AutoFollowList = ({ status, onSaved }) => {
     return html`
         <hr class="device-rule" />
         <h3 class="computers-title">${t('device.auto-follow', 'Starter Friends')}</h3>
-        <p class="null-sub">${t('device.auto-follow-explained', 'Every persona made here starts out knowing these people, with these dials - as if they had set them.')}</p>
+        <p class="null-sub">${t('device.auto-follow-explained', 'Every persona made here starts out knowing these people, with these dials set as if they had set them.')}</p>
         ${
             list.length > 0 &&
             html`<ul class="device-follows">
@@ -493,7 +493,7 @@ const AutoFollowList = ({ status, onSaved }) => {
         </ul>`
         }
         <label class="device-field">
-            <span>${t('device.their-address', "their address - a page's link, or the address words")}</span>
+            <span>${t('device.their-address', "their address, as a page's link or the address words")}</span>
             <input value=${address} onInput=${(e) => setAddress(e.currentTarget.value)} />
         </label>
         <div class="device-dials">
@@ -541,7 +541,7 @@ const ImportPolicy = () => {
             ${t('device.allow-imports', 'allow users to import')}
         </label>
         <p class="null-sub">
-            ${t('device.allow-imports-why', "An import brings a whole persona's zip onto this server - every note and picture, and the work of reading them in. Leave it off and people can still export from here to a computer of their own, which is the way things should flow.")}
+            ${t('device.allow-imports-why', "An import brings a whole persona's zip onto this server, with every note and picture and the work of reading them in. If you leave it off, people can still export from here to a computer of their own, which is the way things should flow.")}
         </p>
         ${error && html`<p class="form-error">${error}</p>`}`;
 };
@@ -609,7 +609,7 @@ const AudioPolicy = () => {
             ${t('device.publish-tagged-audio', 'publish songs that name their artist or album')}
         </label>
         <p class="null-sub">
-            ${t('device.tagged-audio-why', "Off, nobody on this server can publish a song whose artist or album is set - their own, or someone else's copied into a post. A song without them still goes out: this is your word on what you'll host, not a detector.")}
+            ${t('device.tagged-audio-why', "When this is off, nobody on this server can publish a song whose artist or album is set, whether it's their own or someone else's copied into a post. A song without them still goes out, because this setting is only your word on what you'll host.")}
         </p>
         ${error && html`<p class="form-error">${error}</p>`}`;
 };
@@ -668,7 +668,7 @@ const Backups = () => {
         <div class="device">
             <h2 class="computers-title">${t('device.backups', 'Backups')}</h2>
             <p class="null-sub">
-                ${t('device.a-backup-holds-everything', 'A backup is a copy of everything here - every account, and the keys that unlock them. Whoever has one has all of it, so keep it as safe as this place itself.')}
+                ${t('device.a-backup-holds-everything', 'A backup is a copy of everything here, including every account and the keys that unlock them. Whoever has one has all of it, so keep it as safe as this place itself.')}
             </p>
             <button class="removal-go" disabled=${running} onClick=${start}>
                 ${running ? t('device.backing-up', 'backing up…') : t('device.make-a-backup-now', 'make a backup now')}
@@ -1040,7 +1040,7 @@ const Introduction = ({ device }) => {
             device !== 'server' &&
             html`<label class="profile-setting">
                 <input type="checkbox" checked=${said.device_lists} onChange=${(e) => set('device_lists', e.currentTarget.checked)} />
-                ${t('device.list-people-on-a-device', 'say who lives here, too - a device keeps that to itself unless you tick this')}
+                ${t('device.list-people-on-a-device', 'say who lives here too, which a device keeps to itself unless you tick this')}
             </label>`
         }
         ${error && html`<p class="form-error">${error}</p>`}
@@ -1136,7 +1136,7 @@ const Network = ({ current, admin }) => {
             ${error && html`<p class="form-error">${error}</p>`}
             ${
                 shown.length === 0
-                    ? html`<p class="null-sub">${mine ? t('device.none-linked-to-you', 'None of these machines carry anything of yours yet.') : t('device.no-machines-yet', "No machines yet - this place hasn't talked to any.")}</p>`
+                    ? html`<p class="null-sub">${mine ? t('device.none-linked-to-you', 'None of these machines carry anything of yours yet.') : t('device.no-machines-yet', "There are no machines yet because this place hasn't talked to any.")}</p>`
                     : html`<ul class="machine-list">${shown.map((m) => html`<${MachineRow} key=${m.endpoint} m=${m} now=${now} />`)}</ul>`
             }
         </div>

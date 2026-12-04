@@ -86,7 +86,7 @@ const SoundCover = ({ root, docId, row, readOnly }) => {
                 throw new Error(
                     t(
                         'doc.soundtags.drawing-not-here-yet',
-                        'that drawing has not reached this computer yet - try again in a moment',
+                        'that drawing has not reached this computer yet, so try again in a moment',
                     ),
                 );
             await api(thumbUrl, {

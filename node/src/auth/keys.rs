@@ -270,7 +270,7 @@ pub async fn mint(db: &Db, account: &str, name: &str) -> Result<Minted, AppError
     if held >= KEYS_MAX {
         return Err(AppError::BadRequest(crate::msg!(
             "auth.keys.too-many-keys",
-            "that's 25 keys already - revoke one first"
+            "that's 25 keys already, so revoke one first"
         )));
     }
     let key = new_key();
@@ -356,7 +356,7 @@ pub async fn hour_handler(
     if held >= HOUR_KEYS_MAX {
         return Err(AppError::BadRequest(crate::msg!(
             "auth.keys.hour-too-many",
-            "this key has {n} hour's keys working already - use one of them",
+            "this key has {n} hour's keys working already, so use one of them",
             n = HOUR_KEYS_MAX
         )));
     }

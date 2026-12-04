@@ -112,7 +112,7 @@ pub fn normalise(raw: &str) -> Result<url::Url, UserMessage> {
     let mut url = url::Url::parse(&with_scheme).map_err(|_| {
         crate::msg!(
             "feedreader.not-a-url",
-            "that isn't a web address - paste the feed's, or its site's"
+            "that isn't a web address. Paste the feed's address, or its site's"
         )
     })?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
@@ -1516,7 +1516,7 @@ fn refused(r: Refusal) -> AppError {
         Refusal::BadTarget(m) => AppError::BadRequest(m),
         Refusal::RateLimited => AppError::TooManyRequests(crate::msg!(
             "feedreader.too-many-fetches",
-            "this node has fetched a lot just now - try again in a minute"
+            "this node has fetched a lot just now, so try again in a minute"
         )),
     }
 }
@@ -1570,7 +1570,7 @@ pub async fn feeds_post(
             Ok(Answer::Busy(_)) => {
                 return Err(AppError::BadRequest(crate::msg!(
                     "feedreader.feed-busy",
-                    "that feed's server is busy - try again later"
+                    "that feed's server is busy, so try again later"
                 )))
             }
             Ok(found) => {
@@ -1906,7 +1906,7 @@ async fn retag(
             if tags.len() >= crate::annotations::MAX_TAGS_PER_LABELLER {
                 return Err(AppError::BadRequest(crate::msg!(
                     "feedreader.two-tags",
-                    "two tags on an item at most - take one off first"
+                    "an item can have two tags at most, so take one off first"
                 )));
             }
             tags.push(tag);

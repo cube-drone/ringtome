@@ -73,7 +73,7 @@ export function usePictureUpload(root, onPick) {
                 phase: 'failed',
                 error: t(
                     'doc.imagepick.not-a-still',
-                    "that isn't a still picture - an animation becomes a video, and this wants a picture",
+                    "that isn't a still picture. An animation becomes a video, and this wants a picture",
                 ),
             });
             return;
@@ -194,11 +194,11 @@ export const ImagePickModal = ({
     const noneYet = videos
         ? t(
               'doc.imagepick.no-videos-yet',
-              'no videos yet - upload one with the upload button and it will be here.',
+              'there are no videos yet. Upload one with the upload button and it will be here.',
           )
         : t(
               'doc.imagepick.no-pictures-yet',
-              'no pictures yet - upload one in any notebook and it will be here.',
+              'there are no pictures yet. Upload one in any notebook and it will be here.',
           );
     return html`<${Modal} wide=${true} title=${title} onClose=${onClose}>
         <div class="imagepick">

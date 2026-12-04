@@ -198,7 +198,7 @@ export const GroupsTab = ({ current, searchQuery = '' }) => {
                 rows &&
                 mine.length === 0 &&
                 html`<p class="people-empty">
-                    ${words ? t('apps.groups.no-group-matches', 'no group of yours is called that.') : t('apps.groups.no-groups-yet', "no groups yet - found one, or wait for someone's invite.")}
+                    ${words ? t('apps.groups.no-group-matches', 'no group of yours is called that.') : t('apps.groups.no-groups-yet', "there are no groups yet, so found one or wait for someone's invite.")}
                 </p>`
             }
             <div class="groups-list">${mine.map((g) => html`<${GroupRow} key=${g.group} g=${g} />`)}</div>
@@ -219,7 +219,7 @@ export const GroupsTab = ({ current, searchQuery = '' }) => {
                             }
                             <button
                                 class="group-decline jag-line"
-                                title=${t('apps.groups.no-thanks-title', 'no thanks - clear this invite')}
+                                title=${t('apps.groups.no-thanks-title', 'no thanks, clear this invite')}
                                 onClick=${() => decline(g.group)}
                             >
                                 ${t('apps.groups.no-thanks', 'no thanks')}
@@ -338,7 +338,7 @@ const HeardOf = ({ root, words }) => {
                                 ? t('apps.groups.heard-unhide-title', 'put it back on the list')
                                 : t(
                                       'apps.groups.heard-hide-title',
-                                      'hide it from this list - nobody is told',
+                                      'hide it from this list without telling anybody',
                                   )
                         }
                         onClick=${() => toggle(g.group, !showHidden)}
@@ -507,7 +507,7 @@ export const GroupPage = ({ group, current, searchQuery = '', onSearch }) => {
                     </button>
                     <button
                         class="group-decline jag-line"
-                        title=${t('apps.groups.no-thanks-title', 'no thanks - clear this invite')}
+                        title=${t('apps.groups.no-thanks-title', 'no thanks, clear this invite')}
                         onClick=${async () => {
                             if (await act('decline')) loc.route(groupsHref());
                         }}
@@ -1168,7 +1168,7 @@ export const GroupPostPage = ({ group, doc, page, current }) => {
             !item &&
             (error.status === 404
                 ? html`<p class="people-empty">
-                      ${t('apps.groups.post-not-here', "this post isn't here - it may have been taken down or hidden, or you may not be in its group.")}
+                      ${t('apps.groups.post-not-here', "this post isn't here. It may have been taken down or hidden, or you may not be in its group.")}
                   </p>`
                 : html`<p class="groups-error">${error.message}</p>`)
         }

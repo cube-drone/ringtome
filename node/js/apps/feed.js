@@ -134,7 +134,7 @@ const StackItem = ({ root, row, onPost, posting }) => {
                 title: t('apps.feed.discard-title', 'discard the draft'),
                 body: t(
                     'apps.feed.discard-this-draft',
-                    'Whoa there - discard this draft? It leaves the list right away.',
+                    'Whoa there, discard this draft? It leaves the list right away.',
                 ),
                 yes: t('apps.feed.discard-it', 'discard it'),
                 danger: true,
@@ -767,7 +767,7 @@ export const FeedApp = ({ current, searchQuery, onSearch }) => {
                               <span class="feed-saved-forget feed-saved-spacer" aria-hidden="true"><${Icons.trash} /></span>
                               <button
                                   class="feed-saved-name"
-                                  title=${t('apps.feed.clear-all-title', 'show everything again - every type and tag back to unpicked')}
+                                  title=${t('apps.feed.clear-all-title', 'show everything again and set every type and tag back to unpicked')}
                                   onClick=${() => {
                                       setApplied({ all: true, at: Date.now() });
                                       setLoadedId(null);

@@ -125,7 +125,7 @@ export const PendingUpload = ({ root, docId }) => {
     else if (job === undefined) status = spin(t('doc.upload.looking-for-it', 'looking for it…'));
     // Not in the queue, or through it: the document is on its way to the list.
     else if (!job || job.status === 'done')
-        status = spin(t('doc.upload.almost-there', 'processed - opening it…'));
+        status = spin(t('doc.upload.almost-there', 'processed and opening it…'));
     else if (job.status === 'processing')
         status = html`${spin(t('doc.upload.processing', 'processing…'))}
             ${
@@ -743,7 +743,7 @@ export function useUploadCapture({
                     onRefused(
                         t(
                             'doc.upload.one-page-holds-embedded-files',
-                            'this page already embeds {distinct} files, and one page holds {cap} - start another page for the rest',
+                            'this page already embeds {distinct} files and one page holds {cap}, so start another page for the rest',
                             {
                                 distinct,
                                 cap: EMBED_CAP,
@@ -1051,7 +1051,7 @@ export const FileDropper = ({ root, onOpen, frame = 'reader reader-empty', accep
                     files.length === 1 && onOpen
                         ? t(
                               'doc.upload.ok-opens-the-file',
-                              'OK opens the file - its page shows how it is getting on.',
+                              'OK opens the file, and its page shows how it is getting on.',
                           )
                         : null
                 }

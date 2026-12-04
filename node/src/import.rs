@@ -866,7 +866,7 @@ pub async fn start_handler(
     if !allowed(&state).await? {
         return Err(AppError::Forbidden(crate::msg!(
             "import.not-here",
-            "this server doesn't take imports - its administrator can allow them"
+            "this server doesn't take imports, but its administrator can allow them"
         )));
     }
     {
@@ -874,7 +874,7 @@ pub async fn start_handler(
         if all.get(&root).is_some_and(|r| r.status == "queued" || r.status == "running") {
             return Err(AppError::BadRequest(crate::msg!(
                 "import.one-at-a-time",
-                "an import is already under way - wait for it to finish"
+                "an import is already under way, so wait for it to finish"
             )));
         }
         if all.values().filter(|r| r.status == "queued" || r.status == "running").count()
@@ -882,7 +882,7 @@ pub async fn start_handler(
         {
             return Err(AppError::BadRequest(crate::msg!(
                 "import.server-busy",
-                "this server is busy with other imports - try again in a little while"
+                "this server is busy with other imports, so try again in a little while"
             )));
         }
         all.insert(

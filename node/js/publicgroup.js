@@ -239,7 +239,7 @@ export const PublicGroupPage = ({ group, current, onTitle, searchQuery = '' }) =
                     error.status === 404
                         ? t(
                               'publicgroup.no-such-group',
-                              "there's no public group here by that name - it may be private, or not reached yet.",
+                              "there's no public group here by that name. It may be private, or it may not have reached here yet.",
                           )
                         : error.message
                 }

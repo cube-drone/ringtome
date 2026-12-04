@@ -243,7 +243,7 @@ export async function drawingAsPicture(root, sourceId) {
         throw new Error(
             t(
                 'doc.drawing.not-here-yet',
-                'that drawing has not reached this computer yet - try again in a moment',
+                'that drawing has not reached this computer yet, so try again in a moment',
             ),
         );
     const source = readBody(detail.body);
@@ -648,7 +648,7 @@ const TEXT_SLIDER_MAX = 200;
 /// options" - on a phone first, then everywhere).
 const TOOL_ABOUT = {
     brush: () =>
-        t('doc.drawing.about-brush', 'draw freehand - with a pen, pressing harder draws wider'),
+        t('doc.drawing.about-brush', 'draw freehand. With a pen, pressing harder draws wider'),
     eraser: () => t('doc.drawing.about-eraser', 'rub out what is on the current layer'),
     line: () => t('doc.drawing.about-line', 'drag from one end of a straight line to the other'),
     rect: () =>
@@ -2089,7 +2089,7 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
                   refusal &&
                   html`<p class="drawing-refused" role="status">${t(
                       'doc.drawing.not-on-a-text-layer',
-                      "you can't use that on a text layer - choose another layer first",
+                      "you can't use that on a text layer, so choose another layer first",
                   )}</p>`
               }
               ${
@@ -2441,11 +2441,11 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
               ${
                   current &&
                   current.hidden &&
-                  html`<p class="null-sub">${t('doc.drawing.this-layer-is-hidden', 'this layer is hidden - show it to draw on it')}</p>`
+                  html`<p class="null-sub">${t('doc.drawing.this-layer-is-hidden', 'this layer is hidden, so show it to draw on it')}</p>`
               }
               ${
                   !layers.length &&
-                  html`<p class="null-sub">${t('doc.drawing.no-layers', 'no layers - make a new one to draw on')}</p>`
+                  html`<p class="null-sub">${t('doc.drawing.no-layers', 'there are no layers, so make a new one to draw on')}</p>`
               }
           </aside>${resizer('layers')}`;
 
@@ -2486,13 +2486,13 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
             />
             <${Chip}
                 icon=${Icons.pageNew} word=${t('chips.duplicate', 'duplicate')}
-                title=${busy ? t('doc.drawing.duplicating', 'duplicating…') : t('doc.drawing.duplicate-this-drawing', 'duplicate - a new drawing, strokes and all')}
+                title=${busy ? t('doc.drawing.duplicating', 'duplicating…') : t('doc.drawing.duplicate-this-drawing', 'duplicate this into a new drawing with all its strokes')}
                 onClick=${() => opened && !busy && duplicate()}
             />
             <${Chip}
                 modifier=${saveFailed ? 'chip-diverged' : null}
                 word=${saved ? t('chips.saved', 'saved') : saveFailed ? t('chips.not-saved', 'unsaved') : t('chips.saving', 'saving')}
-                title=${saved ? t('doc.drawing.saved', 'saved') : saveFailed ? session.error || t('doc.drawing.not-saved', 'not saved - it will try again') : t('doc.drawing.saving', 'saving…')}
+                title=${saved ? t('doc.drawing.saved', 'saved') : saveFailed ? session.error || t('doc.drawing.not-saved', "it didn't save, but it will try again") : t('doc.drawing.saving', 'saving…')}
             >
                 ${saved ? html`<${Icons.saved} />` : saveFailed ? html`<${Icons.warn} />` : html`<span class="status-spin"><${Icons.spinner} /></span>`}
             </${Chip}>

@@ -109,7 +109,7 @@ async fn actionable(
     if crate::auth::has_tag(&state.node_db, &account.id, crate::auth::TAG_NODE_ADMIN).await? {
         return Err(AppError::BadRequest(crate::msg!(
             "accounts.take-their-administrator-status-first",
-            "that account runs this server too - take its administrator status away first"
+            "that account runs this server too, so take its administrator status away first"
         )));
     }
     Ok(account)

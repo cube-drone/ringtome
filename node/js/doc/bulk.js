@@ -171,7 +171,7 @@ export const BulkPanel = ({
             toast(
                 t(
                     'doc.bulk.nothing-to-change',
-                    'nothing to change - every one is that way already',
+                    "there's nothing to change because every one is that way already",
                 ),
             );
             return [];
@@ -203,7 +203,7 @@ export const BulkPanel = ({
                 title: t('doc.bulk.delete-title', 'delete {n} documents', { n: mine.length }),
                 body: t(
                     'doc.bulk.delete-confirm',
-                    'Whoa there - delete {n} documents? They leave every list right away.',
+                    'Whoa there, delete {n} documents? They leave every list right away.',
                     { n: mine.length },
                 ),
                 yes: t('doc.bulk.delete-them', 'delete them'),
@@ -266,7 +266,7 @@ export const BulkPanel = ({
             toast(
                 t(
                     'buckets.name-is-reserved',
-                    '"{name}" is kept for another app - choose another name',
+                    '"{name}" is kept for another app, so choose another name',
                     {
                         name,
                     },
@@ -380,7 +380,7 @@ export const BulkPanel = ({
                 toast(
                     t(
                         'doc.soundtags.drawing-not-here-yet',
-                        'that drawing has not reached this computer yet - try again in a moment',
+                        'that drawing has not reached this computer yet, so try again in a moment',
                     ),
                     { kind: 'error' },
                 );
@@ -470,7 +470,7 @@ export const BulkPanel = ({
             <h3 class="bulk-heading">${t('doc.bulk.copy-to-persona', 'copy to persona')}</h3>
             ${
                 files.length < mine.length &&
-                html`<p class="bulk-note">${t('doc.bulk.copy-only-files', 'only pictures, sounds and videos copy - {n} of these will', { n: files.length })}</p>`
+                html`<p class="bulk-note">${t('doc.bulk.copy-only-files', 'only pictures, sounds and videos copy, so {n} of these will', { n: files.length })}</p>`
             }
             <div class="copy-buckets">
                 ${others.map((r) => html`<${PersonaTarget} key=${r} root=${r} disabled=${busy || !files.length} onPick=${copyTo} />`)}

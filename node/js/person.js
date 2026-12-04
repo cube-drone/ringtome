@@ -1043,9 +1043,9 @@ const Dial = ({ label, hint, stops, value, onPick }) => html`
 /// The block button's words, for how the reader stands now.
 const BLOCK_WORDS = () => ({
     none: t('person.block-this-user', 'block this user'),
-    private: t('person.blocked-privately', 'blocked privately - change'),
-    'public-block': t('person.blocked-publicly', 'blocked publicly - change'),
-    'public-warn': t('person.warned-publicly', 'publicly warned about - change'),
+    private: t('person.blocked-privately', 'blocked privately, change'),
+    'public-block': t('person.blocked-publicly', 'blocked publicly, change'),
+    'public-warn': t('person.warned-publicly', 'publicly warned about, change'),
 });
 
 // Trust (edge inputs to the trust layer, never the flow math itself), interest, rebroadcast
@@ -1244,8 +1244,8 @@ export const ContactLedger = ({ myRoot, theirRoot }) => {
                             value=${edgesPublic ? 'yes' : 'no'}
                             onChange=${(e) => put('edges_public', e.currentTarget.value)}
                         >
-                            <option value="yes">${t('person.public---shared-with-the', 'public - shared with the network')}</option>
-                            <option value="no">${t('person.private---just-my-computers', 'private - just my computers')}</option>
+                            <option value="yes">${t('person.public---shared-with-the', 'public (shared with the network)')}</option>
+                            <option value="no">${t('person.private---just-my-computers', 'private (just my computers)')}</option>
                         </select>
                     </label>
                     <${Dial}
@@ -1304,7 +1304,7 @@ export const ContactLedger = ({ myRoot, theirRoot }) => {
                 <div class="ledger-dial">
                     <span class="ledger-label">
                         ${t('person.your-tags-for-them', 'your tags for them')}
-                        <small>${t('person.tags-hint', 'private - tag this person')}</small>
+                        <small>${t('person.tags-hint', 'private tags for this person')}</small>
                     </span>
                     <${ContactTagsEditor} myRoot=${myRoot} tags=${contactTags(facts)} onChange=${(next) => put('tags', serialiseTags(next))} />
                 </div>

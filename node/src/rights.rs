@@ -124,7 +124,7 @@ pub async fn refuse_if_fenced(
     if let Some(first) = tagged.first() {
         return Err(AppError::BadRequest(crate::msg!(
             "rights.this-server-doesnt-publish-tagged",
-            "this server doesn't publish songs that name their artist or album - its operator's choice (\"{title}\"{more})",
+            "this server's operator has chosen not to publish songs that name their artist or album (\"{title}\"{more})",
             title = if first.title.is_empty() { first.artist.clone() } else { first.title.clone() },
             more = if tagged.len() > 1 { format!(" and {} more", tagged.len() - 1) } else { String::new() }
         )));

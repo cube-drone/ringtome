@@ -385,7 +385,7 @@ export const Welcome = ({ session }) => {
                         <textarea
                             class="spare-paste jag-field"
                             rows="3"
-                            placeholder=${t('auth.paste-your-spare-key-here', 'paste your spare key here - the whole file is fine')}
+                            placeholder=${t('auth.paste-your-spare-key-here', 'paste your spare key here, or the whole file')}
                             value=${spareKey}
                             onInput=${(e) => setSpareKey(e.currentTarget.value)}
                             required
@@ -404,7 +404,7 @@ export const Welcome = ({ session }) => {
                     </label>
                     ${qrRead === 'reading' && html`<p class="field-note">${t('auth.reading-the-picture', 'reading the picture…')}</p>`}
                     ${qrRead === 'read' && html`<p class="field-note ok">${t('auth.read-the-spare-key', 'found your spare key in the picture')}</p>`}
-                    ${qrRead === 'none' && html`<p class="field-note bad">${t('auth.no-spare-key-in-the-picture', "couldn't find a spare key's QR code in that picture - try a closer, sharper one")}</p>`}
+                    ${qrRead === 'none' && html`<p class="field-note bad">${t('auth.no-spare-key-in-the-picture', "couldn't find a spare key's QR code in that picture, so try a closer, sharper one")}</p>`}
                     <label>
                         ${pin ? t('auth.new-pin', 'new PIN') : t('auth.new-password', 'new password')}
                         <input

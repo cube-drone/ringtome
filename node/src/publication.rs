@@ -82,7 +82,7 @@ pub fn refuse(to: &To, asked: Asked) -> Result<(), AppError> {
         To::AsGroup(_) if asked.sealed || asked.room || asked.im => {
             Err(AppError::BadRequest(crate::msg!(
                 "publication.as-the-group-is-open",
-                "a post as the group is an open post - not sealed, not a room"
+                "a post as the group is an open post, so it can't be sealed or be a room"
             )))
         }
         _ => Ok(()),
@@ -211,7 +211,7 @@ pub fn when(dated_ms: Option<i64>, shape: Shape, now_ms: i64) -> Result<When, Ap
     if shape.answers || shape.room {
         return Err(AppError::BadRequest(crate::msg!(
             "publication.replies-and-rooms-are-now",
-            "a reply or a room can't wait for a date - clear its date, or give it one that has passed"
+            "a reply or a room can't wait for a date, so clear its date or give it one that has passed"
         )));
     }
     match shape.live {

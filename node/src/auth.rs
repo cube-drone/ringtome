@@ -279,7 +279,7 @@ pub async fn account_for_sign_in(db: &Db, typed: &str) -> Result<Option<String>,
     if accounts.len() > 1 {
         return Err(AppError::BadRequest(crate::msg!(
             "auth.more-than-one-goes-by-that",
-            "more than one person here goes by that name - try your sign-in name, or your address"
+            "more than one person here goes by that name, so try your sign-in name or your address"
         )));
     }
     Ok(accounts.pop())

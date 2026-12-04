@@ -221,7 +221,7 @@ pub async fn admit(state: &AppState, offered: Option<&str>) -> Result<(), AppErr
         if crate::auth::account_count(&state.node_db).await? >= max {
             return Err(AppError::Forbidden(crate::msg!(
                 "registration.this-place-is-full",
-                "this place is full - it isn't taking new sign-ups"
+                "this place is full, so it isn't taking new sign-ups"
             )));
         }
     }
@@ -229,7 +229,7 @@ pub async fn admit(state: &AppState, offered: Option<&str>) -> Result<(), AppErr
         if used > max {
             return Err(AppError::Forbidden(crate::msg!(
                 "registration.out-of-room",
-                "this place is running out of room - it isn't taking new sign-ups"
+                "this place is running out of room, so it isn't taking new sign-ups"
             )));
         }
     }

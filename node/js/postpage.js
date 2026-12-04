@@ -88,7 +88,7 @@ const useReplyOrder = (reader) => {
 /// The thread's order, as a select: for a signed-in reader, whose scores order hot and best.
 const ReplyOrderSelect = ({ order, onOrder }) => html`<select
     class="thread-order"
-    title=${t('postpage.reply-order-title', 'how each level of replies is ordered - hot and best by what the people you trust and follow liked')}
+    title=${t('postpage.reply-order-title', 'how each level of replies is ordered, with hot and best going by what the people you trust and follow liked')}
     value=${order}
     onChange=${(e) => onOrder(e.currentTarget.value)}
 >
@@ -352,7 +352,7 @@ export const PostPage = ({ seg, doc, page, current, onTitle }) => {
                 html`<p class="postpage-missing">
                 ${t(
                     'postpage.no-such-post-is-held',
-                    'no such post is held here - it may be private, taken down, or its author unreachable',
+                    'no such post is held here. It may be private or taken down, or its author may be unreachable',
                 )}
             </p>`
             }
@@ -927,7 +927,7 @@ const ThreadReply = ({ author, doc, byline, current, depth, order, road }) => {
         // words degrade (PROJECT_PLAN's Replies - "in reply to a retracted post" composes).
         return html`<div class="thread-reply">
             <p class="thread-hollow">
-                ${t('postpage.a-reply-that-isnt-readable', "a reply that isn't readable here - deleted, or its words still on their way")}
+                ${t('postpage.a-reply-that-isnt-readable', "a reply that isn't readable here, because it was deleted or its words are still on their way")}
             </p>
         </div>`;
     }

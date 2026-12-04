@@ -1260,7 +1260,7 @@ pub async fn say(
         if !crate::roster::is_member(state, group, root_hex).await {
             return Err(AppError::Forbidden(crate::msg!(
                 "chat.this-room-is-the-groups",
-                "this room is the group's - only its members talk here"
+                "this room is the group's, and only its members talk here"
             )));
         }
     }
@@ -1450,7 +1450,7 @@ async fn bake_words(
     if refs.len() > ringtome_proto::DocHeaderPlain::MAX_REFS {
         return Err(AppError::BadRequest(crate::msg!(
             "chat.a-message-embeds-too-many-documents",
-            "this message embeds {count} documents - one message may carry {cap}",
+            "this message embeds {count} documents, but one message may carry {cap}",
             count = refs.len(),
             cap = ringtome_proto::DocHeaderPlain::MAX_REFS
         )));
@@ -1489,14 +1489,14 @@ async fn bake_words(
             if !ready {
                 return Err(AppError::BadRequest(crate::msg!(
                     "chat.that-media-is-still-being-prepared",
-                    "that media is still being prepared - say it again in a moment"
+                    "that media is still being prepared, so say it again in a moment"
                 )));
             }
         }
         if !docs.media_bytes_present(media).await? {
             return Err(AppError::BadRequest(crate::msg!(
                 "chat.that-media-is-still-being-prepared",
-                "that media is still being prepared - say it again in a moment"
+                "that media is still being prepared, so say it again in a moment"
             )));
         }
         if let Some(group) = group {

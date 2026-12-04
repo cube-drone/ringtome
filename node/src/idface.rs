@@ -2170,7 +2170,7 @@ pub(crate) async fn public_doc_bytes(
                     if !peek_room(state, &root_hex).await {
                         return Err(AppError::NotFound(crate::msg!(
                             "idface.this-look-is-full",
-                            "this look is full - follow them to keep everything"
+                            "this look is full, so follow them to keep everything"
                         )));
                     }
                     crate::fragments::fetch_post(state, &root_hex, &root, &doc_id).await;
@@ -2257,7 +2257,7 @@ pub(crate) async fn public_doc_bytes(
     if !thumb && crate::rights::is_fenced_sound(state, &root_hex, doc_hex, format).await {
         return Err(AppError::NotFound(crate::msg!(
             "rights.not-carried-here",
-            "this song isn't carried on this server - its operator's choice"
+            "this server's operator has chosen not to carry this song"
         )));
     }
     // The trusted-readers gate (PROJECT_PLAN's Post visibility slice 2). The BODY is the gated thing; the
@@ -2328,7 +2328,7 @@ pub(crate) async fn public_doc_bytes(
         if peek_held(state, &root_hex).await && !peek_room(state, &root_hex).await {
             return Err(AppError::NotFound(crate::msg!(
                 "idface.this-look-is-full",
-                "this look is full - follow them to keep everything"
+                "this look is full, so follow them to keep everything"
             )));
         }
         return Err(AppError::NotFound(crate::msg!(

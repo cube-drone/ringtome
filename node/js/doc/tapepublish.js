@@ -122,7 +122,7 @@ export const TapePublish = ({ root, tape, onDraft = () => {}, onPublished = () =
             ${
                 post &&
                 out !== null &&
-                html`<p class="tape-publish-moved">${t('amp.mixtape-moved', 'published with {out} tracks - the mixtape holds {now} now. "update" publishes it as it stands.', { out, now: tracks })}</p>`
+                html`<p class="tape-publish-moved">${t('amp.mixtape-moved', 'published with {out} tracks, but the mixtape holds {now} now. "update" publishes it as it stands.', { out, now: tracks })}</p>`
             }`;
     // Nothing published and nothing to publish with: no row, as the bar itself has none.
     if (!social) return null;

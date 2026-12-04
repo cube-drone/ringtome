@@ -34,7 +34,7 @@ const KIND_WORDS = () => ({
         t('storage.kind-files', 'files'),
         t(
             'storage.kind-files-sub',
-            'pictures, drawings, recordings and attachments - each kept once, however many people have it',
+            'pictures, drawings, recordings and attachments, which are kept once however many people have them',
         ),
     ],
     chains: [

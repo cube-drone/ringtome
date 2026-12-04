@@ -927,7 +927,7 @@ impl Documents<'_> {
             if save.refs.len() > ringtome_proto::DocHeaderPlain::MAX_REFS {
                 return Err(AppError::BadRequest(crate::msg!(
                     "record.store.too-many-embedded-documents",
-                    "this note embeds {count} documents - one document may hold {cap}. A collection this size wants a notebook, not one page.",
+                    "this note embeds {count} documents, but one document may hold {cap}. A collection this size wants a notebook.",
                     count = save.refs.len(),
                     cap = ringtome_proto::DocHeaderPlain::MAX_REFS
                 )));

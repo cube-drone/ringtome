@@ -50,7 +50,7 @@ export const CopyIntoModal = ({ current, source, onClose, onDone, copyWith, head
             setError(
                 t(
                     'copyinto.name-is-reserved',
-                    '"{name}" is kept for another app - choose another name',
+                    '"{name}" is kept for another app, so choose another name',
                     { name },
                 ),
             );

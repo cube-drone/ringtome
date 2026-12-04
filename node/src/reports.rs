@@ -697,7 +697,7 @@ async fn send_handler(
     if reason.len() > ringtome_proto::report::MAX_REPORT_REASON_BYTES {
         return Err(AppError::BadRequest(crate::msg!(
             "record.imaol.moderation-reason-too-long",
-            "that reason is too long - 512 bytes at most"
+            "that reason is too long, because the limit is 512 bytes"
         )));
     }
     let mut embedded = Vec::new();
@@ -705,15 +705,16 @@ async fn send_handler(
         Some(i) => {
             let author = hex_fixed::<32>(&i.author, "author")?;
             let doc_id = hex_fixed::<16>(&i.doc_id, "doc_id")?;
-            let (entry, auth_path) =
-                crate::net::fragment::signed_header(&state, &i.author, &doc_id).await.ok_or_else(
-                    || {
-                        AppError::NotFound(crate::msg!(
-                            "reports.cant-vouch-for-it",
-                            "this computer can't vouch for that post - it may have been taken down"
-                        ))
-                    },
-                )?;
+            let (entry, auth_path) = crate::net::fragment::signed_header(
+                &state, &i.author, &doc_id,
+            )
+            .await
+            .ok_or_else(|| {
+                AppError::NotFound(crate::msg!(
+                    "reports.cant-vouch-for-it",
+                    "this computer can't vouch for that post, which may have been taken down"
+                ))
+            })?;
             let item = ReportedItem { author, doc_id, entry, auth_path };
             embedded = embedded_in(&state, &item).await;
             Some(item)
@@ -1479,7 +1480,7 @@ pub async fn propose(
     if reason.len() > ringtome_proto::report::MAX_REPORT_REASON_BYTES {
         return Err(AppError::BadRequest(crate::msg!(
             "record.imaol.moderation-reason-too-long",
-            "that reason is too long - 512 bytes at most"
+            "that reason is too long, because the limit is 512 bytes"
         )));
     }
     let proposal = serde_json::json!({ "level": level, "reason": reason }).to_string();

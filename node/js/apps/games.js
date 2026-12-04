@@ -1004,7 +1004,7 @@ const Board = ({ word, seed, day, specials = [], onWon, streak, root }) => {
                               <button
                                   class="wordaga-pass"
                                   type="button"
-                                  title=${t('games.pass-title', 'give up this guess and earn {n} money instead - it still counts as an attempt', { n: passPays(game) })}
+                                  title=${t('games.pass-title', 'give up this guess and earn {n} money instead, but it still counts as an attempt', { n: passPays(game) })}
                                   onClick=${() => {
                                       setSaid('');
                                       move(pass(game));

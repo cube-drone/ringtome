@@ -133,11 +133,11 @@ const ExportSection = ({ root }) => {
         <p class="null-sub">
             ${t(
                 'exportpage.what-it-is',
-                "Everything you are here, in one .zip: every note, drawing and picture, by notebook and section; your posts; your profile, contacts, chats and bank. Notes come as Marquee, Markdown and plain text, so something opens them wherever you take them. It's unencrypted - anyone holding the file can read all of it - but it holds no keys: it can't be used to become you.",
+                "This makes one .zip of everything you are here: every note, drawing and picture, by notebook and section; your posts; your profile, contacts, chats and bank. Notes come as Marquee, Markdown and plain text, so something opens them wherever you take them. It's unencrypted, so anyone holding the file can read all of it. It holds no keys, though, so it can't be used to become you.",
             )}
         </p>
         ${!report && !error && html`<p class="null-sub">${t('exportpage.looking', 'looking…')}</p>`}
-        ${queued && html`<p class="null-sub">${t('exportpage.queued', 'waiting its turn - this server makes one export at a time')}</p>`}
+        ${queued && html`<p class="null-sub">${t('exportpage.queued', 'waiting its turn, because this server makes one export at a time')}</p>`}
         ${
             running &&
             html`<${Progress}
@@ -151,7 +151,7 @@ const ExportSection = ({ root }) => {
             interrupted &&
             html`<p class="form-error">${t(
                 'exportpage.interrupted',
-                'The server stopped while this was being made ({done} of {total} done) - make it again.',
+                'The server stopped while this was being made ({done} of {total} done), so make it again.',
                 {
                     done: Number(report.done || 0).toLocaleString(),
                     total: Number(report.total || 0).toLocaleString(),
@@ -266,7 +266,7 @@ const ImportSection = ({ root }) => {
         <p class="null-sub">
             ${t(
                 'exportpage.import-what',
-                "Bring an export back in - this persona's own, or another's. Only what's new is added: a document this persona already has is skipped, even if the file has changed, so nothing here is ever overwritten. Posts are published again as yours, and the people in it are followed again.",
+                "Bring an export back in, whether it is this persona's own or another's. Only what's new is added, so a document this persona already has is skipped even if the file has changed, and nothing here is ever overwritten. Posts are published again as yours, and the people in it are followed again.",
             )}
         </p>
         <form class="welcome-form" onSubmit=${send}>
@@ -281,7 +281,7 @@ const ImportSection = ({ root }) => {
                 <${Icons.importUser} /> ${sending ? t('exportpage.sending', 'sending it…') : t('exportpage.import-it', 'import it')}
             </button>
         </form>
-        ${queued && html`<p class="null-sub">${t('exportpage.import-queued', 'waiting its turn - this server does one export or import at a time')}</p>`}
+        ${queued && html`<p class="null-sub">${t('exportpage.import-queued', 'waiting its turn, because this server does one export or import at a time')}</p>`}
         ${running && html`<p class="null-sub">${t('exportpage.importing', 'importing…')}</p>`}
         ${failed && html`<p class="form-error">${t('exportpage.import-failed', 'The import stopped: {error}', { error: report.error })}</p>`}
         ${

@@ -123,7 +123,7 @@ export const BlockModal = ({ myRoot, theirRoot, facts, put, onClose }) => {
             <${ReasonInput}
                 wide
                 value=${draft}
-                placeholder=${choice === 'private' ? t('block.private-reason-placeholder', 'why - only you ever see this') : null}
+                placeholder=${choice === 'private' ? t('block.private-reason-placeholder', 'your reason, which only you ever see') : null}
                 onInput=${setDraft}
             />
             ${(choice === 'private' || choice === 'public-block') && html`<${HostedHereNote} account=${hosted} />`}
@@ -150,7 +150,7 @@ const STANDING_WORDS = () => ({
     private: t('block.you-blocked-them-privately', 'You blocked this user privately.'),
     'public-block': t(
         'block.you-blocked-them-publicly',
-        'You blocked this user publicly: people who trust you to moderate block them too.',
+        'You blocked this user publicly, so people who trust you to moderate block them too.',
     ),
 });
 

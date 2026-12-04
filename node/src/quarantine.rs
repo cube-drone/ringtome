@@ -375,7 +375,7 @@ async fn seal_handler(
         let hash = parse_hash(hash.trim()).ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
                 "quarantine.not-a-hash",
-                "that isn't a file's hash - 64 hex characters"
+                "that isn't a file's hash, which is 64 hex characters"
             ))
         })?;
         (vec![hash], None)
@@ -413,7 +413,7 @@ async fn release_handler(
     let Some(bytes) = parse_hash(&hash) else {
         return Err(AppError::BadRequest(crate::msg!(
             "quarantine.not-a-hash",
-            "that isn't a file's hash - 64 hex characters"
+            "that isn't a file's hash, which is 64 hex characters"
         )));
     };
     release(&state, &[bytes], &admin.account.id.to_string()).await.map_err(AppError::Internal)?;
@@ -431,7 +431,7 @@ async fn release_reporter_handler(
     if parse_hash(&root).is_none() {
         return Err(AppError::BadRequest(crate::msg!(
             "quarantine.not-a-persona",
-            "that isn't a persona - 64 hex characters"
+            "that isn't a persona, which is written as 64 hex characters"
         )));
     }
     let sealed: Vec<(String,)> = state

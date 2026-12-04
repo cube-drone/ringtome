@@ -748,7 +748,7 @@ async fn set_said_handler(
     if description.len() > MAX_INTRO_DESCRIPTION || rules.len() > MAX_INTRO_RULES {
         return Err(AppError::BadRequest(crate::msg!(
             "intro.too-long",
-            "that's too long - {description} bytes for the description, {rules} for the rules link",
+            "that's too long, because the limits are {description} bytes for the description and {rules} for the rules link",
             description = MAX_INTRO_DESCRIPTION.to_string(),
             rules = MAX_INTRO_RULES.to_string()
         )));

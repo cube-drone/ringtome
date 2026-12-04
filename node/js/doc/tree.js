@@ -818,28 +818,28 @@ export const WikiTree = ({
         const name = node.title || t('doc.tree.untitled', '(untitled)');
         const whoa =
             subs === 0
-                ? t('doc.tree.delete-section-whoa', 'Whoa there - delete the section “{name}”?', {
+                ? t('doc.tree.delete-section-whoa', 'Whoa there, delete the section “{name}”?', {
                       name,
                   })
                 : subs === 1
                   ? t(
                         'doc.tree.delete-section-one-sub',
-                        'Whoa there - delete the section “{name}”? Its 1 sub-section goes too.',
+                        'Whoa there, delete the section “{name}”? Its 1 sub-section goes too.',
                         { name },
                     )
                   : t(
                         'doc.tree.delete-section-subs',
-                        'Whoa there - delete the section “{name}”? Its {n} sub-sections go too.',
+                        'Whoa there, delete the section “{name}”? Its {n} sub-sections go too.',
                         { name, n: subs },
                     );
         const kept = showUnfiled
             ? t(
                   'doc.tree.nothing-inside-unfiled',
-                  'Nothing inside is deleted - it lands in unfiled.',
+                  'Everything inside moves to unfiled, and nothing is deleted.',
               )
             : t(
                   'doc.tree.nothing-inside-top',
-                  'Nothing inside is deleted - it moves to the top level.',
+                  'Everything inside moves to the top level, and nothing is deleted.',
               );
         if (
             !(await askYes({
@@ -1228,7 +1228,7 @@ export const WikiTree = ({
                 empty &&
                 !unfiled.length &&
                 html`<p class="null-sub tree-empty">
-                ${t('doc.tree.nothing-here-yet---start', 'nothing here yet - start a {itemNoun}, or a section to put them in.', { itemNoun })}
+                ${t('doc.tree.nothing-here-yet---start', "there's nothing here yet, so start a {itemNoun} or a section to put them in.", { itemNoun })}
             </p>`
             }
             ${!!unfiled.length && html`<${UnfiledBin} unfiled=${unfiled} ops=${ops} />`}

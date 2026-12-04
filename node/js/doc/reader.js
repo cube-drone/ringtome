@@ -142,7 +142,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                 title: t('doc.delete-title', 'delete the document'),
                 body: t(
                     'doc.delete-this-document',
-                    'Whoa there - delete this document? It leaves the list right away.',
+                    'Whoa there, delete this document? It leaves the list right away.',
                 ),
                 yes: t('doc.delete-it', 'delete it'),
                 danger: true,
@@ -223,7 +223,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
             <${SoundTags} root=${root} docId=${docId} readOnly=${!!doc.builtin} />
         </div>`;
     } else {
-        body = html`<p class="null-sub">${t('doc.reader.a-document---no-reader', '(a {format} document - no reader for it yet)', { format: doc.format })}</p>`;
+        body = html`<p class="null-sub">${t('doc.reader.a-document---no-reader', "(there's no reader for {format} documents yet)", { format: doc.format })}</p>`;
     }
 
     // The row of chips: in the header on a wide window, behind the menu chip on a narrow one.
@@ -259,7 +259,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                         html`<${Chip} title=${t('doc.reader.size-title', 'what this file takes: every version of it')}>${sizeLabel(bytes)}</${Chip}>`
                     }
                     ${/* The app's own pictures (builtin.rs, 2026-09-29): nobody's to delete or rename. */ ''}
-                    ${doc.builtin && html`<${Chip} title=${t('doc.reader.builtin-title', 'this picture comes with the app: anyone can use it, nobody can delete it')}>${t('doc.reader.builtin', 'comes with the app')}</${Chip}>`}
+                    ${doc.builtin && html`<${Chip} title=${t('doc.reader.builtin-title', 'this picture comes with the app, so anyone can use it and nobody can delete it')}>${t('doc.reader.builtin', 'comes with the app')}</${Chip}>`}
                     <${Chip}>${t('doc.reader.read-only', 'read-only')}</${Chip}>
                     <${Chip}
                         icon=${Icons.link}
@@ -296,11 +296,11 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                             pinned
                                 ? t(
                                       'doc.reader.pinned-click-to-unpin-it',
-                                      'Pinned — click to unpin it from the top of the list',
+                                      'Pinned. Click to unpin it from the top of the list',
                                   )
                                 : t(
                                       'doc.reader.not-pinned-click-to-pin',
-                                      'Not pinned — click to pin it to the top of the list',
+                                      'Not pinned. Click to pin it to the top of the list',
                                   )
                         }
                         onClick=${togglePin}
@@ -368,7 +368,7 @@ export const RightColumn = ({
     // list beside it - not on a page of its own.
     if (!docId && missing)
         return html`<div class="reader reader-empty">
-            <p class="null-sub">${t('index.not-here', "that isn't here - it was deleted, or hasn't reached this computer yet.")}</p>
+            <p class="null-sub">${t('index.not-here', "that isn't here, because it was deleted or hasn't reached this computer yet.")}</p>
         </div>`;
     // Nothing open: hrseFiles offers a place to drop files (`dropper`); the rest say to pick one.
     if (!docId)

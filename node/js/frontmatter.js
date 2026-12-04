@@ -130,7 +130,7 @@ const KINDS = () => ({
             ),
             t(
                 'frontmatter.advice-in-front',
-                'what sits in front of this server - a content delivery network or a proxy - by name',
+                'the name of the content delivery network or proxy in front of this server',
             ),
             t('frontmatter.advice-where', 'where the server is, and who hosts it'),
             t('frontmatter.advice-backups', 'your backups: where they are kept, and for how long'),
@@ -219,7 +219,7 @@ export const FrontMatterPage = ({ current }) => {
     return html`<div class="device frontmatter-page">
         <h2>${t('frontmatter.front-matter', 'Front Matter')}</h2>
         <p class="null-sub">
-            ${t('frontmatter.page-intro', "Customize your Terms of Service, Privacy Policy and Help page here. Every server shows the application's own, then (for the terms and the policy) what every server starts with; what you write here is added after them. It can add rules, but not remove any. Each version you publish is listed at the end of the page, dated.")}
+            ${t('frontmatter.page-intro', "Customize your Terms of Service, Privacy Policy and Help page here. Every server shows the application's own, then (for the terms and the policy) what every server starts with, and what you write here is added after them. It can add rules but can't remove any. Each version you publish is listed with its date at the end of the page.")}
         </p>
         ${error && html`<p class="form-error">${error}</p>`}
         ${view && html`<${OperatorFacts} view=${view} />`}
@@ -282,7 +282,7 @@ const OperatorFacts = ({ view }) => {
                 body: JSON.stringify({ contact, jurisdiction }),
             });
             setSaved({ contact: contact.trim(), jurisdiction: jurisdiction.trim() });
-            toast(t('frontmatter.facts-saved', 'saved - the pages say so now'));
+            toast(t('frontmatter.facts-saved', 'saved, and the pages say so now'));
         } catch (err) {
             setError(err.message);
         } finally {
@@ -347,7 +347,7 @@ export const FrontMatterBar = ({ root, docId, kind, prepare }) => {
             toast(
                 done.changed
                     ? t('frontmatter.published-to', 'published to {href}', { href: k.href })
-                    : t('frontmatter.already-published', 'already published - nothing changed'),
+                    : t('frontmatter.already-published', 'already published, so nothing changed'),
             );
         } catch (e) {
             toast(
@@ -364,7 +364,7 @@ export const FrontMatterBar = ({ root, docId, kind, prepare }) => {
     };
     return html`<div class="publish-bar frontmatter-bar jag-line">
         <span class="frontmatter-bar-what">
-            ${tNodes('frontmatter.this-note-is', "This note is this server's additions to its {page}. Publishing adds it after the application's words, and lists the change, dated, at the end of the page.", { page: html`<a href=${k.href} target="_blank" rel="noopener">${k.name}</a>` })}
+            ${tNodes('frontmatter.this-note-is', "This note is this server's additions to its {page}. Publishing adds it after the application's words and lists the change with its date at the end of the page.", { page: html`<a href=${k.href} target="_blank" rel="noopener">${k.name}</a>` })}
         </span>
         <button class="publish-bar-update jag-line" disabled=${busy} onClick=${publish}>
             ${busy ? '…' : t('frontmatter.publish-to-this-server', 'publish to this server')}

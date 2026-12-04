@@ -591,7 +591,7 @@ pub async fn domain_put(
         normalise(&req.domain).ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
                 "domains.not-a-domain",
-                "that isn't a domain - give just the name, like example.com"
+                "that isn't a domain. Give just the name, like example.com"
             ))
         })?
     };

@@ -370,7 +370,7 @@ async fn create_handler(
         Some(root) => Some(super::take_candidate(&session.account.id, root).ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
                 "identity.candidate-gone",
-                "that persona is no longer on offer - roll again"
+                "that persona is no longer on offer, so roll again"
             ))
         })?),
         None => None,
@@ -1817,7 +1817,7 @@ async fn set_mute(
     if crate::chat::is_im(&state, &author, &doc_id).await {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.nobody-moderates-a-private-chat",
-            "there's no moderating a private chat - block them instead"
+            "there's no moderating a private chat, so block them instead"
         )));
     }
     // The creator, or one they deputized (CHAT.md, ruling 8).
@@ -1862,7 +1862,7 @@ async fn set_mute(
         if crate::chat::deputies_in(&state, &root, &author, &doc).await.contains(&who) {
             return Err(AppError::Forbidden(crate::msg!(
                 "identity.routes.a-deputy-cant-mute-a-deputy",
-                "a deputy can't mute another deputy - ask the room's creator"
+                "a deputy can't mute another deputy, so ask the room's creator"
             )));
         }
     }
@@ -1958,14 +1958,14 @@ async fn set_deputy(
     if crate::chat::is_im(&state, &author, &doc_id).await {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.nobody-moderates-a-private-chat",
-            "there's no moderating a private chat - block them instead"
+            "there's no moderating a private chat, so block them instead"
         )));
     }
     // Nobody deputizes in a group's room (Curtis, 2026-10-16): its owners moderate it.
     if crate::chat::room_group(&state, &author, &doc_id).await.is_some() {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.a-groups-rooms-have-no-deputies",
-            "a group's rooms are moderated by its owners - there are no deputies"
+            "a group's rooms are moderated by its owners and have no deputies"
         )));
     }
     if root != author {
@@ -2242,7 +2242,7 @@ async fn room_admits(
         if !crate::roster::is_member(state, &group, root).await {
             return Err(AppError::Forbidden(crate::msg!(
                 "identity.routes.this-room-is-the-groups",
-                "this room is the group's - only its members can be in it"
+                "this room is the group's, and only its members can be in it"
             )));
         }
         return Ok(doc_id);
@@ -2254,7 +2254,7 @@ async fn room_admits(
     {
         return Err(AppError::Forbidden(crate::msg!(
             "identity.routes.this-room-is-sealed",
-            "this room is sealed - its author shares it only with people they trust"
+            "this room is sealed, and its author shares it only with people they trust"
         )));
     }
     Ok(doc_id)
@@ -4639,7 +4639,7 @@ async fn resolve_reply_link(
     let Some(header) = header else {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.cant-reply-to-a-post",
-            "can't reply to a post this computer doesn't hold - visit it first"
+            "can't reply to a post this computer doesn't hold, so visit it first"
         )));
     };
     // The author's wish, honored at the honest door (PROJECT_PLAN's Post visibility): a settled post takes
@@ -4709,7 +4709,7 @@ pub(crate) async fn drawing_draft(
     else {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.a-drawing-cant-be-scheduled",
-            "a drawing can't be scheduled yet - clear its date, or give it one that has passed"
+            "a drawing can't be scheduled yet, so clear its date or give it one that has passed"
         )));
     };
     Ok(DrawingDraft { title, head, dated_ms, date_kept })
@@ -4962,7 +4962,7 @@ async fn draft_audience(
     {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.mention-someone-first",
-            "mention someone first - a post for the people mentioned needs a user card in the words"
+            "mention someone first, because a post for the people mentioned needs a user card in the words"
         )));
     }
     Ok(audience)
@@ -5046,7 +5046,7 @@ async fn publish_handler(
         {
             return Err(AppError::BadRequest(crate::msg!(
                 "identity.routes.an-im-is-a-room-for-two",
-                "a private chat is a room for two - sealed to one other person, and nobody else"
+                "a private chat is a room for two, which is sealed to one other person and nobody else"
             )));
         }
     }
@@ -5055,7 +5055,7 @@ async fn publish_handler(
     if settled && already_im(&state, &data, &root, &doc_id).await? {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.a-private-chat-doesnt-close",
-            "a private chat can't be closed - stop talking, or block them"
+            "a private chat can't be closed, so stop talking or block them"
         )));
     }
     // Where it goes (crate::publication): in public, or in public as a public group the poster
@@ -5265,7 +5265,7 @@ async fn unpublish_handler(
     if !data.documents().is_public(&post_id).await? {
         return Err(AppError::NotFound(crate::msg!(
             "identity.routes.that-post-isnt-on-your-shelf",
-            "that post isn't on your public shelf - it may already be taken down"
+            "that post isn't on your public shelf. It may already be taken down"
         )));
     }
     // A private chat is nobody's to take down (CHAT.md, ruling 12): the record is two
@@ -5274,7 +5274,7 @@ async fn unpublish_handler(
     if held_public_header(&state, &root, &hex::encode(post_id)).await?.is_some_and(|h| h.im) {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.a-private-chat-doesnt-delete",
-            "a private chat can't be deleted - it belongs to both of you"
+            "a private chat can't be deleted because it belongs to both of you"
         )));
     }
     // The pin lives and dies with the comment (PROJECT_PLAN's Replies): read the post's own thread
@@ -5386,7 +5386,7 @@ async fn share_one(
         crate::fragments::current_version(state, &author, &doc_id).await.ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
                 "identity.routes.this-computer-doesnt-have-that-post-2",
-                "this computer doesn't have that post yet - it can't share what it hasn't read"
+                "this computer doesn't have that post yet, so it can't share what it hasn't read"
             ))
         })?;
     let entry = data.rebroadcasts().share(&author, &doc_id, Some(version)).await?;
@@ -5468,7 +5468,7 @@ async fn rebroadcast_handler(
                     || {
                         AppError::BadRequest(crate::msg!(
                     "identity.routes.this-computer-doesnt-have-that-post",
-                    "this computer doesn't have that post yet - it can't share what it hasn't read"
+                    "this computer doesn't have that post yet, so it can't share what it hasn't read"
                 ))
                     },
                 )?)
@@ -5691,7 +5691,7 @@ async fn public_annotation_put_handler(
             {
                 return Err(AppError::BadRequest(crate::msg!(
                     "routes.two-tags-to-a-person",
-                    "you can put {cap} tags on somebody else's post - take one back first",
+                    "you can put {cap} tags on somebody else's post, so take one back first",
                     cap = crate::annotations::MAX_TAGS_PER_LABELLER
                 )));
             }
@@ -7551,7 +7551,7 @@ async fn docs_copy_handler(
         if !req.new {
             return Err(AppError::BadRequest(crate::msg!(
                 "identity.routes.a-book-copies-into-a-fresh",
-                "a book copies whole into a fresh notebook - name a new one"
+                "a book copies whole into a fresh notebook, so name a new one"
             )));
         }
         let table: TableIn = serde_json::from_slice(&src.body)
@@ -7903,7 +7903,7 @@ async fn docs_delete_handler(
     if crate::builtin::get(&doc_id).is_some() {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.builtin-cant-be-deleted",
-            "that picture comes with the app - it can't be deleted"
+            "that picture comes with the app, so it can't be deleted"
         )));
     }
     let signed = data.documents().delete(&doc_id).await?;
@@ -8145,7 +8145,7 @@ async fn set_avatar_handler(
     ) {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.an-avatar-should-be-a",
-            "an avatar should be a picture - a still image or a small animation"
+            "an avatar should be a picture, either a still image or a small animation"
         )));
     }
 
@@ -9420,7 +9420,7 @@ async fn bucket_rename_handler(
     if crate::books::rolling_out(&data, &bucket).await? {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.notebook-is-rolling-out",
-            "its book is being published - rename it when that's done"
+            "its book is being published, so rename it when that's done"
         )));
     }
     let plan = data.buckets().rename_plan(&bucket, &req.name).await?;

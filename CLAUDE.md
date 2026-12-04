@@ -7,6 +7,7 @@
 - For recent status, read **the tail of `HISTORY.md` and the git log**;
   `NEXT_STEPS.md` for what's in motion and the standing residuals.
 - Read `STYLE.md` before writing code.
+- Read `COPY.md` before writing copy.
 - **Two names** (2026-09-25): **Ringtome** is the protocol and its node - wire
   strings, crates, env vars, signature domains, chains. **Horse Drawing Tycoon
   2** is the consumer application - anything a person installs, opens or reads

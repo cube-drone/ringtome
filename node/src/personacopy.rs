@@ -58,7 +58,7 @@ pub async fn copy_handler(
     if to == root {
         return Err(AppError::BadRequest(crate::msg!(
             "personacopy.same-persona",
-            "that's this persona - choose another"
+            "that's this persona, so choose another"
         )));
     }
     let into = store::open(&state, &session.account.id, &to).await?;
@@ -80,7 +80,7 @@ pub async fn copy_handler(
     if crate::builtin::get(&doc_id).is_some() {
         return Err(AppError::BadRequest(crate::msg!(
             "personacopy.came-with-the-app",
-            "that one came with the app - every persona has it already"
+            "that one came with the app, so every persona has it already"
         )));
     }
     let original = from.documents().one(&doc_id).await?.ok_or_else(|| {
@@ -102,7 +102,7 @@ pub async fn copy_handler(
     let body = from.documents().body(head).await?.ok_or_else(|| {
         AppError::BadRequest(crate::msg!(
             "personacopy.not-here-yet",
-            "that file hasn't reached this computer yet - try again once it has"
+            "that file hasn't reached this computer yet, so try again once it has"
         ))
     })?;
     // Its thumbnail and a film's preview, where this computer holds them: a copy without one is

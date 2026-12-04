@@ -605,7 +605,7 @@ pub async fn publish_moderation(
     let payload = entry.encode().map_err(|_| {
         AppError::BadRequest(crate::msg!(
             "record.imaol.moderation-reason-too-long",
-            "that reason is too long - 512 bytes at most"
+            "that reason is too long, because the limit is 512 bytes"
         ))
     })?;
     append(

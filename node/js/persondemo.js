@@ -32,7 +32,7 @@ export const PersonDemo = ({ seg, current }) => {
             <p>
                 ${tNodes(
                     'persondemo.visit-this-page-under-someones',
-                    "Visit this page under someone's address - {path}.",
+                    "Visit this page under someone's address, at {path}.",
                     {
                         path: html`<code>/ringtome/user/&lt;address&gt;/ui-demo</code>`,
                     },
@@ -55,7 +55,7 @@ export const PersonDemo = ({ seg, current }) => {
             </p>
 
             <${Sample}
-                title=${t('persondemo.chip---mini', 'chip - mini')}
+                title=${t('persondemo.chip---mini', 'chip (mini)')}
                 note="inline, sits in a line of prose. Point at it for the name; click for their page."
             >
                 <p class="demo-prose">
@@ -70,7 +70,7 @@ export const PersonDemo = ({ seg, current }) => {
                 </p>
             <//>
 
-            <${Sample} title=${t('persondemo.chip---small', 'chip - small')} note="the same shape, bigger: list rows, comment gutters.">
+            <${Sample} title=${t('persondemo.chip---small', 'chip (small)')} note="the same shape, bigger: list rows, comment gutters.">
                 <${PersonChip} root=${root} current=${current} size="small" />
                 <${PersonChip} root=${root} current=${current} size="small" />
                 <${PersonChip} root=${root} current=${current} size="small" />

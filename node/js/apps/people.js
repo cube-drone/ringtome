@@ -374,8 +374,8 @@ const PeopleShelves = ({ current, admin = false, searchQuery }) => {
                 html`<p class="people-empty">
                 ${
                     filter
-                        ? html`${t('apps.people.nobody-matches---try-fewer', 'nobody matches "{filter}" - try fewer letters, or their address words.', { filter })}`
-                        : html`${t('apps.people.nobody-yet---open-someones', "nobody yet - open someone's page and set your relationship, and they'll appear here.")}`
+                        ? html`${t('apps.people.nobody-matches---try-fewer', 'nobody matches "{filter}". Try fewer letters, or their address words.', { filter })}`
+                        : html`${t('apps.people.nobody-yet---open-someones', "there's nobody here yet. Open someone's page and set your relationship, and they'll appear here.")}`
                 }
             </p>`
             }

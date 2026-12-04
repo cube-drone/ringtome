@@ -148,7 +148,7 @@ export const AccountPage = ({ id, current }) => {
                     : html`
                 <button type="button" class="removal-option" disabled=${busy} onClick=${switchSignIn}>
                     <span class="removal-option-title">${off ? t('account.switch-sign-in-back-on', 'switch signing in back on') : t('account.switch-sign-in-off', 'switch off signing in')}</span>
-                    <span class="removal-option-sub">${off ? t('account.switch-on-sub', 'they sign in as before, and their API keys work again') : t('account.switch-off-sub', 'signs them out everywhere; their personas stay')}</span>
+                    <span class="removal-option-sub">${off ? t('account.switch-on-sub', 'they sign in as before, and their API keys work again') : t('account.switch-off-sub', 'signs them out everywhere, but their personas stay')}</span>
                 </button>
                 <button type="button" class="removal-go" disabled=${busy} onClick=${evict}>${t('account.evict', 'evict this account')}</button>
                 ${frees != null && html`<p class="null-sub">${t('account.evicting-frees', 'Evicting it frees about {size} here, once the mirror sweep has been round.', { size: sizeLabel(frees) })}</p>`}

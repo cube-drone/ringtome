@@ -73,7 +73,7 @@ const PictureForm = ({ root }) => {
         <p class="null-sub">
             ${t(
                 'moderation.list-a-picture-hint',
-                'A picture, by its address: copies of the same file are blocked or warned about as you say, wherever they are posted. Similar images get warned.',
+                'Add a picture by its address. Copies of the same file are blocked or warned about as you choose, wherever they are posted, and similar images get a warning.',
             )}
         </p>
         <input
@@ -189,7 +189,7 @@ export const ModeratorsTab = ({ current }) => {
                                   html`<li key=${m}><${Who} root=${m} current=${current} /></li>`,
                           )}
                       </ul>`
-                    : html`<p class="null-sub">${t('moderation.nobody-yet', "nobody - you're judging everything yourself")}</p>`
+                    : html`<p class="null-sub">${t('moderation.nobody-yet', "nobody, so you're judging everything yourself")}</p>`
             }
         </section>
         <section class="moderation-section">

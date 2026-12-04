@@ -250,7 +250,7 @@ export const PublishBar = ({
         note.kind === 'date-kept'
             ? t(
                   'doc.editor.date-kept',
-                  'published - it was already live, so it keeps its date rather than waiting for a future one',
+                  'published. It was already live, so it keeps its date rather than waiting for a future one',
               )
             : note.kind === 'scheduled'
               ? t('doc.editor.scheduled-for-2', 'scheduled for {when}', {
@@ -394,7 +394,7 @@ export const PublishBar = ({
                 <button
                     class="publish-bar-unpublish jag-line"
                     disabled=${publishing}
-                    title=${t('doc.editor.cancel-the-schedule---the', 'cancel the schedule - the words stay private')}
+                    title=${t('doc.editor.cancel-the-schedule---the', 'cancel the schedule and keep the words private')}
                     onClick=${cancelSchedule}
                 ><${Icons.unpublish} /> ${t('doc.editor.cancel', 'cancel')}</button>`
             }

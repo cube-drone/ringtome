@@ -3321,7 +3321,7 @@ async fn open_handler(
     let (roster, lanes) = current(&state, &group, &me).await.map_err(|_| {
         AppError::NotFound(crate::msg!(
             "roster.the-group-cant-be-reached",
-            "the group can't be reached just now - try again in a little while"
+            "the group can't be reached just now, so try again in a little while"
         ))
     })?;
     Ok(Json(roster_json(&group, &roster, &lanes, &me)))
@@ -3573,7 +3573,7 @@ async fn decline_handler(
         if roster.members.contains(&me) {
             return Err(AppError::BadRequest(crate::msg!(
                 "roster.decline-a-member",
-                "you're in this group - leave it instead"
+                "you're in this group, so leave it instead"
             )));
         }
     }
@@ -4322,7 +4322,7 @@ pub async fn publish(
                     if !copied || !docs.media_bytes_present(doc_id).await? {
                         return Err(AppError::BadRequest(crate::msg!(
                             "roster.a-picture-is-still-being-made",
-                            "a picture this post embeds is still being made - publish again in a moment"
+                            "a picture this post embeds is still being made, so publish again in a moment"
                         )));
                     }
                     own.push((target.clone(), *doc_id));
@@ -4943,7 +4943,7 @@ fn reply_link(
     if shown.header.format == Some(ringtome_proto::registry::doc_format::ROOM) {
         return Err(AppError::BadRequest(crate::msg!(
             "roster.a-room-takes-no-replies",
-            "a room takes no replies - its talk is inside it"
+            "a room takes no replies because its talk is inside it"
         )));
     }
     Ok(first.header.thread_root.unwrap_or((author, doc)))
@@ -5645,7 +5645,7 @@ async fn share_handler(
         Some(crate::fragments::current_version(&state, &author, &doc).await.ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
                 "roster.share-unread",
-                "this computer doesn't have that post yet - it can't share what it hasn't read"
+                "this computer doesn't have that post yet, so it can't share what it hasn't read"
             ))
         })?)
     };
@@ -5794,7 +5794,7 @@ async fn pin_handler(
             let Some(by) = owner else {
                 return Err(AppError::Forbidden(crate::msg!(
                     "roster.owners-pin-stays",
-                    "an owner pinned that - only an owner takes it down"
+                    "an owner pinned that, so only an owner takes it down"
                 )));
             };
             write_on(

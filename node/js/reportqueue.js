@@ -70,7 +70,7 @@ const Transcript = ({ report, current }) =>
                                   ${formatWhen(line.said_ms)}${line.edits ? ` · ${t('reports.an-edit', 'an edit')}` : ''}
                               </span>
                               <div class="report-line-words">
-                                  ${line.words == null ? t('reports.a-line-still-sealed', 'sealed - its key never arrived') : line.words}
+                                  ${line.words == null ? t('reports.a-line-still-sealed', 'sealed, because its key never arrived') : line.words}
                               </div>
                           </li>`,
                       )}
@@ -168,7 +168,7 @@ const Picture = ({ root, hash, src, covered, reason }) => {
             shown
                 ? html`<img class="report-picture" src=${src} alt="" />`
                 : html`<button class="removal-option report-covered" onClick=${() => setShown(true)}>
-                      ${t('reports.a-strangers-picture-show', "a stranger's picture - show it")}
+                      ${t('reports.a-strangers-picture-show', "a stranger's picture, show it")}
                   </button>`
         }
         <button class="removal-option" disabled=${listed} onClick=${list}>

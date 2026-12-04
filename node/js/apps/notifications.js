@@ -216,7 +216,7 @@ const sentence = (r) => {
     if (vouches)
         return t(
             'apps.notifications.vouches-for-you-publicly',
-            'trusts you, publicly - they say you two have met',
+            'trusts you publicly and says you two have met',
         );
     return t('apps.notifications.publishes-their-trust-in', 'publishes their trust in you');
 };

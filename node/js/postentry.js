@@ -122,7 +122,7 @@ export const Composer = ({ root, docId, published, onPost, posting, onDeleted })
                     return html`<div class="feed-composer-foot">
                         <${StatusDot} status=${status} />
                         <span class="feed-note">
-                            ${t('postentry.posting-is-public---anyone', 'posting is public - anyone with your address can read it')}
+                            ${t('postentry.posting-is-public---anyone', 'posting is public, so anyone with your address can read it')}
                         </span>
                         <button
                             class="feed-post"
@@ -355,7 +355,7 @@ const UnpublishButton = ({ item, current, onTakenDown }) => {
             <p class="feed-unpublish-warn">
                 ${t(
                     'postentry.this-removes-it-from-other',
-                    'Whoa there - it may take a while to disappear everywhere.',
+                    'Whoa there, it may take a while to disappear everywhere.',
                 )}
             </p>
             <div class="feed-unpublish-acts">
@@ -517,7 +517,7 @@ const ShareButton = ({ item, current }) => {
             disabled=${sending || unknown}
             title=${
                 groups.length
-                    ? t('postentry.share-where', 'pass this along - to everyone, or into a group')
+                    ? t('postentry.share-where', 'pass this along to everyone or into a group')
                     : shared
                       ? t(
                             'postentry.stop-sharing-this-with-your',
@@ -555,7 +555,7 @@ const ShareButton = ({ item, current }) => {
                         >
                             <span class="share-to-name">${d.name}</span>
                             <span class="share-to-state"
-                                >${d.on ? t('postentry.share-to-shared', 'shared - take it back') : t('chips.share', 'share')}</span
+                                >${d.on ? t('postentry.share-to-shared', 'shared, take it back') : t('chips.share', 'share')}</span
                             >
                         </button>`,
                     )}
@@ -623,7 +623,7 @@ const FeedShareButton = ({ item, current }) => {
             const next = [...(places || []), group || 'everyone'];
             setPlaces(next);
             (await rebroadcastPlaces(me)).set(key, next);
-            toast(t('postentry.rebroadcast-posted', 'rebroadcast - a post of yours now'));
+            toast(t('postentry.rebroadcast-posted', "rebroadcast, so it's a post of yours now"));
         } catch (err) {
             toast(err.message, { kind: 'error' });
         } finally {
@@ -641,7 +641,7 @@ const FeedShareButton = ({ item, current }) => {
                 groups.length
                     ? t(
                           'postentry.rebroadcast-where',
-                          'rebroadcast this as a post of yours - to everyone, or into a group',
+                          'rebroadcast this as a post of yours to everyone or into a group',
                       )
                     : sent
                       ? t('postentry.rebroadcast-done', 'you rebroadcast this')
@@ -852,7 +852,7 @@ const RoomLine = ({ speaker, words, said_ms, current, author, im }) => {
                             <${MarqueeBody} source=${words} profile=${bare} onUnparsable=${bareSource} />
                         </div>
                         <button class="feed-entry-unveil" type="button" onClick=${() => setRevealed(true)}>
-                            ${t('postentry.media-from-someone-you-dont-trust', "media from someone you don't trust - click to see")}
+                            ${t('postentry.media-from-someone-you-dont-trust', "media from someone you don't trust, click to see")}
                         </button>
                     </div>`
                       : html`<${MarqueeBody} source=${words} profile=${profile} onUnparsable=${bareSource} />`
@@ -2054,7 +2054,7 @@ const PostEntryBody = ({
                         key=${`${g.key}:${g.value}`}
                         title=${
                             canAgree
-                                ? t('postentry.click-to-agree', '{names} - click to agree', {
+                                ? t('postentry.click-to-agree', '{names} (click to agree)', {
                                       names: names.join(', '),
                                   })
                                 : madeWith && soleAuthor
@@ -2219,24 +2219,24 @@ const PostEntryBody = ({
                                   warning.kind
                                       ? t(
                                             'postentry.tagged-show-anyway',
-                                            'tagged {tags} - show anyway',
+                                            'tagged {tags}, show anyway',
                                             { tags: warning.tags.join(', ') },
                                         )
                                       : moderated.kind === 'block'
                                         ? moderated.reason
                                             ? t(
                                                   'postentry.blocked-why-show-anyway',
-                                                  'blocked: {reason} - show anyway',
+                                                  'blocked: {reason}, show anyway',
                                                   { reason: moderated.reason },
                                               )
                                             : t(
                                                   'postentry.blocked-show-anyway',
-                                                  'blocked - show anyway',
+                                                  'blocked, show anyway',
                                               )
                                         : moderated.near
                                           ? t(
                                                 'postentry.looks-like-a-listed-picture-show-anyway',
-                                                'a picture here looks like one on a list you take{reason} - show anyway',
+                                                'a picture here looks like one on a list you take{reason}, show anyway',
                                                 {
                                                     reason: moderated.reason
                                                         ? `: ${moderated.reason}`
@@ -2246,12 +2246,12 @@ const PostEntryBody = ({
                                           : moderated.reason
                                             ? t(
                                                   'postentry.auto-warn-why-show-anyway',
-                                                  'auto-warn: {reason} - show anyway',
+                                                  'auto-warn: {reason}, show anyway',
                                                   { reason: moderated.reason },
                                               )
                                             : t(
                                                   'postentry.auto-warn-show-anyway',
-                                                  'auto-warn - show anyway',
+                                                  'auto-warn, show anyway',
                                               )
                               }
                           </button>

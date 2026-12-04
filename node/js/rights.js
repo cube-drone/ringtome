@@ -45,7 +45,7 @@ export async function rightsCheck(root, ask) {
     if (answer.allowed === false) {
         return t(
             'rights.not-from-this-server',
-            "this server doesn't publish songs that name their artist or album - its operator's choice",
+            "this server doesn't publish songs that name their artist or album, because its operator chose not to",
         );
     }
     const node = servedFrom();
@@ -66,7 +66,7 @@ export async function rightsCheck(root, ask) {
         yes: t('rights.yes', 'Yes, publish it'),
         no: t('rights.no', "No, don't publish this"),
     });
-    return yes ? null : t('rights.not-published', 'not published - you chose not to');
+    return yes ? null : t('rights.not-published', 'not published, because you chose not to');
 }
 
 /// Each failed `<audio>` asked about, to the question's answer: true when this server won't carry
@@ -99,7 +99,7 @@ export function watchUncarried() {
                     note.className = 'rights-uncarried';
                     note.textContent = t(
                         'rights.not-carried',
-                        "this song isn't carried on this server - its operator's choice",
+                        "this server's operator chose not to carry this song",
                     );
                     el.after(note);
                     return true;

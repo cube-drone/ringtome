@@ -15,7 +15,7 @@ export const Progress = ({ done, total, doing }) => {
     const percent = Math.floor(share * 100);
     return html`<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax=${total} aria-valuenow=${done || 0}>
         <div class="progress-track"><div class="progress-fill" style=${`width: ${share * 100}%`}></div></div>
-        <span class="progress-words">${t('progress.share', '{percent}% - {done} of {total}', {
+        <span class="progress-words">${t('progress.share', '{percent}% ({done} of {total})', {
             percent,
             done: Number(done || 0).toLocaleString(),
             total: Number(total).toLocaleString(),

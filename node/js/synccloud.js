@@ -34,7 +34,7 @@ export const cloudWords = (now) => {
         return now.moved > 0
             ? t(
                   'sync.cloud-down-moved',
-                  'Bringing your things from your other computer - {n} so far',
+                  'Bringing your things from your other computer ({n} so far)',
                   {
                       n: now.moved.toLocaleString(),
                   },
@@ -47,7 +47,7 @@ export const cloudWords = (now) => {
             : t('sync.cloud-sun', 'This server is busy syncing the network for {n} people', {
                   n: now.people,
               });
-    return t('sync.cloud-idle', 'Nothing syncing right now - see your computers');
+    return t('sync.cloud-idle', 'Nothing is syncing right now (see your computers)');
 };
 
 export const SyncCloud = ({ root, narrow = false }) => {

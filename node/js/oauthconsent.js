@@ -84,7 +84,7 @@ export const OAuthConsent = () => {
         <p class="oauth-consent-small">
             ${t(
                 'oauthconsent.disconnect-in-settings',
-                'It gets a key of its own, named for it under API keys in your settings - revoke it there and it is disconnected at once. Saying yes sends you back to {where}.',
+                'It gets a key of its own, named for it under API keys in your settings. Revoke it there and it is disconnected at once. Saying yes sends you back to {where}.',
                 { where: asking.goes_to },
             )}
         </p>

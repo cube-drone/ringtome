@@ -552,7 +552,7 @@ fn collapse(root: &str, alerts: Vec<Alert>) -> Vec<Alert> {
                 title: last.title,
                 body: crate::msg!(
                     "attention.n-new-messages",
-                    "{n} new messages - latest: {words}",
+                    "{n} new messages (latest: {words})",
                     n = n,
                     words = last.body
                 )

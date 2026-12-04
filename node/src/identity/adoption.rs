@@ -232,9 +232,7 @@ pub async fn authorize_node(
     if code.endpoint_id == state.endpoint.id().to_string() {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.adoption.that-request-code-comes-from",
-            "that request code comes from this very computer - it is already this persona. \
-             Adoption brings a persona to a NEW computer; run \"bring your persona\" there \
-             instead."
+            "that request code comes from this very computer, so it is already this persona. Adoption brings a persona to a NEW computer, so run \"bring your persona\" there instead."
         )));
     }
     super::require_owned(&state.node_db, account_id, root_hex).await?;
@@ -263,8 +261,7 @@ pub async fn authorize_node(
     if tree.status(&our_leaf) != KeyStatus::Active {
         return Err(AppError::Forbidden(crate::msg!(
             "identity.adoption.this-computers-key-is-no",
-            "this computer's key is no longer active for this persona - it can't invite new \
-             ones."
+            "this computer's key is no longer active for this persona, so it can't invite new ones."
         )));
     }
 
@@ -394,8 +391,7 @@ pub async fn complete(
     if code.endpoint_id == state.endpoint.id().to_string() {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.adoption.that-invite-points-back-at",
-            "that invite points back at this very computer - it was granted here. Paste it on \
-             the NEW computer instead."
+            "that invite points back at this very computer because it was granted here. Paste it on the NEW computer instead."
         )));
     }
     // The pending leaf must belong to this account (uniform 404 otherwise). One carve-out
@@ -540,8 +536,7 @@ pub async fn complete(
     if tree.status(&leaf) != KeyStatus::Active {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.adoption.our-key-is-not-yet",
-            "our key is not (yet) authorized on the identity chain - paste the request code at \
-             the granting node first"
+            "our key is not (yet) authorized on the identity chain, so paste the request code at the granting node first"
         )));
     }
 

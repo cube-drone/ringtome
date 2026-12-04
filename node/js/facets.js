@@ -58,7 +58,7 @@ export function useLabels(url, refresh = 0) {
 /// never the strip's third "left out" state.
 export const narrowTitle = (state) =>
     state === 'only'
-        ? t('facets.narrow-on', 'showing only what is tagged this - click to let it go')
+        ? t('facets.narrow-on', 'showing only what is tagged this, and a click lets it go')
         : t('facets.narrow-off', 'click to show only what is tagged this');
 
 /// The tag rows' labels, beside the kind row's "show" and the bucket row's "in".
@@ -84,9 +84,9 @@ const CHIP_CLASS = { only: 'facet-chip facet-chip-on', out: 'facet-chip facet-ch
 const chipClass = (state) => CHIP_CLASS[state] || 'facet-chip';
 const chipTitle = (state) =>
     state === 'only'
-        ? t('facets.chip-only', 'showing only these - click to leave them out instead')
+        ? t('facets.chip-only', 'showing only these, and a click leaves them out instead')
         : state === 'out'
-          ? t('facets.chip-out', 'left out - click to show them again')
+          ? t('facets.chip-out', 'left out, and a click shows them again')
           : t('facets.chip-alone', 'click to show only these; click again to leave them out');
 
 /// One row of chips, one line of them (Curtis, 2026-09-30: the space "isn't really taken into

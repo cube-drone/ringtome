@@ -855,13 +855,13 @@ export const Thumbs = ({
 }) => html`<span class=${className}>
     <button
         class=${rating === 'up' ? 'player-button player-on' : 'player-button'}
-        title=${t('player.thumbs-up', 'thumbs up - it comes round twice a shuffle')}
+        title=${t('player.thumbs-up', 'thumbs up, so it comes round twice a shuffle')}
         aria-pressed=${rating === 'up'}
         onClick=${() => onRate(rating === 'up' ? '' : 'up')}
     ><${Icons.thumbsUp} /></button>
     <button
         class=${rating === 'down' ? 'player-button player-on' : 'player-button'}
-        title=${t('player.thumbs-down', 'thumbs down - it sits out every second shuffle')}
+        title=${t('player.thumbs-down', 'thumbs down, so it sits out every second shuffle')}
         aria-pressed=${rating === 'down'}
         onClick=${() => onRate(rating === 'down' ? '' : 'down')}
     ><${Icons.thumbsDown} /></button>
@@ -926,7 +926,7 @@ export const PlayerBar = ({
         <span class="player-volume" title=${t('player.volume', 'volume')}>
             <button
                 class=${p.muted ? 'player-button player-on' : 'player-button'}
-                title=${p.muted ? t('player.unmute', 'muted - press to hear it again') : t('player.mute', 'mute')}
+                title=${p.muted ? t('player.unmute', 'muted, press to hear it again') : t('player.mute', 'mute')}
                 aria-pressed=${p.muted}
                 onClick=${p.toggleMute}
             ><${p.muted || volume === 0 ? Icons.speakerOff : Icons.speaker} /></button>
@@ -934,7 +934,7 @@ export const PlayerBar = ({
         </span>
         <button
             class=${p.levelling ? 'player-button player-level player-on' : 'player-button player-level'}
-            title=${p.levelling ? t('player.levelling-on', 'levelling: on - loud songs are turned down to match the rest') : t('player.levelling-off', 'levelling: off - every song plays as loud as it was made')}
+            title=${p.levelling ? t('player.levelling-on', 'levelling is on, so loud songs are turned down to match the rest') : t('player.levelling-off', 'levelling is off, so every song plays as loud as it was made')}
             onClick=${() => p.setLevelling(!p.levelling)}
         ><${Icons.mediaAudio} /></button>
         <button

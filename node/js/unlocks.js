@@ -242,7 +242,7 @@ const ABOUT = {
     everything: () =>
         t(
             'unlocks.everything-about',
-            "For the people who run this server: every app and every feature at once, without the tutorial. Free, and only offered to node administrators. Skip it if you'd rather play.",
+            "This unlocks every app and every feature at once, without the tutorial. It's free and offered only to the people who run this server. Skip it if you'd rather play.",
         ),
     'horse-financial': () =>
         t(
@@ -272,7 +272,7 @@ const ABOUT = {
     taxonomy: () =>
         t(
             'unlocks.taxonomy-about',
-            "Unlocks hrseWriter™'s tree - sections and pages, allowing you to structure your notebook like a book, and publish the whole thing as one.",
+            "Unlocks hrseWriter™'s tree of sections and pages, so you can structure your notebook like a book and publish the whole thing as one.",
         ),
     tags: () =>
         t(
@@ -321,7 +321,7 @@ const ABOUT = {
     sealing: () =>
         t(
             'unlocks.sealing-about',
-            'Set a post so only the people you trust can read it - or address it to a group of your contacts.',
+            'Set a post so only the people you trust can read it, or address it to a group of your contacts.',
         ),
 };
 
@@ -369,7 +369,7 @@ export const unlockAbout = (id) =>
     colorwayOf(id)
         ? t(
               'unlocks.colorway-about',
-              'A colorway for the whole app - and for your page, which everyone who visits sees in it.',
+              'A colorway for the whole app and for your page, which everyone who visits sees in it.',
           )
         : ABOUT[id]
           ? ABOUT[id]()

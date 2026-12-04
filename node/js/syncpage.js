@@ -40,26 +40,26 @@ export const SyncLine = ({ computer, running }) => {
     if (state.kind === 'stuck')
         said = t(
             'syncpage.stuck',
-            'stalled - the last {n} syncs left the two of them no closer. Sync now tries again; a sync report says why.',
+            'stalled, because the last {n} syncs left the two of them no closer. Sync now tries again, and a sync report says why.',
             { n: count(state.tries) },
         );
     else if (state.kind === 'pulling')
-        said = t('syncpage.pulling', 'syncing now - {n} brought in so far', {
+        said = t('syncpage.pulling', 'syncing now, with {n} brought in so far', {
             n: count(state.moved),
         });
     else if (state.kind === 'serving')
-        said = t('syncpage.serving', 'syncing now - sending it your things');
+        said = t('syncpage.serving', 'syncing now and sending it your things');
     else if (state.kind === 'failing')
         said = state.reached
             ? t(
                   'syncpage.failing-since',
-                  "can't be reached right now ({error}) - last reached {when}",
+                  "can't be reached right now ({error}) and was last reached {when}",
                   {
                       error: state.error,
                       when: ago(state.reached),
                   },
               )
-            : t('syncpage.failing', "can't be reached ({error}) - is it on, and online?", {
+            : t('syncpage.failing', "can't be reached ({error}). Is it on, and online?", {
                   error: state.error,
               });
     else if (state.kind === 'reached')
@@ -148,7 +148,7 @@ export const SyncActs = ({ root, status, look }) => {
             status.bodies_lost > 0 &&
             html`<p class="null-sub">${t(
                 'syncpage.bodies-lost',
-                "{n} files and notes are on none of your computers - they're still asked for once a day, in case one turns up",
+                "{n} files and notes are on none of your computers, but they're still asked for once a day in case one turns up",
                 { n: count(status.bodies_lost) },
             )}</p>`
         }
@@ -204,14 +204,14 @@ export const SyncReport = ({ root }) => {
     return html`<section class="sync-section">
         <p class="null-sub">${t(
             'syncpage.report-about',
-            'for a bug report: how this computer and the others have been syncing, in numbers - nothing you wrote.',
+            'for a bug report, this describes in numbers how this computer and the others have been syncing, and it includes nothing you wrote.',
         )}</p>
         ${!text && !error && html`<p class="null-sub">${t('syncpage.counting', 'counting…')}</p>`}
         ${
             text &&
             html`<div class="sync-acts">
                     <button class="sync-act" type="button" onClick=${copy}>
-                        <${Icons.copy} /> ${copied ? t('syncpage.report-copied', 'copied - paste it into your bug report') : t('syncpage.copy', 'copy')}
+                        <${Icons.copy} /> ${copied ? t('syncpage.report-copied', 'copied, so you can paste it into your bug report') : t('syncpage.copy', 'copy')}
                     </button>
                 </div>
                 <pre class="sync-report">${text}</pre>`
@@ -272,7 +272,7 @@ export const ThisComputer = ({ root }) => {
         <p class="held-code">${held.sync_code}</p>
         <p class="null-sub">${t(
             'syncpage.sync-code-about',
-            'Your other computers show the same code when they hold the same things. Counts can differ for a while - something still on its way - but the code is what has to match.',
+            'Your other computers show the same code when they hold the same things. Counts can differ for a while when something is still on its way, but the code is what has to match.',
         )}</p>
         <ul class="held-list">
             ${row(t('syncpage.notes', 'notes'), count(d.notes))}

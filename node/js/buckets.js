@@ -160,7 +160,7 @@ export const BucketSwitcher = ({ root, app, roster, bucket, onSwitch }) => {
             toast(
                 t(
                     'buckets.name-is-reserved',
-                    '"{name}" is kept for another app - choose another name',
+                    '"{name}" is kept for another app, so choose another name',
                     { name },
                 ),
                 { kind: 'error' },
@@ -200,7 +200,7 @@ export const BucketSwitcher = ({ root, app, roster, bucket, onSwitch }) => {
             toast(
                 t(
                     'buckets.name-is-reserved',
-                    '"{name}" is kept for another app - choose another name',
+                    '"{name}" is kept for another app, so choose another name',
                     { name },
                 ),
                 { kind: 'error' },
@@ -246,7 +246,7 @@ export const BucketSwitcher = ({ root, app, roster, bucket, onSwitch }) => {
         const members = docs.filter((d) => !d.builtin && (d.buckets || []).includes(bucket));
         const inside =
             members.length === 0
-                ? t('buckets.delete-empty', 'It is empty - nothing else is lost.')
+                ? t('buckets.delete-empty', 'It is empty, so nothing else is lost.')
                 : members.length === 1
                   ? t(
                         'buckets.delete-one-inside',
@@ -254,7 +254,7 @@ export const BucketSwitcher = ({ root, app, roster, bucket, onSwitch }) => {
                     )
                   : t(
                         'buckets.delete-n-inside',
-                        'EVERY DOCUMENT INSIDE IT - all {n} of them - GOES TOO.',
+                        'EVERY DOCUMENT INSIDE IT (all {n} of them) GOES TOO.',
                         {
                             n: members.length,
                         },

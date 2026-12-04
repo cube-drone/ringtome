@@ -57,7 +57,7 @@ const FINE_PRINT = {
     'follow-a-stranger': () => ({
         text: t(
             'contracts.follow-a-stranger-fine-print',
-            "Use hrseNeighbors™ to find someone else who plays Horse Drawing Tycoon 2, and set some interest in them. The people you were following from the start don't count - only someone you've never followed before.",
+            "Use hrseNeighbors™ to find someone else who plays Horse Drawing Tycoon 2, and set some interest in them. The people you were following from the start don't count, so it has to be someone you've never followed before.",
         ),
         href: appHref('people'),
     }),
@@ -71,28 +71,28 @@ const FINE_PRINT = {
     'write-a-note': () => ({
         text: t(
             'contracts.write-a-note-fine-print',
-            'Open the hrseWriter™ application and make a new note. It stays private - only you can see it.',
+            'Open the hrseWriter™ application and make a new note. Only you can see it.',
         ),
         href: appHref('notes'),
     }),
     'upload-an-image': () => ({
         text: t(
             'contracts.upload-an-image-fine-print',
-            "Open the hrseFiles™ application and upload a picture of your own - a photo, a GIF, anything. A copy of one of your drawings doesn't count.",
+            "Open the hrseFiles™ application and upload any picture of your own, such as a photo or a GIF. A copy of one of your drawings doesn't count.",
         ),
         href: appHref('lost-found'),
     }),
     'set-a-profile-picture': () => ({
         text: t(
             'contracts.set-a-profile-picture-fine-print',
-            'Open your profile and choose a picture of yourself - upload one, or use one of your drawings.',
+            'Open your profile and choose a picture of yourself. You can upload one or use one of your drawings.',
         ),
         href: settingsHref('profile'),
     }),
     'choose-a-colorway': () => ({
         text: t(
             'contracts.choose-a-colorway-fine-print',
-            'Open your profile and choose a colorway - the colors the whole app wears, for you and for everyone who visits your page.',
+            'Open your profile and choose a colorway, which is the set of colors the whole app wears for you and for everyone who visits your page.',
         ),
         href: settingsHref('profile'),
     }),
@@ -106,7 +106,7 @@ const FINE_PRINT = {
     'tag-a-public-post': () => ({
         text: t(
             'contracts.tag-a-public-post-fine-print',
-            "Put a tag on any post in the hrseFeed™ - one of yours, or someone else's.",
+            "Put a tag on any post in the hrseFeed™, whether it's one of yours or someone else's.",
         ),
         href: appHref('feed'),
     }),
@@ -162,7 +162,7 @@ const FINE_PRINT = {
     'bring-your-persona': () => ({
         text: t(
             'contracts.bring-your-persona-fine-print',
-            "Open your computers and bring this persona to a second one. A persona on two computers survives losing either - it's the best backup there is.",
+            'Open your computers and bring this persona to a second one. A persona on two computers survives losing either, which makes it the best backup there is.',
         ),
         href: computersHref(),
     }),

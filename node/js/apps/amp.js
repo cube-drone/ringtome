@@ -192,7 +192,7 @@ const playable = (rows) => rows.filter((r) => r.carried !== false);
 
 function richCell(row, key) {
     if (key === 'title' && row.carried === false)
-        return html`${row.title}<span class="amp-uncarried" title=${t('rights.not-carried', "this song isn't carried on this server - its operator's choice")}>${t('amp.not-carried-here', 'not carried here')}</span>`;
+        return html`${row.title}<span class="amp-uncarried" title=${t('rights.not-carried', "this server's operator chose not to carry this song")}>${t('amp.not-carried-here', 'not carried here')}</span>`;
     if (key === 'tags')
         return wordTags(row.tags).map(
             (tag) => html`<span key=${tag} class="amp-tag">${tag}</span>`,
@@ -333,7 +333,7 @@ async function deleteSongs(root, rows, onDeleted) {
 const trashMeans = () =>
     t(
         'amp.trash-means',
-        "It goes to hrseAmp's trash, where you can undelete it. Its file leaves this computer when storage is next tidied - unless something else here still uses it - and comes back only if someone still has it.",
+        "It goes to hrseAmp's trash, where you can undelete it. Its file leaves this computer when storage is next tidied (unless something else here still uses it) and comes back only if someone still has it.",
     );
 
 /// Somebody else's songs among `rows`, thrown out of your storage (plans/MIXTAPES.md, section 3):
@@ -394,7 +394,7 @@ const TrashView = ({ trash, names, onRestore }) => {
     });
     return html`<p class="amp-lent-head">
             <${Icons.trash} /> <strong>${t('amp.trash', 'trash')}</strong>
-            <span class="amp-lent-note">${t('amp.trash-note', 'what you deleted of other people\'s. "undelete" asks for it again - it comes back only if someone still has it.')}</span>
+            <span class="amp-lent-note">${t('amp.trash-note', 'this is what you deleted of other people\'s. "undelete" asks for it again, but it comes back only if someone still has it.')}</span>
         </p>
         ${trash.length === 0 && html`<p class="null-sub amp-empty">${t('amp.trash-empty', 'nothing in the trash.')}</p>`}
         <ul class="amp-trash">
@@ -444,7 +444,7 @@ const FilePanel = ({ root, rows, docRows, layer, onLayer, onClear, onDeleted, mi
             ${
                 !r.own &&
                 html`<p class="null-sub">
-                    ${t('amp.theirs-yours-beside', 'Their fields, and yours beside them: yours are only yours, and win in your table.')}
+                    ${t('amp.theirs-yours-beside', 'Your fields sit beside theirs. Only you see yours, and in your table yours win.')}
                     ${r.post && html` <a href=${r.group ? groupPostHref(r.group, r.post) : postHref(r.author, r.post)}>${t('amp.the-post', 'the post it came in')}</a>`}
                 </p>
                 <${LayerFields} root=${root} rows=${[r]} layer=${layer} onLayer=${onLayer} />`
@@ -519,16 +519,16 @@ const DupesChip = ({ picks, onPicks }) => {
         mode === 'only'
             ? t(
                   'amp.dupes-only-title',
-                  'showing only probable duplicates - click to keep one of each instead',
+                  'showing only probable duplicates. Click to keep one of each instead',
               )
             : mode === 'out'
               ? t(
                     'amp.dupes-out-title',
-                    'one of each: probable copies left out, your own copy kept first - click to show everything again',
+                    'showing one of each, with probable copies left out and your own copy kept first. Click to show everything again',
                 )
               : t(
                     'amp.dupes-title',
-                    'songs that look like copies of one another - the same title, the same artist where both say one, and within five seconds. Click to show only them; click again to keep one of each',
+                    'songs that look like copies of one another, with the same title, the same artist where both say one, and lengths within five seconds of each other. Click to show only them, and click again to keep one of each',
                 );
     return html`<button
         class=${mode === 'only' ? 'facet-chip facet-chip-on' : mode === 'out' ? 'facet-chip facet-chip-out' : 'facet-chip'}
@@ -562,7 +562,7 @@ const RangeBoxes = ({ picks, onPicks }) => {
         placeholder=${placeholder}
         key=${`${key}:${picks[key] ?? ''}`}
         defaultValue=${picks[key] != null ? clock(picks[key] * 1000) : ''}
-        title=${t('amp.length-title', 'minutes and seconds, as 3:30 - or just minutes')}
+        title=${t('amp.length-title', 'minutes and seconds, as 3:30, or just minutes')}
         onKeyDown=${enter}
         onBlur=${(e) => {
             const next = readLength(e.currentTarget.value);
@@ -682,14 +682,14 @@ const FilterStrip = ({
                 </label>
                 <button
                     class=${scope === 'ours' ? 'facet-chip facet-chip-on' : 'facet-chip'}
-                    title=${t('amp.scope-title', "count only the tags the song's author put on it, and your own - not everyone's you can see")}
+                    title=${t('amp.scope-title', "count only the tags the song's author and you put on it")}
                     onClick=${() => onScope(scope === 'ours' ? 'all' : 'ours')}
                 >${t('amp.scope-ours-chip', "author's and mine")}</button>
                 <${DupesChip} picks=${picks} onPicks=${onPicks} />
                 <button
                     class="facet-more feed-clear"
                     disabled=${!narrowed}
-                    title=${t('amp.clear-all-title', 'show every song again - every chip back to unpicked')}
+                    title=${t('amp.clear-all-title', 'show every song again and set every chip back to unpicked')}
                     onClick=${() => onPicks(NO_AMP_PICKS)}
                 >${t('apps.feed.clear-all', 'clear all')}</button>
                 ${
@@ -810,8 +810,8 @@ const Playlists = ({
     >
         <button
             class="feed-saved-forget"
-            title=${t('amp.forget-this-mixtape', 'forget this mixtape - its songs stay where they are')}
-            aria-label=${t('amp.forget-this-mixtape', 'forget this mixtape - its songs stay where they are')}
+            title=${t('amp.forget-this-mixtape', 'forget this mixtape, but keep its songs where they are')}
+            aria-label=${t('amp.forget-this-mixtape', 'forget this mixtape, but keep its songs where they are')}
             onClick=${() => onForgetTape(tape)}
         ><${Icons.trash} /></button>
         <button class="feed-saved-name" onClick=${() => onOpenTape(tape)}>${kindGlyph(Icons.cassette, pinnedRow)}${tape.name}</button>
@@ -867,7 +867,7 @@ const Playlists = ({
             <span class="feed-saved-forget feed-saved-spacer" aria-hidden="true"><${Icons.trash} /></span>
             <button
                 class="feed-saved-name"
-                title=${t('amp.all-title', 'every song you can see - every chip back to unpicked')}
+                title=${t('amp.all-title', 'show every song you can see and set every chip back to unpicked')}
                 onClick=${onAll}
             >${t('apps.feed.all', 'all')}</button>
         </div>
@@ -1071,7 +1071,7 @@ const StationView = ({
         <h2 class="amp-panel-title">${station.name}</h2>
         <div class="amp-panel-actions">
             <button class=${playing ? 'bulk-button jag-line amp-station-play amp-station-playing' : 'bulk-button jag-line amp-station-play'} onClick=${onPlay}>
-                <${Icons.radio} /> ${playing ? t('amp.station-on-air', 'on the air - start again') : t('amp.play-station', 'play the station')}
+                <${Icons.radio} /> ${playing ? t('amp.station-on-air', 'on the air. Start it again') : t('amp.play-station', 'play the station')}
             </button>
         </div>
         <div class="amp-station-body">
@@ -1241,7 +1241,7 @@ const MixtapeActions = ({ rows, tapes, openTape, onAdd, onRemove }) => {
             open &&
             html`<button
                 class="bulk-button jag-line amp-take-out"
-                title=${t('amp.take-out-title', 'take these out of "{name}" - they stay in your library', { name: open.name })}
+                title=${t('amp.take-out-title', 'take these out of "{name}" but keep them in your library', { name: open.name })}
                 onClick=${() => onRemove(rows)}
             >${t('amp.take-out-of', 'out of "{name}"', { name: open.name })}</button>`
         }`;
@@ -1834,7 +1834,12 @@ export const AmpApp = ({ current, searchQuery, onSearch }) => {
                 method: 'POST',
                 body: JSON.stringify({ items: [{ author: x.author, doc: x.doc }] }),
             });
-            toast(t('amp.undeleted', 'asked for it again - it returns if someone still has it'));
+            toast(
+                t(
+                    'amp.undeleted',
+                    'you asked for it again, and it returns if someone still has it',
+                ),
+            );
         } catch (e) {
             toast(
                 t('amp.couldnt-undelete', "couldn't undelete that: {message}", {
@@ -2092,7 +2097,12 @@ export const AmpApp = ({ current, searchQuery, onSearch }) => {
         if (!player) return;
         const run = runFor(st);
         if (!run.leaves().some((l) => (run.leafSongs.get(l.path) || []).length)) {
-            toast(t('amp.station-silent', 'nothing to play - its slices hold no songs yet'));
+            toast(
+                t(
+                    'amp.station-silent',
+                    "there's nothing to play because its slices hold no songs yet",
+                ),
+            );
             return;
         }
         player.playStation(st.id, run, st.name);
@@ -2652,7 +2662,7 @@ export const AmpApp = ({ current, searchQuery, onSearch }) => {
                 ${
                     /* Somebody else's wears its name, and that it is theirs to change. */
                     lent &&
-                    html`<p class="amp-lent-head"><${Icons.cassette} /> <strong>${lent.name}</strong> <span class="amp-lent-note">${lentOpen.kind === 'friend' ? t('amp.lent-mixtape-note', 'a mixtape somebody published - its songs and their order are theirs') : t('amp.lent-tracks-note', 'their songs that reached you outside a mixtape, newest first')}</span></p>`
+                    html`<p class="amp-lent-head"><${Icons.cassette} /> <strong>${lent.name}</strong> <span class="amp-lent-note">${lentOpen.kind === 'friend' ? t('amp.lent-mixtape-note', 'somebody published this mixtape, so its songs and their order are theirs') : t('amp.lent-tracks-note', 'their songs that reached you outside a mixtape, newest first')}</span></p>`
                 }
                 ${
                     stop &&
@@ -2775,7 +2785,7 @@ export const AmpApp = ({ current, searchQuery, onSearch }) => {
                             </div>`,
                         )}
                     </div>
-                    ${!loading && shown.length === 0 && html`<p class="null-sub amp-empty">${lent && !searchQuery && !anyAmpPicks(picks) ? t('amp.lent-not-here', "this mixtape's songs haven't arrived on this computer yet.") : tape && !searchQuery && !anyAmpPicks(picks) ? t('amp.empty-mixtape', 'nothing on this mixtape yet - add songs from the file column.') : searchQuery || anyAmpPicks(picks) ? t('amp.nothing-matches', 'nothing matches that.') : t('amp.no-music-yet', 'no music yet - upload some sounds in hrseFiles, or follow someone who posts theirs.')}</p>`}
+                    ${!loading && shown.length === 0 && html`<p class="null-sub amp-empty">${lent && !searchQuery && !anyAmpPicks(picks) ? t('amp.lent-not-here', "this mixtape's songs haven't arrived on this computer yet.") : tape && !searchQuery && !anyAmpPicks(picks) ? t('amp.empty-mixtape', "there's nothing on this mixtape yet. Add songs from the file column.") : searchQuery || anyAmpPicks(picks) ? t('amp.nothing-matches', 'nothing matches that.') : t('amp.no-music-yet', "there's no music yet. Upload some sounds in hrseFiles, or follow someone who posts theirs.")}</p>`}
                 </div>
 `
                 }

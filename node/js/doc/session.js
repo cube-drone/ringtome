@@ -106,7 +106,7 @@ export function useDocSession(root, docId, { onDeleted } = {}) {
         const note = (alt) =>
             t(
                 'doc.session.embed-removed-over-cap',
-                '(“{alt}” removed — one page holds {cap} embedded files)',
+                '(“{alt}” was removed because one page holds {cap} embedded files)',
                 {
                     alt,
                     cap: EMBED_CAP,
@@ -243,7 +243,7 @@ export function useDocSession(root, docId, { onDeleted } = {}) {
                 title: t('doc.delete-title', 'delete the document'),
                 body: t(
                     'doc.delete-this-document',
-                    'Whoa there - delete this document? It leaves the list right away.',
+                    'Whoa there, delete this document? It leaves the list right away.',
                 ),
                 yes: t('doc.delete-it', 'delete it'),
                 danger: true,

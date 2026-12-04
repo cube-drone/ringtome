@@ -525,7 +525,7 @@ export const FeedStream = ({
                     html`<button
                     class="facet-more feed-clear"
                     disabled=${!anyPicks(picks)}
-                    title=${t('apps.feed.clear-all-title', 'show everything again - every type and tag back to unpicked')}
+                    title=${t('apps.feed.clear-all-title', 'show everything again and set every type and tag back to unpicked')}
                     onClick=${() => setPicks(NO_PICKS)}
                 >${t('apps.feed.clear-all', 'clear all')}</button>`
                 }
@@ -550,7 +550,7 @@ export const FeedStream = ({
                 ${
                     sortable &&
                     sort !== null &&
-                    html`<label class="feed-sort" title=${t('apps.feed.sort-title', 'newest first; hot - newer posts, lifted an hour for every like from the people you trust and follow; or the best they liked')}>
+                    html`<label class="feed-sort" title=${t('apps.feed.sort-title', 'sort by newest first, by hot (newer posts, lifted an hour for every like from the people you trust and follow), or by the best they liked')}>
                     <span class="feed-selectivity-name">${t('apps.feed.sort-by', 'order:')}</span>
                     <select value=${sort} onChange=${(e) => moveSort(e.currentTarget.value)}>
                         ${FEED_SORTS.map((key) => html`<option value=${key} key=${key}>${SORT_WORDS[key]()}</option>`)}
@@ -600,7 +600,7 @@ export const FeedStream = ({
                 !loading &&
                 (nullState ||
                     html`<p class="null-sub">
-                ${t('apps.feed.nothing-here-yet---follow', 'nothing here yet - follow someone, or write something on the left.')}
+                ${t('apps.feed.nothing-here-yet---follow', "there's nothing here yet, so follow someone or write something on the left.")}
             </p>`)
             }
             ${
@@ -609,7 +609,7 @@ export const FeedStream = ({
                 visible.length === 0 &&
                 !loading &&
                 html`<p class="null-sub">
-                ${t('apps.feed.nothing-at-this-selectivity', 'nothing at this selectivity - slide toward Explorer to widen the feed.')}
+                ${t('apps.feed.nothing-at-this-selectivity', "there's nothing at this selectivity, so slide toward Explorer to widen the feed.")}
             </p>`
             }
             ${
@@ -621,7 +621,7 @@ export const FeedStream = ({
                         : pageError
                           ? t(
                                 'apps.feed.couldnt-reach-further-back--',
-                                "couldn't reach further back - try again",
+                                "couldn't reach further back, so try again",
                             )
                           : t('apps.feed.further-back', 'further back')
                 }

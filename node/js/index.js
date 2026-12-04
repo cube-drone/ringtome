@@ -1065,7 +1065,7 @@ const DocRoute = ({ seg, doc, current, appHere, searchQuery, searchKind, bucket 
                 bucket=${place.bucket}
             />`;
         return html`<div class="null-state">
-            <p class="null-title">${t('index.not-here', "that isn't here - it was deleted, or hasn't reached this computer yet.")}</p>
+            <p class="null-title">${t('index.not-here', "that isn't here, because it was deleted or hasn't reached this computer yet.")}</p>
         </div>`;
     }
     if (!row)

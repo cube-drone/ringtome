@@ -116,26 +116,26 @@ const DeleteMeFlow = ({ persona, session, onClose }) => {
                 html`<button class="removal-option removal-option-forceful" onClick=${() => setStep('persona')}>
                 <span class="removal-option-title">${t('deleteme.delete-name', 'delete {name}', { name })}</span>
                 <span class="removal-option-sub">
-                    ${t('deleteme.this-persona-leaves-this-server', 'This persona leaves this server: its key here retires, and your account lets go of it. Your other personas stay.')}
+                    ${t('deleteme.this-persona-leaves-this-server', 'This persona leaves this server. Its key here retires and your account lets go of it, but your other personas stay.')}
                 </span>
             </button>`
             }
             <button class="removal-option removal-option-forceful" onClick=${() => setStep('account')}>
                 <span class="removal-option-title">${t('deleteme.delete-your-entire-account', 'delete your entire account')}</span>
                 <span class="removal-option-sub">
-                    ${t('deleteme.every-persona-then-the-account', 'Every persona on it leaves this server, then the account itself goes - its name, its password, its sign-in.')}
+                    ${t('deleteme.every-persona-then-the-account', 'Every persona on it leaves this server, and then the account itself goes, along with its name, its password and its sign-in.')}
                 </span>
             </button>`
         }
         ${
             step === 'persona' &&
             html`<p class="null-sub">
-                ${t('deleteme.name-leaves-this-server', '{name} leaves this server. Its key here retires for good - everything it already wrote stays good - and your account lets go of it.', { name })}
+                ${t('deleteme.name-leaves-this-server', '{name} leaves this server. Its key here retires for good (everything it already wrote stays good), and your account lets go of it.', { name })}
             </p>
             ${
                 others === 0
                     ? html`<p class="removal-blast">
-                    ${t('deleteme.only-computer', 'This server is the only computer {name} lives on. Once it’s deleted here there is nothing to bring it back from - only the copies other people already hold.', { name })}
+                    ${t('deleteme.only-computer', 'This server is the only computer {name} lives on. Once it’s deleted here, nothing can bring it back except the copies other people already hold.', { name })}
                 </p>`
                     : others > 0 &&
                       html`<p class="null-sub">

@@ -554,7 +554,7 @@ async fn publish_handler(
     if body.len() > ADDITION_MAX {
         return Err(AppError::BadRequest(crate::msg!(
             "frontmatter.too-long",
-            "that's too long for an addition - keep it under {max} KB",
+            "that's too long for an addition, so keep it under {max} KB",
             max = ADDITION_MAX / 1024
         )));
     }
