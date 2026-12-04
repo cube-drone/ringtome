@@ -114,7 +114,7 @@ const QuarantineRow = ({ row, sought, onRelease, onReleaseReporter }) => {
                 ${
                     row.reporter &&
                     html`<button class="removal-option" onClick=${() => onReleaseReporter(row.reporter)}>
-                        ${t('quarantine.release-all-they-reported', 'release everything they reported')}
+                        ${t('quarantine.release-all-title', 'release everything they reported')}
                     </button>`
                 }
             </div>`
@@ -274,7 +274,7 @@ const ReportPolicy = () => {
             ${t('reports.allow-users-to-accept-reports', 'Allow Users to Accept Reports')}
         </label>
         <p class="null-sub">
-            ${t('reports.allow-why', "When this is on, people here may turn on Accept Reports and take reports from the people who trust them to moderate. A report's pictures arrive over this server's public address, so if you let anyone report to anyone here, first put an upload-scanning layer in front of it, such as Bunny's Upload Scanning or Cloudflare's CSAM scanning. We strongly advise it, and SERVER.md says how.")}
+            ${t('reports.allow-why', "When this is on, people here may turn on Accept Reports and take reports from the people who trust them to moderate. A report's pictures arrive over this server's public address, so if you let anyone report to anyone here, first put an upload-scanning layer in front of it, such as Bunny's Upload Scanning or Cloudflare's CSAM scanning. SERVER.md says how.")}
         </p>
         ${
             !policy.public &&

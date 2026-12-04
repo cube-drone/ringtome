@@ -871,12 +871,12 @@ export const Editor = ({
                                 ? t('doc.editor.hidden-from-it', 'hidden from it')
                                 : page === 'new'
                                   ? t(
-                                        'doc.editor.new-since-the-last-rollout',
+                                        'doc.tree.new-since-the-last-rollout',
                                         'new since the last rollout',
                                     )
                                   : page === 'changed'
                                     ? t(
-                                          'doc.editor.changed-since-the-last-rollout',
+                                          'doc.tree.changed-since-the-last-rollout',
                                           'changed since the last rollout',
                                       )
                                     : t('doc.editor.as-published', 'as published')

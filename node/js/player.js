@@ -841,7 +841,7 @@ const Thumb = ({ row, me, className, onClick = null }) => {
             : html`<span class=${`${className} player-thumb-none`}><${Icons.music} /></span>`;
     // Pressed, the song's file (Curtis, 2026-10-13: the cover brings up the File column).
     return onClick && row
-        ? html`<button class="player-thumb-button" title=${t('player.show-file', 'show its file')} onClick=${onClick}>${glyph}</button>`
+        ? html`<button class="player-thumb-button" title=${t('amp.show-file', 'show its file')} onClick=${onClick}>${glyph}</button>`
         : glyph;
 };
 
@@ -1334,7 +1334,7 @@ export const FilePlayer = ({ row }) => {
             <span class="player-time">${clock(length * 1000)}</span>
         </span>
         <button class="facet-more player-file-amp" onClick=${() => loc.route(AMP_PATH)}>
-            <${Icons.cassette} /> ${t('player.open-in-hrseamp', 'open hrseAmp')}
+            <${Icons.cassette} /> ${t('player.open-hrseamp', 'open hrseAmp')}
         </button>
     </div>`;
 };

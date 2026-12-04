@@ -32,7 +32,7 @@ const EmptyNode = () => {
 
 export const NodeFeed = ({ current, searchQuery }) => html`
     <div class="feed-app node-feed">
-        <h2 class="public-posts-head">${t('apps.nodefeed.on-this-node', 'on this node')}</h2>
+        <h2 class="public-posts-head">${t('person.on-this-node', 'on this node')}</h2>
         <${FeedStream}
             root=${null}
             current=${current || null}

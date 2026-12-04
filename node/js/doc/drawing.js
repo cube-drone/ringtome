@@ -1737,7 +1737,7 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
         html`<p class=${framed === 'working' || framed === 'done' ? 'drawing-framed' : 'drawing-framed error'}>
             ${
                 framed === 'working'
-                    ? t('doc.drawing.working-on-it', 'working on it…')
+                    ? t('persona.working-on-it', 'working on it…')
                     : framed === 'done'
                       ? tools.tool === 'profile'
                           ? t('doc.drawing.profile-is-set', 'your profile picture is set')
@@ -2476,7 +2476,7 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
             ${!chipMenu.narrow && undoChip}
             <${Chip}
                 icon=${Icons.copy} word=${t('chips.copy', 'copy')}
-                title=${t('doc.drawing.copy-a-picture-into-a-notebook', 'copy a picture of this drawing into a notebook')}
+                title=${t('doc.drawing.copy-a-picture-of-it', 'copy a picture of this drawing into a notebook')}
                 onClick=${() => opened && setCopying(true)}
             />
             <${Chip}

@@ -26,7 +26,7 @@ const LOOK_MS = 3000;
 
 const ago = (ms) => {
     const unit = agoUnit(ms, Date.now());
-    return unit ? agoWords(unit.value, unit.unit) : t('syncpage.just-now', 'just now');
+    return unit ? agoWords(unit.value, unit.unit) : t('device.just-now', 'just now');
 };
 
 const count = (n) => Number(n || 0).toLocaleString();

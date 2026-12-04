@@ -94,8 +94,8 @@ const STANDING_WORDS = {
 
 /// A group page's tabs, in words.
 const TAB_WORDS = {
-    public: () => t('apps.groups.tab-public-posts', 'public posts'),
-    private: () => t('apps.groups.tab-private-posts', 'private posts'),
+    public: () => t('exportpage.part-public', 'public posts'),
+    private: () => t('apps.groups.private-posts', 'private posts'),
     chats: () => t('apps.groups.tab-chats', 'chats'),
 };
 
@@ -192,7 +192,7 @@ export const GroupsTab = ({ current, searchQuery = '' }) => {
         }
         <section class="groups-shelf">
             <div class="people-shelf-head">
-                <span class="people-shelf-title">${t('apps.groups.your-groups', 'your groups')}</span>
+                <span class="people-shelf-title">${t('audience.your-groups', 'your groups')}</span>
             </div>
             ${
                 rows &&
@@ -282,7 +282,7 @@ const HeardOf = ({ root, words }) => {
                 html`<button class="group-act jag-line" onClick=${() => setShowHidden(!showHidden)}>
                     ${
                         showHidden
-                            ? t('apps.groups.heard-back-to-the-list', 'back to the list')
+                            ? t('player.shrink', 'back to the list')
                             : t('apps.groups.heard-show-hidden', 'hidden ({count})', {
                                   count: answer.hidden,
                               })
@@ -459,7 +459,7 @@ export const GroupPage = ({ group, current, searchQuery = '', onSearch }) => {
                 error
                     ? html`<p class="groups-error">${error}</p>
                           <button class="group-act jag-line" onClick=${refresh}>
-                              ${t('apps.groups.try-again', 'try again')}
+                              ${t('apps.chat.try-again', 'try again')}
                           </button>`
                     : html`<p class="people-empty">${t('apps.groups.fetching', 'fetching the group…')}</p>`
             }
@@ -658,13 +658,13 @@ const GroupFaceEditor = ({ root, group, roster, onRoster, onDone }) => {
         ${which('picture', !!roster.picture, {
             label: t('apps.groups.the-picture', 'picture'),
             change: t('apps.groups.change-the-picture', 'change the picture'),
-            add: t('apps.groups.add-a-picture', 'add a picture'),
-            remove: t('apps.groups.remove-the-picture', 'back to its pattern'),
+            add: t('persona.add-a-picture', 'add a picture'),
+            remove: t('apps.groups.remove-the-banner', 'back to its pattern'),
         })}
         ${which('banner', !!roster.banner, {
             label: t('apps.groups.the-banner', 'banner'),
             change: t('apps.groups.change-the-banner', 'change the banner'),
-            add: t('apps.groups.add-a-banner', 'add a banner'),
+            add: t('persona.add-a-banner', 'add a banner'),
             remove: t('apps.groups.remove-the-banner', 'back to its pattern'),
         })}
         <label class="profile-field">

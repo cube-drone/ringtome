@@ -144,7 +144,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                     'doc.delete-this-document',
                     'Whoa there, delete this document? It leaves the list right away.',
                 ),
-                yes: t('doc.delete-it', 'delete it'),
+                yes: t('amp.delete-it', 'delete it'),
                 danger: true,
             }))
         )
@@ -163,7 +163,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
             await going;
         } catch (e) {
             toast(
-                t('doc.session.couldnt-delete', "couldn't delete it: {message}", {
+                t('buckets.couldnt-delete-it', "couldn't delete it: {message}", {
                     message: e.message,
                 }),
                 { kind: 'error' },
@@ -204,7 +204,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
     } else if (doc.format === 'marquee') {
         body =
             doc.body == null
-                ? html`<p class="null-sub">${t('doc.reader.body-not-on-this-computer-2', '(body not on this computer yet)')}</p>`
+                ? html`<p class="null-sub">${t('doc.reader.body-not-on-this-computer', '(body not on this computer yet)')}</p>`
                 : html`<${MarqueeBody} source=${doc.body} profile=${tlProfile} />`;
     } else if (doc.format === 'avif' || doc.format === 'apng') {
         body = html`<img class="reader-media" src=${mediaUrl} alt=${doc.title} />`;
@@ -243,7 +243,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                         !doc.builtin &&
                         html`<${Chip}
                         icon=${Icons.copy} word=${t('chips.copy', 'copy')}
-                        title=${t('doc.reader.copy-into-private-notes', 'copy this note into another bucket')}
+                        title=${t('doc.editor.copy-into-private-notes', 'copy this note into another bucket')}
                         onClick=${() => setCopying(true)}
                     />`
                     }
@@ -284,7 +284,7 @@ const Reader = ({ root, docId, onDeleted, nav, features }) => {
                     <${Chip}
                         icon=${Icons.tag} word=${t('chips.tags', 'tags')}
                         on=${showMeta}
-                        title=${t('doc.reader.tags-date-description', 'tags, date & description')}
+                        title=${t('doc.drawing.tags', 'tags, date & description')}
                         onClick=${() => setShowMeta((v) => !v)}
                     />
                     ${

@@ -49,7 +49,7 @@ export const CopyIntoModal = ({ current, source, onClose, onDone, copyWith, head
         if (RESERVED_BUCKETS.has(name)) {
             setError(
                 t(
-                    'copyinto.name-is-reserved',
+                    'buckets.name-is-reserved',
                     '"{name}" is kept for another app, so choose another name',
                     { name },
                 ),

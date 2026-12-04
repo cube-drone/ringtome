@@ -347,7 +347,7 @@ const UnpublishButton = ({ item, current, onTakenDown }) => {
         ${
             asking &&
             html`<${Modal}
-            title=${t('postentry.take-it-down', 'take it down')}
+            title=${t('apps.chat.take-it-down', 'take it down')}
             onClose=${() => {
                 if (!going) setAsking(false);
             }}
@@ -385,12 +385,12 @@ const UnpublishButton = ({ item, current, onTakenDown }) => {
                         setGoing(false);
                         setAsking(false);
                     }}
-                >${going ? t('postentry.taking-it-down', 'taking it down…') : t('postentry.yes-take-it-down', 'yes, take it down')}</button>
+                >${going ? t('apps.chat.taking-it-down', 'taking it down…') : t('postentry.yes-take-it-down', 'yes, take it down')}</button>
                 <button
                     class="feed-unpublish-no"
                     disabled=${going}
                     onClick=${() => setAsking(false)}
-                >${t('postentry.keep-it', 'keep it')}</button>
+                >${t('apps.chat.keep-it', 'keep it')}</button>
             </div>
         <//>`
         }`;
@@ -426,7 +426,7 @@ const ViaOthers = ({ item, current }) => {
         <span class="feed-entry-via-count">
             ${
                 more === 1
-                    ? t('postentry.and-one-other', 'and one other')
+                    ? t('apps.chat.and-one-other', 'and one other')
                     : t('postentry.and-count-others', 'and {count} others', { count: more })
             }
         </span>
@@ -814,7 +814,7 @@ const ROOM_TAIL = 3;
 const ROOM_MORE_CAP = 100;
 const sinceWords = (ms) => {
     const ago = agoUnit(ms, Date.now());
-    return ago ? agoWords(ago.value, ago.unit) : t('postentry.just-now', 'just now');
+    return ago ? agoWords(ago.value, ago.unit) : t('device.just-now', 'just now');
 };
 const RoomLine = ({ speaker, words, said_ms, current, author, im }) => {
     const profile = useTurbolinks(words || '', 'marquee');
@@ -890,7 +890,7 @@ const RoomFloor = ({ item, current, post }) => {
                     ? t('postentry.and-100-more', 'and {cap}+ more', { cap: ROOM_MORE_CAP })
                     : more === 1
                       ? t('postentry.and-one-more', 'and one more')
-                      : t('postentry.and-n-more', 'and {n} more', { n: more })
+                      : t('rights.and-n-more', 'and {n} more', { n: more })
             }
         </li>`
         }
@@ -1601,8 +1601,8 @@ const PostEntryBody = ({
             !open &&
             html`<button
                               class="chip chip-button chip-worded"
-                              title=${t('postentry.open-this-for-editing', 'open this for editing')}
-                              aria-label=${t('postentry.open-this-for-editing', 'open this for editing')}
+                              title=${t('apps.feed.open-this-for-editing', 'open this for editing')}
+                              aria-label=${t('apps.feed.open-this-for-editing', 'open this for editing')}
                               onClick=${() => setOpen(true)}
                           ><${Icons.rename} /><span class="chip-word">${t('chips.edit', 'edit')}</span></button>`;
     const groupDeck = html`${
@@ -1924,7 +1924,7 @@ const PostEntryBody = ({
                         ? t('postentry.in-reply-to-name', 'in reply to {name}', {
                               name: item.reply_to.name,
                           })
-                        : t('postentry.in-reply-to', 'in reply to')
+                        : t('postpage.in-reply-to', 'in reply to')
                 }
                 <${MiniPost}
                     author=${item.reply_to.author}
@@ -1984,7 +1984,7 @@ const PostEntryBody = ({
                                       { audience },
                                   )
                                 : t(
-                                      'postentry.trusted-only-chip-title',
+                                      'idface.for-trusted-readers-only',
                                       'the author shares these words only with people they trust',
                                   )
                     }
@@ -1992,7 +1992,7 @@ const PostEntryBody = ({
                     audience === '@mentioned'
                         ? t('postentry.only-the-people-mentioned', 'only the people mentioned')
                         : onward
-                          ? t('postentry.trusted-and-onward', 'trusted, and onward')
+                          ? t('apps.chat.trusted-and-onward', 'trusted, and onward')
                           : audience
                             ? t('postentry.only-audience', 'only {audience}', { audience })
                             : t('postentry.trusted-only', 'trusted only')
@@ -2111,7 +2111,7 @@ const PostEntryBody = ({
                         ? html`<span class="label-add-anchor"><input
                           class="label-add-input jag-field"
                           maxlength="32"
-                          placeholder=${t('postentry.tag-placeholder', 'a tag')}
+                          placeholder=${t('person.a-tag', 'a tag')}
                           maxlength=${MAX_TAG_CHARS}
                           value=${tagInput}
                           ref=${(el) => el && el.focus()}
@@ -2156,7 +2156,7 @@ const PostEntryBody = ({
                           class="label-add"
                           title=${t('postentry.say-what-this-post-is', 'add a label, in your name')}
                           onClick=${() => setTagging(true)}
-                      >${t('postentry.plus-tag', '+ tag')}</button>`)
+                      >${t('person.plus-tag', '+ tag')}</button>`)
                 }
             </div>`
             }
@@ -2196,7 +2196,7 @@ const PostEntryBody = ({
                           ${
                               item.trusted_only
                                   ? t(
-                                        'postentry.for-trusted-readers-only',
+                                        'idface.for-trusted-readers-only',
                                         'the author shares these words only with people they trust',
                                     )
                                   : html`<span class="waiting-dot"></span> ${t('postentry.these-words-havent-reached-this', "these words haven't reached this computer.")}`

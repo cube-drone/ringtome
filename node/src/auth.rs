@@ -305,7 +305,7 @@ pub async fn login(db: &Db, account: Option<String>, password: &str) -> Result<S
     })?;
     if !verify_password(password, &phc).await {
         return Err(AppError::Unauthorized(crate::msg!(
-            "auth.invalid-credentials-2",
+            "auth.invalid-credentials",
             "wrong name or password"
         )));
     }

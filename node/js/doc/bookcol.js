@@ -258,16 +258,16 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
         ><${Icons.unpublish} /> ${t('doc.bookcol.unpublish-the-book', 'unpublish the book')}</button>
         ${
             askingTakedown &&
-            html`<${Modal} title=${t('doc.bookcol.take-it-down', 'take it down')} onClose=${() => !takingDown && setAskingTakedown(false)}>
+            html`<${Modal} title=${t('apps.chat.take-it-down', 'take it down')} onClose=${() => !takingDown && setAskingTakedown(false)}>
             <p class="feed-unpublish-warn">
                 ${t('doc.bookcol.removes-the-book-and-every', 'It may take a while to disappear everywhere. The pages stay in this notebook.')}
             </p>
             <div class="feed-unpublish-acts">
                 <button class="feed-unpublish-go jag-line" disabled=${takingDown} onClick=${takeDown}>
-                    ${takingDown ? t('doc.bookcol.taking-it-down', 'taking it down…') : t('doc.bookcol.yes-take-it-down', 'yes, take it down')}
+                    ${takingDown ? t('apps.chat.taking-it-down', 'taking it down…') : t('postentry.yes-take-it-down', 'yes, take it down')}
                 </button>
                 <button class="feed-unpublish-no" disabled=${takingDown} onClick=${() => setAskingTakedown(false)}>
-                    ${t('doc.bookcol.keep-it', 'keep it')}
+                    ${t('apps.chat.keep-it', 'keep it')}
                 </button>
             </div>
         </${Modal}>`
@@ -346,7 +346,7 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                       titleRow &&
                       html`<div class="book-front">
                           <${Annotations} root=${root} docId=${titleRow.doc_id} features=${{ implicit: false, title: true, notebook: false }} />
-                          ${frontMoved && html`<p class="book-front-moved"><${Icons.update} /> ${t('doc.bookcol.changed-since-the-last-rollout', 'changed since the last rollout')}</p>`}
+                          ${frontMoved && html`<p class="book-front-moved"><${Icons.update} /> ${t('doc.tree.changed-since-the-last-rollout', 'changed since the last rollout')}</p>`}
                       </div>`
                   }
                   </div>
@@ -382,10 +382,10 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                                   <input
                                       type="checkbox"
                                       checked=${!hidden.has(`sec:${s.id}`)}
-                                      title=${t('doc.bookcol.unticked-a-hidden-section', 'hidden from the book')}
+                                      title=${t('doc.tree.hidden-from-the-book', 'hidden from the book')}
                                       onChange=${(e) => mark(`sec:${s.id}`, !e.currentTarget.checked)}
                                   />
-                                  ${s.title || t('doc.bookcol.untitled-section', '(untitled section)')}
+                                  ${s.title || t('doc.tree.untitled-section', '(untitled section)')}
                               </label>`,
                           )}
                       </div>
@@ -394,15 +394,15 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                   <div class="book-block">
                   ${
                       !published &&
-                      html`<label class="book-switch" title=${t('doc.bookcol.settled-means', 'turn off comments')}>
+                      html`<label class="book-switch" title=${t('doc.editor.settled-means', 'turn off comments')}>
                           <input type="checkbox" checked=${wishes.settled} onChange=${(e) => setWishes((w) => ({ ...w, settled: e.currentTarget.checked }))} />
-                          ${t('doc.bookcol.turn-off-rebroadcast-and-comment', 'turn off comments')}
+                          ${t('doc.editor.settled-means', 'turn off comments')}
                       </label>
                       ${
                           !where &&
                           html`<label class="book-switch" title=${t('doc.bookcol.trusted-only-means', 'the pages go only to readers you have published trust for')}>
                           <input type="checkbox" checked=${wishes.trusted_only} onChange=${(e) => setWishes((w) => ({ ...w, trusted_only: e.currentTarget.checked }))} />
-                          ${t('doc.bookcol.trusted-only', 'trusted only')}
+                          ${t('postentry.trusted-only', 'trusted only')}
                       </label>`
                       }
                       ${
@@ -428,14 +428,14 @@ export const BookColumn = ({ root, bucket, docs, facts, tree, onTuck, onSelect }
                       disabled=${asking || moving || (ledger.new.length === 0 && ledger.changed.length === 0 && !frontMoved && !!published)}
                       title=${
                           published
-                              ? t('doc.bookcol.roll-out-the-changes-the', 'publish the changes')
+                              ? t('doc.editor.publish-the-changes', 'publish the changes')
                               : t(
                                     'doc.bookcol.publish-the-whole-notebook-as',
                                     'publish the whole notebook as one book, with every page that is not hidden and the tree',
                                 )
                       }
                       onClick=${rollOut}
-                  >${asking || moving ? html`<span class="status-spin"><${Icons.spinner} /></span>` : html`<${Icons.docPublic} />`} ${published ? t('doc.bookcol.publish-the-changes', 'publish the changes') : t('doc.bookcol.publish-the-book', 'publish the book')}</button>
+                  >${asking || moving ? html`<span class="status-spin"><${Icons.spinner} /></span>` : html`<${Icons.docPublic} />`} ${published ? t('doc.editor.publish-the-changes', 'publish the changes') : t('doc.bookcol.publish-the-book', 'publish the book')}</button>
                   ${
                       moving &&
                       html`<p class="book-progress">

@@ -108,7 +108,7 @@ export const AccountPage = ({ id, current }) => {
     const evict = async () => {
         if (
             !(await askYes({
-                title: t('account.evict-title', 'evict this account'),
+                title: t('account.evict', 'evict this account'),
                 body: t(
                     'account.evict-body',
                     '{name} and every persona it manages leave this place for good. A persona that lives on other computers too goes on there; one that lived only here is gone, except for the copies other people keep and its spare key.',
@@ -147,7 +147,7 @@ export const AccountPage = ({ id, current }) => {
                     ? html`<p class="null-sub">${untouchable}</p>`
                     : html`
                 <button type="button" class="removal-option" disabled=${busy} onClick=${switchSignIn}>
-                    <span class="removal-option-title">${off ? t('account.switch-sign-in-back-on', 'switch signing in back on') : t('account.switch-sign-in-off', 'switch off signing in')}</span>
+                    <span class="removal-option-title">${off ? t('account.switch-sign-in-back-on', 'switch signing in back on') : t('account.switch-off-title', 'switch off signing in')}</span>
                     <span class="removal-option-sub">${off ? t('account.switch-on-sub', 'they sign in as before, and their API keys work again') : t('account.switch-off-sub', 'signs them out everywhere, but their personas stay')}</span>
                 </button>
                 <button type="button" class="removal-go" disabled=${busy} onClick=${evict}>${t('account.evict', 'evict this account')}</button>

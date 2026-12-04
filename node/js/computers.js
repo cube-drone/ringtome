@@ -194,7 +194,7 @@ export const Computers = ({ current, tab }) => {
         </a>`;
     return html`
         <div class="computers">
-            <h2 class="computers-title">${t('computers.your-computers', 'your computers')}</h2>
+            <h2 class="computers-title">${t('persona.your-computers', 'your computers')}</h2>
             <nav class="welcome-tabs">
                 ${tabLink('new', Icons.plus, t('computers.tab-new', 'add computer'))}
                 ${tabLink('all', Icons.syncIdle, t('computers.tab-computers', 'all computers'))}
@@ -305,7 +305,7 @@ const AllComputers = ({ current }) => {
 
     return html`<div>
         ${sync.status && html`<${FirstSync} first=${sync.status.first} />`}
-        ${!keys && !error && html`<p class="null-sub">${t('computers.looking-around', 'looking around…')}</p>`}
+        ${!keys && !error && html`<p class="null-sub">${t('idpage.looking-around', 'looking around…')}</p>`}
         ${
             keys &&
             html`<ul class="computer-list">
@@ -333,7 +333,7 @@ const AllComputers = ({ current }) => {
                             class="computer-remove"
                             title=${
                                 k.removal === 'self'
-                                    ? t('computers.leave-this-persona-2', 'leave this persona')
+                                    ? t('computers.leave-this-persona', 'leave this persona')
                                     : t('computers.remove-this-computer', 'remove this computer')
                             }
                             onClick=${() => setRemoving(k)}
@@ -411,7 +411,7 @@ const AddComputer = ({ current }) => {
                     ${t('computers.it-moved-right-in--', "It moved right in, so there's nothing to carry back. It should be itself over there already.")}
                 </p>
                 <button class="skip-link" onClick=${() => setDelivered(false)}>
-                    ${t('computers.invite-another-computer', 'invite another computer')}
+                    ${t('persona.invite-another-computer', 'invite another computer')}
                 </button>`
         }
         ${

@@ -41,7 +41,7 @@ const LEFT_BEHIND: &[&str] = &[
 
 fn doc_of(hex_id: &str) -> Result<[u8; 16], AppError> {
     hex::decode(hex_id).ok().and_then(|b| <[u8; 16]>::try_from(b.as_slice()).ok()).ok_or_else(
-        || AppError::BadRequest(crate::msg!("personacopy.not-a-document", "that isn't a document")),
+        || AppError::BadRequest(crate::msg!("trash.not-a-document", "that isn't a document")),
     )
 }
 

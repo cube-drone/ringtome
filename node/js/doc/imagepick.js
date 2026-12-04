@@ -187,7 +187,7 @@ export const ImagePickModal = ({
         heading ||
         (videos
             ? t('doc.imagepick.add-a-video', 'add a video')
-            : t('doc.imagepick.add-an-image', 'add an image'));
+            : t('doc.drawing.add-an-image', 'add an image'));
     const noneMatch = videos
         ? t('doc.imagepick.no-videos-match', 'no videos match.')
         : t('doc.imagepick.no-pictures-match', 'no pictures match.');

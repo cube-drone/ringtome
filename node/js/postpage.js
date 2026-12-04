@@ -345,7 +345,7 @@ export const PostPage = ({ seg, doc, page, current, onTitle }) => {
             }
             ${
                 post === undefined &&
-                html`<p class="postpage-loading">${t('postpage.looking-for-the-post', 'looking for the post…')}</p>`
+                html`<p class="postpage-loading">${t('pathpage.looking', 'looking for the post…')}</p>`
             }
             ${
                 post === null &&

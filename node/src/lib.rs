@@ -387,13 +387,13 @@ async fn web_address_handler(
     if session.is_none() {
         let Some(place) = q.in_post.as_deref() else {
             return Err(AppError::Unauthorized(crate::msg!(
-                "lib.web-address-needs-a-session-or-a-post",
+                "lib.unfurl-needs-a-session-or-a-post",
                 "sign in, or say which public post the link is in"
             )));
         };
         if !linked_publicly(&state, place, &q.url).await {
             return Err(AppError::Forbidden(crate::msg!(
-                "lib.web-address-not-on-this-node",
+                "lib.unfurl-not-on-this-node",
                 "no public post here links there"
             )));
         }

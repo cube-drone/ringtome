@@ -404,7 +404,7 @@ const SectionNode = ({ node, parent, depth, ops }) => {
             <span class=${sectionHidden ? STANDING_CLASS.hidden : 'tree-row-icon'} title=${sectionHidden ? standingTitle(HIDDEN) : undefined}
                 ><${open ? Icons.sectionOpen : Icons.section}
             /></span>
-            <span class="tree-row-title">${node.title || t('doc.tree.untitled-section-2', '(untitled section)')}</span>
+            <span class="tree-row-title">${node.title || t('doc.tree.untitled-section', '(untitled section)')}</span>
             <span class="tree-row-actions" onClick=${(e) => e.stopPropagation()}>
                 <button
                     class="tree-act"
@@ -734,7 +734,7 @@ export const WikiTree = ({
             (await askText({
                 title: t('doc.tree.new-section-title', 'a new section'),
                 label: t('doc.tree.new-section-name', 'A name for the new section:'),
-                ok: t('doc.tree.make-it', 'make it'),
+                ok: t('amp.make-it', 'make it'),
             })) || '';
         if (!title) return;
         try {
@@ -796,7 +796,7 @@ export const WikiTree = ({
                 }),
             (e) =>
                 toast(
-                    t('doc.tree.couldnt-rename-it', "couldn't rename it: {message}", {
+                    t('buckets.couldnt-rename-it', "couldn't rename it: {message}", {
                         message: e.message,
                     }),
                     { kind: 'error' },
@@ -845,7 +845,7 @@ export const WikiTree = ({
             !(await askYes({
                 title: t('doc.tree.delete-section-title', 'delete the section'),
                 body: `${whoa}\n\n${kept}`,
-                yes: t('doc.tree.delete-it', 'delete it'),
+                yes: t('amp.delete-it', 'delete it'),
                 danger: true,
             }))
         )
@@ -884,7 +884,7 @@ export const WikiTree = ({
             },
             (e) =>
                 toast(
-                    t('doc.tree.couldnt-delete-it', "couldn't delete it: {message}", {
+                    t('buckets.couldnt-delete-it', "couldn't delete it: {message}", {
                         message: e.message,
                     }),
                     { kind: 'error' },

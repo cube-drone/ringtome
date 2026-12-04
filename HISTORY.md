@@ -30295,3 +30295,30 @@ and the only-on-this-computer warning. `just strings` carried the new wording to
 344 call sites, 26 of them in Rust. `just strings-check`, `just ui-check` and
 `cargo test -p ringtome-node` all pass, and the acceptance tests that quote
 these strings still match.
+
+## Shorter copy, and one key per message (2026-12-04)
+
+Curtis asked where the in-app copy was redundant or too long. Eleven changes:
+
+- **Video upload card:** its separate warning is gone. The card's own words
+  already say video might not work.
+- **Front Matter editor:** the note's bar now just says whose additions it is.
+  The hint inside the note explains where they show.
+- **Unlock descriptions:** they no longer open "Unlocks hrseX™:" under a heading
+  that already names the unlock. Each is now a full sentence.
+- **Profile menu:** "help & bugs" and "privacy policy" lose subtitles that
+  restated them. "terms of service" keeps its own, which adds the code of
+  conduct.
+- **hrseAmp's "posted by" column:** loses its hover hint ("who posted the
+  file"). "via" keeps its hint.
+- **Six long settings and help strings:** each had a redundant clause trimmed.
+  They are the API keys explanation, the export description, the reports
+  setting, the filed-date hint, the imports setting and the Network explanation.
+
+Then every message that the catalog held word for word under more than one key
+now has one key. That was 152 messages and 222 keys, many of them a server error
+and its client copy. Messages of a single word ("save", "closed", "muted") keep
+their separate keys, because a translator may need different words for them in
+different places. The catalog went from 3312 keys to 3086. `just strings`,
+`just strings-check`, `just ui-check` and `cargo test -p ringtome-node` all
+pass.

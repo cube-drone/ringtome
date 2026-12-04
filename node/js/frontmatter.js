@@ -217,7 +217,7 @@ export const FrontMatterPage = ({ current }) => {
     };
     const kinds = KINDS();
     return html`<div class="device frontmatter-page">
-        <h2>${t('frontmatter.front-matter', 'Front Matter')}</h2>
+        <h2>${t('device.front-matter', 'Front Matter')}</h2>
         <p class="null-sub">
             ${t('frontmatter.page-intro', "Customize your Terms of Service, Privacy Policy and Help page here. Every server shows the application's own, then (for the terms and the policy) what every server starts with, and what you write here is added after them. It can add rules but can't remove any. Each version you publish is listed with its date at the end of the page.")}
         </p>
@@ -364,7 +364,7 @@ export const FrontMatterBar = ({ root, docId, kind, prepare }) => {
     };
     return html`<div class="publish-bar frontmatter-bar jag-line">
         <span class="frontmatter-bar-what">
-            ${tNodes('frontmatter.this-note-is', "This note is this server's additions to its {page}. Publishing adds it after the application's words and lists the change with its date at the end of the page.", { page: html`<a href=${k.href} target="_blank" rel="noopener">${k.name}</a>` })}
+            ${tNodes('frontmatter.this-note-is', "This note is this server's additions to its {page}.", { page: html`<a href=${k.href} target="_blank" rel="noopener">${k.name}</a>` })}
         </span>
         <button class="publish-bar-update jag-line" disabled=${busy} onClick=${publish}>
             ${busy ? '…' : t('frontmatter.publish-to-this-server', 'publish to this server')}

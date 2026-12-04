@@ -152,7 +152,7 @@ export const BucketSwitcher = ({ root, app, roster, bucket, onSwitch }) => {
                 label: t('buckets.new-name', 'A name for the new {noun}:', {
                     noun: app.bucketNoun,
                 }),
-                ok: t('buckets.make-it', 'make it'),
+                ok: t('amp.make-it', 'make it'),
             })) || '';
         if (!name) return;
         // A reserved name would vanish from every switcher the moment it was made.

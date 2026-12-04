@@ -6139,7 +6139,7 @@ async fn set_face_handler(
     let mut image: Option<Vec<u8>> = None;
     while let Some(field) = parts.next_field().await.map_err(|e| {
         AppError::BadRequest(crate::msg!(
-            "identity.routes.bad-multipart-body-e-2",
+            "identity.routes.bad-multipart-body-e",
             "bad multipart body: {e}",
             e = e
         ))

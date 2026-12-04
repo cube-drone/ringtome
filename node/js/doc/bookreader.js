@@ -53,12 +53,12 @@ const Tree = ({
         (
             p,
         ) => html`<li class=${p.post === page ? 'book-reader-page book-reader-page-current' : 'book-reader-page'} key=${p.post}>
-            <a href=${pageLink(root, book, p, slug, group)} onClick=${turnTo(loc, root, book, p, group)}>${p.title || t('doc.bookreader.untitled-page', 'untitled page')}</a>
+            <a href=${pageLink(root, book, p, slug, group)} onClick=${turnTo(loc, root, book, p, group)}>${p.title || t('postentry.untitled-page', 'untitled page')}</a>
         </li>`,
     )}
     ${section.sections.map(
         (s, i) => html`<li class="book-reader-section" key=${`${depth}-${i}`}>
-            <span class="book-reader-section-title"><${Icons.section} /> ${s.title || t('doc.bookreader.untitled-section', '(untitled section)')}</span>
+            <span class="book-reader-section-title"><${Icons.section} /> ${s.title || t('doc.tree.untitled-section', '(untitled section)')}</span>
             <${Tree} section=${s} root=${root} book=${book} page=${page} depth=${depth + 1} loc=${loc} slug=${slug} group=${group} />
         </li>`,
     )}
@@ -253,7 +253,7 @@ export const BookReader = ({ root, book, page: asked, title, group = null }) => 
                 page &&
                 html`<article class="book-reader-article" ref=${article}>
                 ${here && here.trail.length > 0 && html`<p class="book-reader-trail">${here.trail.join(' › ')}</p>`}
-                <h2 class="book-reader-title">${(here && here.title) || t('doc.bookreader.untitled-page', 'untitled page')}</h2>
+                <h2 class="book-reader-title">${(here && here.title) || t('postentry.untitled-page', 'untitled page')}</h2>
                 ${words === undefined && html`<p class="null-sub">…</p>`}
                 ${words === null && html`<p class="null-sub">${t('doc.bookreader.these-words-havent-reached', "these words haven't reached this computer, or they are shared only with people the author trusts")}</p>`}
                 ${!!words && html`<div class="feed-entry-body"><${MarqueeBody} source=${words} profile=${tlProfile} onUnparsable=${bareSource} /></div>`}

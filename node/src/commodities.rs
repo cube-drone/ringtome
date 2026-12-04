@@ -474,7 +474,7 @@ pub async fn buy_handler(
     crate::bank::catch_up(&state, &data, &root).await.map_err(AppError::Internal)?;
     if crate::bank::balance(&data).await.map_err(AppError::Internal)? < cost {
         return Err(AppError::BadRequest(crate::msg!(
-            "commodities.you-cant-afford-that",
+            "bank.you-cant-afford-that",
             "you can't afford that"
         )));
     }

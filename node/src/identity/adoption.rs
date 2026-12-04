@@ -74,7 +74,7 @@ pub fn unpack<T: serde::de::DeserializeOwned>(code: &str, what: &str) -> Result<
             .read_to_end(&mut out)
             .map_err(|_| {
                 AppError::BadRequest(crate::msg!(
-                    "identity.adoption.unreadable-what-2",
+                    "identity.adoption.unreadable-what",
                     "unreadable {what}",
                     what = what
                 ))
@@ -84,14 +84,14 @@ pub fn unpack<T: serde::de::DeserializeOwned>(code: &str, what: &str) -> Result<
         code.as_bytes().to_vec()
     } else {
         return Err(AppError::BadRequest(crate::msg!(
-            "identity.adoption.unreadable-what-3",
+            "identity.adoption.unreadable-what",
             "unreadable {what}",
             what = what
         )));
     };
     serde_json::from_slice(&json).map_err(|_| {
         AppError::BadRequest(crate::msg!(
-            "identity.adoption.unreadable-what-4",
+            "identity.adoption.unreadable-what",
             "unreadable {what}",
             what = what
         ))
@@ -419,7 +419,7 @@ pub async fn complete(
             return Ok(identity);
         }
         return Err(AppError::NotFound(crate::msg!(
-            "identity.adoption.no-pending-adoption-for-that-2",
+            "identity.adoption.no-pending-adoption-for-that",
             "no pending adoption for that key"
         )));
     }

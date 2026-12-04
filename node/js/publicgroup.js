@@ -124,7 +124,7 @@ export const GroupFeed = ({
             composer, on "in public, as" this group. */ ''
         }
         <${GroupTabHead}
-            title=${search.active ? t('posts.matching-posts', 'matching posts') : t('publicgroup.public-posts', 'public posts')}
+            title=${search.active ? t('posts.matching-posts', 'matching posts') : t('exportpage.part-public', 'public posts')}
             action=${
                 member &&
                 html`<a class="group-new-post jag-line" href=${publicComposeHref(group)}>
@@ -248,7 +248,7 @@ export const PublicGroupPage = ({ group, current, onTitle, searchQuery = '' }) =
     }
     if (!page) {
         return html`<div class="group-page">
-            <p class="people-empty">${t('publicgroup.fetching', 'fetching the group…')}</p>
+            <p class="people-empty">${t('apps.groups.fetching', 'fetching the group…')}</p>
         </div>`;
     }
     const mine = !!current && page.members.some((m) => m.root === current.root);

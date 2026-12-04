@@ -1454,7 +1454,7 @@ pub async fn reveal_handler(
     let path = zip_path(&state, &root);
     if !path.is_file() {
         return Err(AppError::NotFound(crate::msg!(
-            "export.no-export-yet-2",
+            "export.no-export-yet",
             "no export is ready yet"
         )));
     }
@@ -1462,7 +1462,7 @@ pub async fn reveal_handler(
         || !state.shell.ask(crate::shell::ShellRequest::Reveal { path })
     {
         return Err(AppError::NotFound(crate::msg!(
-            "export.only-the-desktop-app-shows-files",
+            "backup.only-the-desktop-app-shows-files",
             "only the desktop app can show a file on this computer"
         )));
     }

@@ -101,7 +101,7 @@ export const Breakdown = ({ parts, words, label }) => {
             />
             ${
                 parts.length === 0
-                    ? html`<p class="null-sub">${t('storage.lane-empty', 'nothing here yet')}</p>`
+                    ? html`<p class="null-sub">${t('apps.rss.no-items', 'nothing here yet')}</p>`
                     : html`<dl class="storage-legend">
                           ${parts.map(
                               (part) => html`

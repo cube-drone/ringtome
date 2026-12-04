@@ -192,9 +192,8 @@ pub async fn open_unattended(
     account_id: &Uuid,
     root_hex: &str,
 ) -> Result<Store, AppError> {
-    let root = crate::pubkey::decode(root_hex).ok_or_else(|| {
-        AppError::BadRequest(crate::msg!("record.store.bad-root-pubkey", "bad root pubkey"))
-    })?;
+    let root = crate::pubkey::decode(root_hex)
+        .ok_or_else(|| AppError::BadRequest(crate::msg!("domains.bad-root", "bad root pubkey")))?;
     // Stamped BEFORE anything is read, so a write racing the assembly leaves the stamp behind.
     let identities_at = crate::db::writes_to(state.node_db.writes_key(), "identities");
     // Key epochs arrive on the identity chain alone: an upload's entries leave this standing
@@ -264,9 +263,8 @@ pub async fn open_unattended(
 /// (the scheduled-publish pass first). The inbox's key pattern: the node's leaf for the
 /// root, its encryption keypair, and the epochs that leaf can unseal.
 pub async fn open_agented(state: &AppState, root_hex: &str) -> Result<Store, AppError> {
-    let root = crate::pubkey::decode(root_hex).ok_or_else(|| {
-        AppError::BadRequest(crate::msg!("record.store.bad-root-pubkey-2", "bad root pubkey"))
-    })?;
+    let root = crate::pubkey::decode(root_hex)
+        .ok_or_else(|| AppError::BadRequest(crate::msg!("domains.bad-root", "bad root pubkey")))?;
     let signer = crate::identity::load_node_leaf_key(&state.node_db, &state.keystore, root_hex)
         .await?
         .ok_or_else(|| {
@@ -293,7 +291,7 @@ pub async fn open_agented(state: &AppState, root_hex: &str) -> Result<Store, App
 pub async fn read_public(state: &AppState, root_hex: &str) -> Result<PublicView, AppError> {
     if !crate::identity::is_agented(&state.node_db, root_hex).await? {
         return Err(AppError::NotFound(crate::msg!(
-            "record.store.identity-not-found",
+            "identity.identity-not-found",
             "identity not found"
         )));
     }
@@ -1537,7 +1535,7 @@ impl Documents<'_> {
         // The one note, not the view (2026-10-02: a small edit to a big old post took ages to
         // publish - every publish folded the persona's whole notebook to find the note it was).
         let doc = self.one(doc_id).await?.ok_or_else(|| {
-            AppError::NotFound(crate::msg!("record.store.no-such-document", "no such document"))
+            AppError::NotFound(crate::msg!("idface.no-such-document", "no such document"))
         })?;
         if doc.diverged() {
             return Err(AppError::BadRequest(crate::msg!(
@@ -1553,7 +1551,7 @@ impl Documents<'_> {
             Some(prepared) => prepared,
             None => resolved.body.ok_or_else(|| {
                 AppError::BadRequest(crate::msg!(
-                    "record.store.this-notes-words-havent-arrived",
+                    "record.bake.this-notes-words-havent-arrived",
                     "this note's words haven't arrived on this computer yet"
                 ))
             })?,

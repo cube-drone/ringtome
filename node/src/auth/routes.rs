@@ -125,7 +125,7 @@ async fn register_handler(
         Ok(()) => {}
         Err(crate::store::AgeRefusal::NoYear) => {
             return Err(AppError::BadRequest(crate::msg!(
-                "auth.routes.say-the-year-you-were-born",
+                "auth.say-the-year-you-were-born",
                 "say the year you were born first"
             )));
         }
@@ -358,7 +358,7 @@ async fn revoke_handler(
 
     let target = account_by_username(db, &req.username).await?.ok_or_else(|| {
         AppError::NotFound(crate::msg!(
-            "auth.routes.no-account-2",
+            "auth.routes.no-account",
             "no account \"{username}\"",
             username = req.username
         ))
@@ -403,7 +403,7 @@ async fn tags_handler(
     let db = &state.node_db;
     let target = account_by_username(db, &q.username).await?.ok_or_else(|| {
         AppError::NotFound(crate::msg!(
-            "auth.routes.no-account-3",
+            "auth.routes.no-account",
             "no account \"{username}\"",
             username = q.username
         ))

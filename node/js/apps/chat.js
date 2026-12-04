@@ -168,7 +168,7 @@ const useRoomWords = (room) => {
 
 const whenWords = (ms) => {
     const ago = agoUnit(ms, Date.now());
-    return ago ? agoWords(ago.value, ago.unit) : t('apps.chat.just-now', 'just now');
+    return ago ? agoWords(ago.value, ago.unit) : t('device.just-now', 'just now');
 };
 
 const roomName = (words, room) =>
@@ -951,7 +951,7 @@ const LineBody = ({
                 html`<button
                 class="chat-line-act"
                 type="button"
-                title=${t('apps.chat.copy-link', 'copy link')}
+                title=${t('links.copy-link', 'copy link')}
                 onClick=${() => copyLink(roomHref(room.author, room.doc, m.hash)).catch(() => {})}
             ><${Icons.link} /></button>`
             }
@@ -2033,7 +2033,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                     room.im
                         ? null
                         : room.closed
-                          ? html`<span class="chip chip-worded chip-open" title=${t('apps.chat.this-room-is-closed', 'this room is closed')}><${Icons.settled} /><span class="chip-word">${t('chips.closed', 'closed')}</span></span>`
+                          ? html`<span class="chip chip-worded chip-open" title=${t('chat.this-room-is-closed', 'this room is closed')}><${Icons.settled} /><span class="chip-word">${t('chips.closed', 'closed')}</span></span>`
                           : room.mine &&
                             !room.standing &&
                             html`<button
@@ -2132,7 +2132,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
             ${
                 blocking &&
                 html`<${Modal}
-                title=${t('apps.chat.block-them-title', 'block them')}
+                title=${t('apps.chat.block-them', 'block them')}
                 onClose=${() => setBlocking(false)}
             >
                 <p class="feed-unpublish-warn">
@@ -2140,7 +2140,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                 </p>
                 <div class="feed-unpublish-acts">
                     <button class="feed-unpublish-go jag-line" onClick=${blockThem}>${t('apps.chat.block', 'block')}</button>
-                    <button class="feed-unpublish-no" onClick=${() => setBlocking(false)}>${t('apps.chat.never-mind', 'never mind')}</button>
+                    <button class="feed-unpublish-no" onClick=${() => setBlocking(false)}>${t('persona.never-mind', 'never mind')}</button>
                 </div>
             </${Modal}>`
             }
@@ -2263,7 +2263,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                 editingLine &&
                 html`<p class="chat-editing">
                 <${Icons.rename} /> ${t('apps.chat.editing-a-line', 'editing a line')}
-                <button class="chat-editing-cancel" type="button" onClick=${cancelEdit}>${t('apps.chat.never-mind', 'never mind')}</button>
+                <button class="chat-editing-cancel" type="button" onClick=${cancelEdit}>${t('persona.never-mind', 'never mind')}</button>
             </p>`
             }
             ${
@@ -2301,7 +2301,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                   </div>`
                     : iAmMuted
                       ? html`<p class="chat-closed chat-muted-note">
-                      <${Icons.mute} /> ${t('apps.chat.youve-been-muted-by-the-room', "you've been muted by the room")}
+                      <${Icons.mute} /> ${t('chat.youve-been-muted-by-the-room', "you've been muted by the room")}
                   </p>`
                       : room.left
                         ? html`<p class="chat-closed chat-left-note">
@@ -2310,7 +2310,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                       <button class="chat-rejoin" onClick=${rejoin}>${t('apps.chat.rejoin', 'rejoin')}</button>
                   </p>`
                         : history && history.closed
-                          ? html`<p class="chat-closed"><${Icons.settled} /> ${t('apps.chat.this-room-is-closed', 'this room is closed')}</p>`
+                          ? html`<p class="chat-closed"><${Icons.settled} /> ${t('chat.this-room-is-closed', 'this room is closed')}</p>`
                           : html`<form
                       class="chat-composer"
                       onSubmit=${(e) => {

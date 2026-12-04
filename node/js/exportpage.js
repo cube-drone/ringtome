@@ -133,7 +133,7 @@ const ExportSection = ({ root }) => {
         <p class="null-sub">
             ${t(
                 'exportpage.what-it-is',
-                "This makes one .zip of everything you are here: every note, drawing and picture, by notebook and section; your posts; your profile, contacts, chats and bank. Notes come as Marquee, Markdown and plain text, so something opens them wherever you take them. It's unencrypted, so anyone holding the file can read all of it. It holds no keys, though, so it can't be used to become you.",
+                "The .zip holds every note, drawing and picture, by notebook and section; your posts; your profile, contacts, chats and bank. Notes come as Marquee, Markdown and plain text. It's unencrypted, so anyone holding the file can read all of it, but it holds no keys, so it can't be used to become you.",
             )}
         </p>
         ${!report && !error && html`<p class="null-sub">${t('exportpage.looking', 'looking…')}</p>`}

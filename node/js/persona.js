@@ -610,7 +610,7 @@ export const SpareKeyCeremony = ({ persona }) => {
                 keeps it off this computer. It says the key alone, exactly as written above. */ ''
             }
             <${QrCode} text=${secret} className="qr-code spare-key-qr" />
-            <button class="ceremony-download" onClick=${download}>${t('persona.download-it', 'download it')}</button>
+            <button class="ceremony-download" onClick=${download}>${t('exportpage.download', 'download it')}</button>
             ${error && html`<p class="form-error">${error}</p>`}
             <label class="ceremony-confirm">
                 <input
@@ -665,7 +665,7 @@ export const PersonaLook = ({ persona }) => {
                 ${busy ? '…' : t('persona.look-keep', "that's me, keep this one")}
             </button>
             <button type="button" class="skip-link" disabled=${busy} onClick=${persona.cancelLook}>
-                ${t('persona.look-cancel', 'never mind')}
+                ${t('persona.never-mind', 'never mind')}
             </button>
         </div>
     `;
@@ -768,7 +768,7 @@ const NODE_ADMIN_TAG = 'node_admin';
 export const PersonaMenu =
     () => html`<a class="you-menu ledger-head settings-door" href=${settingsHref()}>
     <span class="persona-menu-icon"><${Icons.settings} /></span>
-    ${t('persona.your-settings', 'your settings')}
+    ${t('settings.title', 'your settings')}
 </a>`;
 
 /// Every setting there is, as the Settings app (apps/settings.js) lists them: profile, how the app
@@ -780,7 +780,7 @@ const ServerPageItem = ({ href, icon, label, note }) =>
         <span class="persona-menu-icon"><${icon} /></span>
         <span class="persona-menu-label">
             <strong>${label}</strong>
-            <small>${note}</small>
+            ${note && html`<small>${note}</small>`}
         </span>
     </${FrontMatterLink}>`;
 
@@ -790,12 +790,12 @@ export const SettingsList = ({ persona, session }) => {
         // easy to hit by mistake, and coming back means signing in again.
         if (
             !(await askYes({
-                title: t('persona.log-out-title', 'log out'),
+                title: t('persona.log-out', 'log out'),
                 body: t(
                     'persona.log-out-of-this-browser',
                     'Log out of this browser? You will sign in again to come back.',
                 ),
-                yes: t('persona.log-out-yes', 'log out'),
+                yes: t('persona.log-out', 'log out'),
             }))
         )
             return;
@@ -824,7 +824,7 @@ export const SettingsList = ({ persona, session }) => {
                 <a class="persona-menu-item" href=${settingsHref('app')}>
                     <span class="persona-menu-icon"><${Icons.appSettings} /></span>
                     <span class="persona-menu-label">
-                        <strong>${t('persona.application-settings-menu', 'application settings')}</strong>
+                        <strong>${t('persona.application-settings', 'application settings')}</strong>
                         <small>${t('persona.how-the-app-behaves', 'how the app behaves for you, on this browser')}</small>
                     </span>
                 </a>
@@ -838,7 +838,7 @@ export const SettingsList = ({ persona, session }) => {
                 <a class="persona-menu-item" href=${computersHref()}>
                     <span class="persona-menu-icon"><${Icons.computers} /></span>
                     <span class="persona-menu-label">
-                        <strong>${t('persona.your-computers-2', 'your computers')}</strong>
+                        <strong>${t('persona.your-computers', 'your computers')}</strong>
                         <small>${t('persona.the-machines-that-carry-this', "the computers you're signed in on")}</small>
                     </span>
                 </a>
@@ -861,7 +861,7 @@ export const SettingsList = ({ persona, session }) => {
                     html`<a class="persona-menu-item" href=${settingsHref('developer')}>
                     <span class="persona-menu-icon"><${Icons.developer} /></span>
                     <span class="persona-menu-label">
-                        <strong>${t('persona.developer-options', 'developer options')}</strong>
+                        <strong>${t('developer.title', 'developer options')}</strong>
                         <small>${t('persona.try-the-machinery', "try the app's own machinery: toasts, notifications, money")}</small>
                     </span>
                 </a>`
@@ -875,7 +875,6 @@ export const SettingsList = ({ persona, session }) => {
                     href="/help"
                     icon=${Icons.help}
                     label=${t('persona.help-and-bugs', 'help & bugs')}
-                    note=${t('persona.help-and-bugs-note', "see the server's faq and find out where to go for support and bug reports")}
                 />
                 <${ServerPageItem}
                     href="/tos"
@@ -887,7 +886,6 @@ export const SettingsList = ({ persona, session }) => {
                     href="/privacy"
                     icon=${Icons.privacy}
                     label=${t('persona.privacy-policy', 'privacy policy')}
-                    note=${t('persona.privacy-policy-note', "see this server's privacy policy")}
                 />
                 <button class="persona-menu-item persona-menu-danger" onClick=${logout}>
                     <span class="persona-menu-icon"><${Icons.logout} /></span>
@@ -925,7 +923,7 @@ export const ContentControl = ({ current, tab }) => {
         </a>`;
     return html`
         <div class="computers">
-            <h2 class="computers-title">${t('persona.content-control-2', 'content control')}</h2>
+            <h2 class="computers-title">${t('persona.content-control', 'content control')}</h2>
             <nav class="welcome-tabs">
                 ${tabLink('tags', Icons.tag, t('persona.content-tab-tags', 'tags'))}
                 ${tabLink('moderators', Icons.people, t('persona.content-tab-moderators', 'moderators'))}
@@ -1202,7 +1200,7 @@ const ApiKeys = () => {
         <p class="null-sub">
             ${t(
                 'persona.api-keys-explain',
-                "A key lets another program use this node as you and do everything you can do here except manage keys or the server. Anyone holding a key is you, so keep it secret and revoke one you've lost. Keys belong to your account on this server, not to this browser, and work only here.",
+                "A key lets another program use this node as you, except to manage keys or the server. Keep it secret, and revoke one you've lost. Keys belong to your account on this server, not to this browser, and work only here.",
             )}
         </p>
         ${
@@ -1833,7 +1831,7 @@ export const Personas = ({ persona, current }) => {
     return html`
         <div class="persona-page">
             <div class="persona-page-head">
-                <h1 class="persona-page-title">${t('persona.your-personas-2', 'your personas')}</h1>
+                <h1 class="persona-page-title">${t('persona.your-personas', 'your personas')}</h1>
                 <p class="persona-page-sub">${t('persona.personas-hint', 'each has its own name, pages and people')}</p>
             </div>
             <div class="persona-list">

@@ -94,15 +94,12 @@ const StatusMark = ({ doc, book }) => {
                     : Icons.docPublic;
         const title =
             standing === 'hidden'
-                ? t('apps.notes.hidden-from-the-book', 'hidden from the book')
+                ? t('doc.tree.hidden-from-the-book', 'hidden from the book')
                 : standing === 'new'
-                  ? t('apps.notes.new-since-the-last-rollout', 'new since the last rollout')
+                  ? t('doc.tree.new-since-the-last-rollout', 'new since the last rollout')
                   : standing === 'changed'
-                    ? t(
-                          'apps.notes.changed-since-the-last-rollout',
-                          'changed since the last rollout',
-                      )
-                    : t('apps.notes.in-the-book-as-published', 'in the book as published');
+                    ? t('doc.tree.changed-since-the-last-rollout', 'changed since the last rollout')
+                    : t('doc.tree.in-the-book-as-published', 'in the book as published');
         const cls =
             standing === 'hidden'
                 ? 'note-row-status note-row-status-hidden'
@@ -410,7 +407,7 @@ const FileBrowser = ({
         browse.files.length > 0 &&
         html`<p class="notes-count">
             ${t('apps.notes.files-count', '{n} files', { n: browse.files.length })}
-            ${' · '}<button class="notes-select-all" onClick=${onSelectAll}>${t('apps.notes.select-all', 'select all')}</button>
+            ${' · '}<button class="notes-select-all" onClick=${onSelectAll}>${t('amp.select-all', 'select all')}</button>
             ${showPicked}
         </p>`
     }
@@ -852,7 +849,7 @@ export const DocsApp = ({
                         pickedSet=${pickedSet}
                         onSelectAll=${pickAll}
                         showPicked=${showPicked}
-                        empty=${!docs ? '' : hits === null ? t('apps.notes.nothing-here-yet', 'nothing here yet.') : t('apps.notes.nothing-matches', 'nothing matches.')}
+                        empty=${!docs ? '' : hits === null ? t('apps.notes.nothing-here-yet', 'nothing here yet.') : t('doc.tree.nothing-matches', 'nothing matches.')}
                     />
                     ${/* The persona in all, held at the column's foot (Curtis, 2026-10-02). */ ''}
                     ${
@@ -954,7 +951,7 @@ export const DocsApp = ({
                             }
                             ${
                                 list.length > 0 &&
-                                html`${' · '}<button class="notes-select-all" onClick=${pickAll}>${t('apps.notes.select-all', 'select all')}</button>`
+                                html`${' · '}<button class="notes-select-all" onClick=${pickAll}>${t('amp.select-all', 'select all')}</button>`
                             }
                             ${showPicked}
                         </p>`
@@ -1030,7 +1027,7 @@ export const DocsApp = ({
                         list.length > 0 &&
                         recentRows.length === 0 &&
                         html`<p class="null-sub notes-empty">
-                        ${hits === null ? t('apps.notes.nothing-opened-yet', 'nothing opened here yet.') : t('apps.notes.nothing-matches', 'nothing matches.')}
+                        ${hits === null ? t('apps.notes.nothing-opened-yet', 'nothing opened here yet.') : t('doc.tree.nothing-matches', 'nothing matches.')}
                     </p>`
                     }
                     ${
@@ -1038,7 +1035,7 @@ export const DocsApp = ({
                         docs &&
                         list.length === 0 &&
                         html`<p class="null-sub notes-empty">
-                        ${hits === null ? t('apps.notes.nothing-here-yet', 'nothing here yet.') : t('apps.notes.nothing-matches', 'nothing matches.')}
+                        ${hits === null ? t('apps.notes.nothing-here-yet', 'nothing here yet.') : t('doc.tree.nothing-matches', 'nothing matches.')}
                     </p>`
                     }
                 </aside>${resizer('list')}`

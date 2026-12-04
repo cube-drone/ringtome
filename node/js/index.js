@@ -721,7 +721,7 @@ const Inside = ({ session }) => {
                             ? inGroupPost
                                 ? t('index.back-to-the-group', 'back to the group')
                                 : t('index.back-to-your-groups', 'back to your groups')
-                            : t('index.back-to-the-list', 'back to the list')
+                            : t('player.shrink', 'back to the list')
                     }
                     onClick=${() => loc.route(groupBack || appHref(appHere.id))}
                 ><${Icons.back} /></button>`

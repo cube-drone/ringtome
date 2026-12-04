@@ -96,7 +96,7 @@ export const DiffPage = ({ doc, current }) => {
                     !same &&
                     ownsEditing &&
                     html`<button class="publish-bar-update jag-line" disabled=${publishing} onClick=${update}>
-                    <${Icons.update} /> ${publishing ? t('doc.diffpage.publishing', 'publishing…') : t('doc.diffpage.make-your-changes-public', 'make your changes public')}
+                    <${Icons.update} /> ${publishing ? t('doc.diffpage.publishing', 'publishing…') : t('doc.editor.make-your-changes-public', 'make your changes public')}
                 </button>`
                 }
             </span>

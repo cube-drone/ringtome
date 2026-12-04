@@ -18,7 +18,7 @@ const html = htm.bind(h);
 function servedFrom() {
     const host = typeof location !== 'undefined' ? location.hostname : '';
     return !host || host === '127.0.0.1' || host === 'localhost' || host === '[::1]'
-        ? t('rights.this-computer', 'this computer')
+        ? t('computers.tab-this', 'this computer')
         : host;
 }
 

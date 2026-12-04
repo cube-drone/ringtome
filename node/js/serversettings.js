@@ -202,7 +202,7 @@ const ModePicker = ({ modes, mode, setMode, password, setPassword, hasPassword }
             ${
                 mode === 'password' &&
                 html`<label class="device-field">
-                <span>${t('device.sign-up-password', 'sign-up password')}</span>
+                <span>${t('auth.sign-up-password', 'sign-up password')}</span>
                 <input
                     type="password"
                     autocomplete="new-password"
@@ -541,7 +541,7 @@ const ImportPolicy = () => {
             ${t('device.allow-imports', 'allow users to import')}
         </label>
         <p class="null-sub">
-            ${t('device.allow-imports-why', "An import brings a whole persona's zip onto this server, with every note and picture and the work of reading them in. If you leave it off, people can still export from here to a computer of their own, which is the way things should flow.")}
+            ${t('device.allow-imports-why', "An import brings a whole persona's zip, with every note and picture, onto this server. If you leave it off, people can still export from here to a computer of their own.")}
         </p>
         ${error && html`<p class="form-error">${error}</p>`}`;
 };
@@ -694,7 +694,7 @@ const Backups = () => {
                 !archives
                     ? html`<p class="null-sub">${t('device.looking', 'looking…')}</p>`
                     : archives.length === 0
-                      ? html`<p class="null-sub">${t('device.no-backups-yet', 'none yet')}</p>`
+                      ? html`<p class="null-sub">${t('account.no-personas', 'none yet')}</p>`
                       : html`<ul class="computer-list">
                       ${archives.map((a) => {
                           const when = backupTime(a.name);
@@ -1127,7 +1127,7 @@ const Network = ({ current, admin }) => {
     return html`
         <div class="device">
             <h2 class="computers-title">${t('device.network', 'Network')}</h2>
-            <p class="null-sub">${t('device.network-explained', 'Every machine this place has talked to, either way: what it calls itself, and how reliably it answers. Anyone on the network learns this much by calling, so everyone here sees it. Which of them carry your own computers, the people you follow and your groups is yours alone.')}</p>
+            <p class="null-sub">${t('device.network-explained', 'Every machine this place has talked to, in either direction, with what it calls itself and how reliably it answers. Anyone on the network learns this much by calling, so everyone here sees it. Only you see which of them carry your own computers, the people you follow and your groups.')}</p>
             <${ThisMachine} me=${answer.this} admin=${admin} onSaved=${load} />
             <nav class="welcome-tabs">
                 <button class=${mine ? 'tab' : 'tab active'} onClick=${() => setMine(false)}>${t('device.all-machines', 'all machines ({n})', { n: answer.machines.length })}</button>

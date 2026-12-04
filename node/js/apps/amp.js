@@ -136,9 +136,9 @@ const COLUMN_WORDS = {
     score: () => t('amp.col-score', 'score'),
 };
 
-/// What the two people columns mean, in their headers' hover: they're easy to mix up.
+/// What the "via" column means, in its header's hover: it's easy to mix up with "posted by", whose
+/// name says what it is.
 const COLUMN_HINTS = {
-    by: () => t('amp.col-by-hint', 'who posted the file'),
     from: () =>
         t('amp.col-from-hint', 'who it reached you through: you, who posted it, or who shared it'),
 };
@@ -388,7 +388,7 @@ const TrashView = ({ trash, names, onRestore }) => {
             icon: tape ? Icons.cassette : Icons.music,
             name:
                 x.title ||
-                (tape ? t('amp.untitled-mixtape', 'a mixtape') : t('amp.untitled-song', 'a song')),
+                (tape ? t('amp.untitled-mixtape', 'a mixtape') : t('rights.a-song', 'a song')),
             by: [x.artist, nameOf(names, x.author), tracks].filter(Boolean).join(' · '),
         };
     });
@@ -2158,7 +2158,7 @@ export const AmpApp = ({ current, searchQuery, onSearch }) => {
     };
     const newStation = async () => {
         const name = await askText({
-            title: t('amp.new-station-title', 'a new radio station'),
+            title: t('amp.new-station', 'a new radio station'),
             label: t('amp.new-station-name', 'A name for the new station:'),
             ok: t('amp.make-it', 'make it'),
         });

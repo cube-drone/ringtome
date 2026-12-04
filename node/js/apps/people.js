@@ -160,7 +160,7 @@ const FollowSomeoneNew = () => {
             <button
                 type="button"
                 class="people-follow-new-close"
-                title=${t('apps.people.never-mind', 'never mind')}
+                title=${t('persona.never-mind', 'never mind')}
                 onClick=${() => {
                     setOpen(false);
                     take('');

@@ -67,10 +67,9 @@ impl Kind {
             "tos" => Ok(Kind::Terms),
             "privacy" => Ok(Kind::Privacy),
             "help" => Ok(Kind::Help),
-            _ => Err(AppError::NotFound(crate::msg!(
-                "frontmatter.no-such-document",
-                "no such document"
-            ))),
+            _ => {
+                Err(AppError::NotFound(crate::msg!("idface.no-such-document", "no such document")))
+            }
         }
     }
 

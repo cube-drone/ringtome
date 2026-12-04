@@ -705,16 +705,15 @@ async fn send_handler(
         Some(i) => {
             let author = hex_fixed::<32>(&i.author, "author")?;
             let doc_id = hex_fixed::<16>(&i.doc_id, "doc_id")?;
-            let (entry, auth_path) = crate::net::fragment::signed_header(
-                &state, &i.author, &doc_id,
-            )
-            .await
-            .ok_or_else(|| {
-                AppError::NotFound(crate::msg!(
+            let (entry, auth_path) =
+                crate::net::fragment::signed_header(&state, &i.author, &doc_id).await.ok_or_else(
+                    || {
+                        AppError::NotFound(crate::msg!(
                     "reports.cant-vouch-for-it",
                     "this computer can't vouch for that post, which may have been taken down"
                 ))
-            })?;
+                    },
+                )?;
             let item = ReportedItem { author, doc_id, entry, auth_path };
             embedded = embedded_in(&state, &item).await;
             Some(item)

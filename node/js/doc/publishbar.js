@@ -238,7 +238,7 @@ export const PublishBar = ({
     // string comparison reads to the strings cop as copy.
     const standingWords = () =>
         standing === 'scheduled'
-            ? t('doc.editor.scheduled-for', 'scheduled for {when}', {
+            ? t('postentry.scheduled-for', 'scheduled for {when}', {
                   when: scheduledAt ? formatWhen(scheduledAt) : '…',
               })
             : standing === 'public'
@@ -253,7 +253,7 @@ export const PublishBar = ({
                   'published. It was already live, so it keeps its date rather than waiting for a future one',
               )
             : note.kind === 'scheduled'
-              ? t('doc.editor.scheduled-for-2', 'scheduled for {when}', {
+              ? t('postentry.scheduled-for', 'scheduled for {when}', {
                     when: formatWhen(note.at),
                 })
               : note.kind === 'unpublished'
@@ -296,7 +296,7 @@ export const PublishBar = ({
             <button
                 class="publish-bar-unpublish jag-line"
                 disabled=${publishing}
-                title=${t('doc.editor.take-it-down-from-the-group', 'take it down from the group')}
+                title=${t('postentry.take-it-down-from-the-group', 'take it down from the group')}
                 onClick=${() => setAskingTakedown(true)}
             ><${Icons.unpublish} /> ${t('doc.editor.unpublish', 'unpublish')}</button>`
         }
@@ -328,7 +328,7 @@ export const PublishBar = ({
                     checked=${wishes.settled}
                     onChange=${(e) => setWishes((w) => ({ ...w, settled: e.currentTarget.checked }))}
                 />
-                ${t('doc.editor.turn-off-rebroadcast-and-comment', 'turn off comments')}
+                ${t('doc.editor.settled-means', 'turn off comments')}
             </label>`
         }
             ${
@@ -376,7 +376,7 @@ export const PublishBar = ({
                 html`<button
                 class="publish-bar-unpublish jag-line"
                 disabled=${publishing}
-                title=${t('doc.editor.take-this-post-back-off', 'take this post back off the network')}
+                title=${t('postentry.take-this-post-back-off', 'take this post back off the network')}
                 onClick=${() => setAskingTakedown(true)}
             ><${Icons.unpublish} /> ${t('doc.editor.unpublish', 'unpublish')}</button>`
             }
@@ -420,7 +420,7 @@ export const PublishBar = ({
         ${
             askingTakedown &&
             html`<${Modal}
-            title=${t('doc.editor.take-it-down', 'take it down')}
+            title=${t('apps.chat.take-it-down', 'take it down')}
             onClose=${() => {
                 if (!publishing) setAskingTakedown(false);
             }}
@@ -430,10 +430,10 @@ export const PublishBar = ({
             </p>
             <div class="feed-unpublish-acts">
                 <button class="feed-unpublish-go jag-line" disabled=${publishing} onClick=${inGroup ? takeDownFromGroup : takeDown}>
-                    ${publishing ? t('doc.editor.taking-it-down', 'taking it down…') : t('doc.editor.yes-take-it-down', 'yes, take it down')}
+                    ${publishing ? t('apps.chat.taking-it-down', 'taking it down…') : t('postentry.yes-take-it-down', 'yes, take it down')}
                 </button>
                 <button class="feed-unpublish-no" disabled=${publishing} onClick=${() => setAskingTakedown(false)}>
-                    ${t('doc.editor.keep-it', 'keep it')}
+                    ${t('apps.chat.keep-it', 'keep it')}
                 </button>
             </div>
         </${Modal}>`

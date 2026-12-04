@@ -274,8 +274,8 @@ function renderRoom(data, level) {
     const room =
         data.title ||
         (data.locked
-            ? t('doc.turbolinks.a-private-chat-room', 'a private chat room')
-            : t('doc.turbolinks.a-chat-room', 'a chat room'));
+            ? t('postentry.a-private-chat-room', 'a private chat room')
+            : t('postentry.a-chat-room', 'a chat room'));
     const owner = data.name || wordsFor(data.root).join('-');
     const speaker = data.speaker && (data.speaker.name || wordsFor(data.speaker.root).join('-'));
     const face =
@@ -315,7 +315,7 @@ function renderRingtome(data, level) {
     const who = data.name || wordsFor(data.root).join('-');
     const line =
         data.kind === 'room'
-            ? t('doc.turbolinks.a-chat-room', 'a chat room')
+            ? t('postentry.a-chat-room', 'a chat room')
             : data.kind === 'person'
               ? data.title
               : data.title || data.preview || t('doc.turbolinks.untitled', 'untitled');

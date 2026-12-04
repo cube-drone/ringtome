@@ -242,37 +242,37 @@ const ABOUT = {
     everything: () =>
         t(
             'unlocks.everything-about',
-            "This unlocks every app and every feature at once, without the tutorial. It's free and offered only to the people who run this server. Skip it if you'd rather play.",
+            "Get every app and every feature at once, without the tutorial. It's free and offered only to the people who run this server. Skip it if you'd rather play.",
         ),
     'horse-financial': () =>
         t(
             'unlocks.horse-financial-about',
-            "Unlocks hrseBank™'s market to financial instruments like hrseBonds.",
+            "Opens hrseBank™'s market to financial instruments like hrseBonds.",
         ),
     friends: () =>
         t(
             'unlocks.friends-about',
-            'Unlocks hrseNeighbors™: look people up by their address, follow them, and keep track of everyone you know.',
+            'Look people up by their address in hrseNeighbors™, follow them, and keep track of everyone you know.',
         ),
     social: () =>
         t(
             'unlocks.social-about',
-            'Unlocks hrseFeed™, and publishing everywhere: post your drawings and your writing for the people who follow you.',
+            'Post your drawings and your writing for the people who follow you, in hrseFeed™ and from everywhere else in the app.',
         ),
     'private-notes': () =>
         t(
             'unlocks.private-notes-about',
-            'Unlocks hrseWriter™: private notebooks, which you can choose to publish if you like.',
+            'Keep private notebooks in hrseWriter™, and publish from them if you like.',
         ),
     chat: () =>
         t(
             'unlocks.chat-about',
-            'Unlocks hrseChat™: chatrooms of your own, and the chatrooms of the people you follow.',
+            'Start chatrooms of your own in hrseChat™, and join the chatrooms of the people you follow.',
         ),
     taxonomy: () =>
         t(
             'unlocks.taxonomy-about',
-            "Unlocks hrseWriter™'s tree of sections and pages, so you can structure your notebook like a book and publish the whole thing as one.",
+            "Arrange a notebook into sections and pages in hrseWriter™'s tree, like a book, and publish the whole thing as one.",
         ),
     tags: () =>
         t(
@@ -282,7 +282,7 @@ const ABOUT = {
     'file-upload': () =>
         t(
             'unlocks.file-upload-about',
-            'Unlocks hrseFiles™, and the upload button everywhere: pictures and sounds from your computer, into notes, posts and rooms.',
+            'Upload pictures and sounds from your computer into hrseFiles™, and into notes, posts and rooms with the upload button.',
         ),
     pins: () =>
         t(
@@ -299,19 +299,19 @@ const ABOUT = {
     music: () =>
         t(
             'unlocks.music-about',
-            'Unlocks hrseAmp™: every sound you and the people you follow have posted, in one sortable table, with a player that keeps playing wherever you go in the app.',
+            'hrseAmp™ puts every sound you and the people you follow have posted into one sortable table, with a player that keeps playing wherever you go in the app.',
         ),
     rss: () =>
         t(
             'unlocks.rss-about',
-            "Unlocks Horse's RSS: follow blogs and news sites by their feeds, and read what they say here, newest first.",
+            "Follow blogs and news sites by their feeds in Horse's RSS, and read what they say here, newest first.",
         ),
     sharing: () =>
         t('unlocks.sharing-about', "Share someone else's post with the people who follow you."),
     links: () =>
         t(
             'unlocks.links-about',
-            "Unlocks hrseWriter™'s links column: every note that links in, and every note that links out.",
+            "hrseWriter™'s links column shows every note that links in and every note that links out.",
         ),
     'chats-for-two': () =>
         t(
@@ -325,14 +325,9 @@ const ABOUT = {
         ),
 };
 
-/// The warning a card carries, for the unlocks that need one.
-const WARNINGS = {
-    'video-upload': () =>
-        t(
-            'unlocks.video-upload-warning',
-            "Experimental: video doesn't work in every browser or on every computer yet.",
-        ),
-};
+/// The warning a card carries, for the unlocks that need one. None does now: video's own words
+/// already say it might not work (2026-12-04).
+const WARNINGS = {};
 
 const ICONS = {
     everything: Icons.key,
@@ -393,7 +388,7 @@ export const LockedApp = ({ id, known }) => {
             <h3 class="unlock-locked-name"><${Icon} /> ${unlockName(id, id)}</h3>
             <p>${unlockAbout(id)}</p>
             <p>${tNodes('unlocks.for-sale-in-the-market', 'For sale in the {market}.', {
-                market: html`<a href=${appHref('bank')}>${t('unlocks.hrsebank-market', 'hrseBank™ market')}</a>`,
+                market: html`<a href=${appHref('bank')}>${t('persona.hrsebank-market', 'hrseBank™ market')}</a>`,
             })}</p>
         </section>
     </div>`;

@@ -308,13 +308,13 @@ pub(crate) async fn vetted_addr(url: &url::Url) -> Result<IpAddr, Refusal> {
         .collect();
     if addrs.is_empty() {
         return Err(Refusal::BadTarget(crate::msg!(
-            "net.unfurl.host-does-not-resolve-2",
+            "net.unfurl.host-does-not-resolve",
             "host does not resolve"
         )));
     }
     if addrs.iter().any(|ip| !is_public(*ip)) {
         return Err(Refusal::BadTarget(crate::msg!(
-            "net.unfurl.address-is-not-public-2",
+            "net.unfurl.address-is-not-public",
             "address is not public"
         )));
     }

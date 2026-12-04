@@ -2139,7 +2139,7 @@ pub async fn unlock_handler(
     catch_up(&state, &data, &root).await.map_err(AppError::Internal)?;
     if balance(&data).await.map_err(AppError::Internal)? < BigInt::from(price) {
         return Err(AppError::BadRequest(crate::msg!(
-            "bank.you-cant-afford-that-2",
+            "bank.you-cant-afford-that",
             "you can't afford that"
         )));
     }

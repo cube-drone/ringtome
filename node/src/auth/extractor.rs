@@ -135,7 +135,7 @@ impl FromRequestParts<AppState> for Session {
             let (account, renewed) =
                 account_for_token_renewing(&state.node_db, &token).await?.ok_or_else(|| {
                     AppError::Unauthorized(crate::msg!(
-                        "auth.extractor.session-invalid-or-expired",
+                        "auth.extractor.not-logged-in",
                         "please sign in again"
                     ))
                 })?;

@@ -44,14 +44,10 @@ pub async fn mark_served(
 /// the republish loop. In mainline mode the pkarr packet is additionally signed by the leaf key
 /// itself.
 pub async fn publish_record(state: &AppState, root_hex: &str) -> Result<(), AppError> {
-    let leaf_key = super::load_node_leaf_key(&state.node_db, &state.keystore, root_hex)
-        .await?
-        .ok_or_else(|| {
-            AppError::NotFound(crate::msg!(
-                "identity.serving.identity-not-found",
-                "identity not found"
-            ))
-        })?;
+    let leaf_key =
+        super::load_node_leaf_key(&state.node_db, &state.keystore, root_hex).await?.ok_or_else(
+            || AppError::NotFound(crate::msg!("identity.identity-not-found", "identity not found")),
+        )?;
 
     let record = ServingRecord {
         v: RECORD_VERSION,

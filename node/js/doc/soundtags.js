@@ -26,11 +26,11 @@ const SOUND_FIELDS = () => [
     ['track', t('doc.soundtags.track', 'track')],
     ['artist', t('doc.soundtags.artist', 'artist')],
     ['album', t('doc.soundtags.album', 'album')],
-    ['album artist', t('doc.soundtags.album-artist', 'album artist')],
+    ['album artist', t('amp.field-album-artist', 'album artist')],
     ['composer', t('doc.soundtags.composer', 'composer')],
     ['genre', t('doc.soundtags.genre', 'genre')],
     ['year', t('doc.soundtags.year', 'year')],
-    ['track number', t('doc.soundtags.track-number', 'track number')],
+    ['track number', t('amp.field-track-number', 'track number')],
 ];
 
 const SoundField = ({ root, docId, field, label, value, readOnly }) => {
@@ -85,7 +85,7 @@ const SoundCover = ({ root, docId, row, readOnly }) => {
             if (detail.body == null)
                 throw new Error(
                     t(
-                        'doc.soundtags.drawing-not-here-yet',
+                        'doc.drawing.not-here-yet',
                         'that drawing has not reached this computer yet, so try again in a moment',
                     ),
                 );

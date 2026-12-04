@@ -535,7 +535,7 @@ export const FeedStream = ({
                     !sameFeed(loaded, settingsNow) &&
                     html`<button
                     class="facet-more feed-save"
-                    title=${t('apps.feed.save-into-title', 'keep these settings in "{name}", in place of what it held', { name: loaded.name })}
+                    title=${t('amp.save-into-title', 'keep these settings in "{name}", in place of what it held', { name: loaded.name })}
                     onClick=${() => save(false)}
                 >${t('apps.feed.save-into', 'save to "{name}"', { name: loaded.name })}</button>`
                 }
@@ -617,7 +617,7 @@ export const FeedStream = ({
                 html`<button class="feed-more" disabled=${loading} onClick=${() => loadPage(nextCursor())}>
                 ${
                     loading
-                        ? t('apps.feed.reading-further-back', 'reading further back…')
+                        ? t('posts.reading-further-back', 'reading further back…')
                         : pageError
                           ? t(
                                 'apps.feed.couldnt-reach-further-back--',

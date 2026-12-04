@@ -663,7 +663,7 @@ export const PersonCard = ({
 /// How long ago, in the reader's words: "2 hours ago", "yesterday", "just now".
 const agoOf = (ms, now) => {
     const unit = agoUnit(ms, now);
-    return unit ? agoWords(unit.value, unit.unit) : t('person.just-now', 'just now');
+    return unit ? agoWords(unit.value, unit.unit) : t('device.just-now', 'just now');
 };
 
 /// The servers a person lives on, as their own serving records name them (plans/NODE_PAGE.md;
@@ -686,7 +686,7 @@ const WhereLine = ({ viewer, root }) => {
     const machine = (m) =>
         html`<a key=${m.endpoint} href=${nodeHref(m.endpoint)} title=${m.endpoint}><${NodeMark} endpoint=${m.endpoint} />${m.name}</a>${
             m.synced_ms
-                ? html` <span class="person-card-where-when">(${t('person.synced-when', 'synced {when}', { when: agoOf(m.synced_ms, now) })})</span>`
+                ? html` <span class="person-card-where-when">(${t('idpage.synced', 'synced {when}', { when: agoOf(m.synced_ms, now) })})</span>`
                 : ''
         }`;
     const named = [...where.servers, ...where.computers];

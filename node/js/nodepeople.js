@@ -97,6 +97,6 @@ export const RecentPeople = ({ limit = 20 }) => {
                 e.preventDefault();
                 loc.route('/people');
             }}
-        >${t('nodepeople.see-more', 'see more...')}</a>
+        >${t('nodefeed.see-more', 'see more...')}</a>
     </section>`;
 };

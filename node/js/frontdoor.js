@@ -16,7 +16,7 @@ const html = htm.bind(h);
 export const SuperPinner = createContext(false);
 
 /// The app's own name for a server's front page.
-export const defaultName = () => t('frontdoor.default-name', 'Horse Drawing Tycoon 2');
+export const defaultName = () => t('webpush.test-title', 'Horse Drawing Tycoon 2');
 
 /// The app's own taglines (Curtis, 2026-09-30), the marquee's lines until an administrator writes
 /// their own.

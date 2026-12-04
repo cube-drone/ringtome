@@ -501,7 +501,7 @@ pub(crate) async fn picture_print(
         return Ok(None); // here, but not a picture we can print: listed by its hash alone
     }
     Err(AppError::NotFound(crate::msg!(
-        "moderation.picture-not-here",
+        "quarantine.not-held",
         "this server doesn't hold that picture"
     )))
 }

@@ -22,7 +22,7 @@ export async function avatarBytes(root, pick) {
         if (detail.body == null)
             throw new Error(
                 t(
-                    'persona.drawing-not-here-yet',
+                    'doc.drawing.not-here-yet',
                     'that drawing has not reached this computer yet, so try again in a moment',
                 ),
             );

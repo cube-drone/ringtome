@@ -49,7 +49,7 @@ const AT_ONCE = 4;
 const SOUND_FIELD_NAMES = {
     artist: () => t('doc.soundtags.artist', 'artist'),
     album: () => t('doc.soundtags.album', 'album'),
-    'album artist': () => t('doc.soundtags.album-artist', 'album artist'),
+    'album artist': () => t('amp.field-album-artist', 'album artist'),
     composer: () => t('doc.soundtags.composer', 'composer'),
     genre: () => t('doc.soundtags.genre', 'genre'),
     year: () => t('doc.soundtags.year', 'year'),
@@ -206,7 +206,7 @@ export const BulkPanel = ({
                     'Whoa there, delete {n} documents? They leave every list right away.',
                     { n: mine.length },
                 ),
-                yes: t('doc.bulk.delete-them', 'delete them'),
+                yes: t('amp.delete-them', 'delete them'),
                 danger: true,
             }))
         )
@@ -224,7 +224,7 @@ export const BulkPanel = ({
                     (r) => !r,
                     () => api(`/api/identity/${root}/docs/${d.doc_id}`, { method: 'DELETE' }),
                 ),
-            (n) => t('doc.bulk.deleted', 'deleted {n}', { n }),
+            (n) => t('amp.deleted-n', 'deleted {n}', { n }),
         );
         const gone = new Set(failed.map((f) => f.doc.doc_id));
         onDeleted(mine.map((d) => d.doc_id).filter((id) => !gone.has(id)));
@@ -308,10 +308,7 @@ export const BulkPanel = ({
         if (refused === 'empty') return;
         if (refused === 'emoji') {
             setTagRefused(
-                t(
-                    'doc.annotations.no-reacting-to-your-own',
-                    "a reaction is for somebody else's post",
-                ),
+                t('routes.no-reacting-to-your-own-post', "a reaction is for somebody else's post"),
             );
             return;
         }
@@ -379,7 +376,7 @@ export const BulkPanel = ({
             if (!detail || detail.body == null) {
                 toast(
                     t(
-                        'doc.soundtags.drawing-not-here-yet',
+                        'doc.drawing.not-here-yet',
                         'that drawing has not reached this computer yet, so try again in a moment',
                     ),
                     { kind: 'error' },
@@ -419,7 +416,7 @@ export const BulkPanel = ({
         ${
             head &&
             html`<header class="bulk-head">
-            <h2 class="bulk-count">${t('doc.bulk.n-selected', '{n} selected', { n: docs.length })}</h2>
+            <h2 class="bulk-count">${t('amp.n-selected', '{n} selected', { n: docs.length })}</h2>
             ${
                 words !== null &&
                 html`<span class="bulk-words">${t('doc.bulk.n-words', '{n} words', { n: words.toLocaleString() })}</span>`
@@ -485,7 +482,7 @@ export const BulkPanel = ({
                     <input
                         class="bulk-input jag-field"
                         value=${tagDraft}
-                        placeholder=${t('doc.bulk.a-tag', 'a tag')}
+                        placeholder=${t('person.a-tag', 'a tag')}
                         onInput=${(e) => setTagDraft(e.currentTarget.value)}
                     />
                     <button class="bulk-button jag-line" disabled=${busy || !tagDraft.trim()}>

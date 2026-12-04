@@ -28,7 +28,7 @@ const SEEN = 'rss_seen';
 
 const whenWords = (ms) => {
     const ago = agoUnit(ms, Date.now());
-    return ago ? agoWords(ago.value, ago.unit) : t('apps.rss.just-now', 'just now');
+    return ago ? agoWords(ago.value, ago.unit) : t('device.just-now', 'just now');
 };
 
 /// The tags the followed feeds wear, most-used first, as the tag column draws them.

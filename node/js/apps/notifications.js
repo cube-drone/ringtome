@@ -52,8 +52,8 @@ const RoomLink = ({ author, doc, title }) => {
             live = false;
         };
     }, [author, doc, title]);
-    if (!author || !doc) return html`<span>${t('apps.notifications.a-room', 'a room')}</span>`;
-    return html`<a class="notif-room" href=${roomHref(author, doc)}><${Icons.room} /> ${title || name || t('apps.notifications.a-room', 'a room')}</a>`;
+    if (!author || !doc) return html`<span>${t('attention.a-room', 'a room')}</span>`;
+    return html`<a class="notif-room" href=${roomHref(author, doc)}><${Icons.room} /> ${title || name || t('attention.a-room', 'a room')}</a>`;
 };
 
 const Subject = ({ row }) => {
@@ -134,22 +134,20 @@ const sentence = (r) => {
             // The words themselves - "labelled" without the label is half the news.
             return r.doc_id
                 ? t('apps.notifications.labelled-words', 'labelled "{words}"', { words: r.detail })
-                : t(
-                      'apps.notifications.labelled-a-post-words',
-                      'labelled one of your posts "{words}"',
-                      { words: r.detail },
-                  );
+                : t('attention.labelled-a-post-words', 'labelled one of your posts "{words}"', {
+                      words: r.detail,
+                  });
         }
         return r.doc_id
             ? t('apps.notifications.labelled', 'labelled')
-            : t('apps.notifications.labelled-one-of-your-posts', 'labelled one of your posts');
+            : t('attention.labelled-a-post', 'labelled one of your posts');
     }
     // A user card naming you in THEIR post (2026-09-06): the verb, and the card is their
     // post - the one row whose mini-card points away from your own shelf.
     if (r.kind === 'mentioned') {
         return r.doc_id
             ? t('apps.notifications.mentioned-you-in', 'mentioned you in')
-            : t('apps.notifications.mentioned-you-in-a-post', 'mentioned you in a post');
+            : t('attention.mentioned-you-in-a-post', 'mentioned you in a post');
     }
     // The same two in a group (plans/GROUPS.md, section 7): the group's name says where.
     if (r.kind === 'group-mentioned') {
@@ -160,18 +158,14 @@ const sentence = (r) => {
     if (r.kind === 'group-tagged') {
         const group = r.group_name || t('apps.notifications.a-group', 'a group');
         return r.detail
-            ? t(
-                  'apps.notifications.labelled-in-group-words',
-                  'labelled your post in {group} "{words}"',
-                  {
-                      group,
-                      words: r.detail,
-                  },
-              )
-            : t('apps.notifications.labelled-in-group', 'labelled your post in {group}', { group });
+            ? t('attention.labelled-group-post-words', 'labelled your post in {group} "{words}"', {
+                  group,
+                  words: r.detail,
+              })
+            : t('attention.labelled-group-post', 'labelled your post in {group}', { group });
     }
     if (r.kind === 'group-comment') {
-        return t('apps.notifications.replied-in-group', 'replied to your post in {group}', {
+        return t('attention.replied-to-group-post', 'replied to your post in {group}', {
             group: r.group_name || t('apps.notifications.a-group', 'a group'),
         });
     }
@@ -188,7 +182,7 @@ const sentence = (r) => {
     if (r.kind === 'comment') {
         return r.doc_id
             ? t('apps.notifications.replied-on', 'replied on')
-            : t('apps.notifications.replied-to-one-of-your', 'replied to one of your posts');
+            : t('attention.replied-to-one-of-your-posts', 'replied to one of your posts');
     }
     if (r.kind === 'rebroadcast') {
         // With the mini-card right there, "one of your posts" restated the card - the
@@ -196,34 +190,32 @@ const sentence = (r) => {
         // survives only for a row that names no post to show.
         return r.doc_id
             ? t('apps.notifications.shared', 'shared')
-            : t('apps.notifications.shared-something-of-yours', 'shared something of yours');
+            : t('attention.shared-something-of-yours', 'shared something of yours');
     }
     // The band ladder below is the public edge's alone: a kind this function doesn't know says
     // only that something happened, never another kind's news (2026-10-07: a contract read as
     // trust on the alert road - the same miscopy as the share's above).
-    if (r.kind !== 'public-edge')
-        return t('apps.notifications.has-news-for-you', 'has news for you');
+    if (r.kind !== 'public-edge') return t('attention.has-news-for-you', 'has news for you');
     const follows = !!r.interest;
     const vouches = r.trust === 'max';
-    if (follows && vouches)
-        return t('apps.notifications.follows-you-publicly-and-vouches', 'follows and trusts you');
+    if (follows && vouches) return t('attention.follows-and-vouches', 'follows and trusts you');
     if (follows && r.trust)
         return t(
-            'apps.notifications.follows-you-publicly-and-publishes',
+            'attention.follows-and-trusts',
             'follows you publicly, and publishes their trust in you',
         );
-    if (follows) return t('apps.notifications.follows-you-publicly', 'follows you, publicly');
+    if (follows) return t('attention.follows-you', 'follows you, publicly');
     if (vouches)
         return t(
             'apps.notifications.vouches-for-you-publicly',
             'trusts you publicly and says you two have met',
         );
-    return t('apps.notifications.publishes-their-trust-in', 'publishes their trust in you');
+    return t('attention.trusts-you', 'publishes their trust in you');
 };
 
 const whenWords = (ms) => {
     const ago = agoUnit(ms, Date.now());
-    return ago ? agoWords(ago.value, ago.unit) : t('apps.notifications.just-now', 'just now');
+    return ago ? agoWords(ago.value, ago.unit) : t('device.just-now', 'just now');
 };
 
 export const NotificationsApp = ({ current }) => {
@@ -280,7 +272,7 @@ export const NotificationsApp = ({ current }) => {
                 page && items.length === 0
                     ? html`<p class="notif-empty">
                       <${Icons.notifications} />
-                      ${t('apps.notifications.nothing-yet-when-someone-you', 'nothing yet')}
+                      ${t('moderation.nothing-taken', 'nothing yet')}
                   </p>`
                     : html`<div class="notif-list">
                       ${items.map(
@@ -359,7 +351,7 @@ export const NotificationsApp = ({ current }) => {
                                           html`<span
                                           class="notif-stranger jag-line"
                                           title=${t('apps.notifications.you-dont-follow-them-so', "someone you don't follow")}
-                                      >${t('apps.notifications.a-stranger', 'a stranger')}</span>`
+                                      >${t('reports.a-stranger', 'a stranger')}</span>`
                                       }
                                   </span>
                                   <span class="notif-cells">

@@ -726,7 +726,7 @@ pub async fn load_signing_key(
         .map_err(AppError::Internal)?;
     let Some((leaf,)) = row else {
         return Err(AppError::NotFound(crate::msg!(
-            "identity.identity-not-found-2",
+            "identity.identity-not-found",
             "identity not found"
         )));
     };

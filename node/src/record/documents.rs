@@ -706,10 +706,7 @@ async fn rewrite_head(
     catch_up(db, keys).await?;
     let doc = load_doc(db, &doc_id).await?;
     if doc.versions.is_empty() {
-        return Err(AppError::NotFound(crate::msg!(
-            "record.documents.no-such-document",
-            "no such document"
-        )));
+        return Err(AppError::NotFound(crate::msg!("idface.no-such-document", "no such document")));
     }
     let head = doc.display_head().ok_or_else(|| {
         AppError::NotFound(crate::msg!(

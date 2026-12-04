@@ -785,7 +785,7 @@ pub async fn publish_reporting(
     let trusted_only = flags.trusted_only;
     let docs = data.documents();
     let doc = docs.one(doc_id).await?.ok_or_else(|| {
-        AppError::NotFound(crate::msg!("record.bake.no-such-document", "no such document"))
+        AppError::NotFound(crate::msg!("idface.no-such-document", "no such document"))
     })?;
     let format = doc
         .display_head()

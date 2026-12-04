@@ -2029,7 +2029,7 @@ pub(crate) async fn public_doc_bytes(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
@@ -3125,7 +3125,7 @@ pub async fn id_labels(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-4",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
@@ -3133,7 +3133,7 @@ pub async fn id_labels(
     query.as_root = said_viewer(&state, &session, query.as_root.take()).await;
     if !shelf_readable(&state, &session, &root_hex).await? {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-5",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     }
@@ -3356,14 +3356,14 @@ pub async fn id_posts(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-2",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
     let root_hex = hex::encode(root);
     query.as_root = said_viewer(&state, &session, query.as_root.take()).await;
     let missing =
-        || AppError::NotFound(crate::msg!("idface.no-such-persona-here-3", "no such persona here"));
+        || AppError::NotFound(crate::msg!("rss.no-such-persona-here", "no such persona here"));
     if !shelf_readable(&state, &session, &root_hex).await? {
         return Err(missing());
     }
@@ -3741,7 +3741,7 @@ pub async fn id_at(
 ) -> Result<axum::Json<serde_json::Value>, AppError> {
     let missing = || {
         AppError::NotFound(crate::msg!(
-            "idface.nothing-at-that-address",
+            "nodeface.nothing-at-that-name",
             "nothing lives at that address"
         ))
     };
@@ -3819,7 +3819,7 @@ pub async fn id_book_excerpts(
     axum::extract::Query(query): axum::extract::Query<ExcerptQuery>,
 ) -> Result<axum::Json<serde_json::Value>, AppError> {
     let missing =
-        || AppError::NotFound(crate::msg!("idface.no-such-post-here-3", "no such post here"));
+        || AppError::NotFound(crate::msg!("idface.no-such-post-here", "no such post here"));
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else { return Err(missing()) };
     let root_hex = hex::encode(root);
     if !shelf_readable(&state, &session, &root_hex).await? {
@@ -3851,7 +3851,7 @@ pub async fn id_post_versions(
     axum::extract::Query(query): axum::extract::Query<IdQuery>,
 ) -> Result<axum::Json<serde_json::Value>, AppError> {
     let missing =
-        || AppError::NotFound(crate::msg!("idface.no-such-post-here-3", "no such post here"));
+        || AppError::NotFound(crate::msg!("idface.no-such-post-here", "no such post here"));
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else { return Err(missing()) };
     let root_hex = hex::encode(root);
     if !shelf_readable(&state, &session, &root_hex).await? {
@@ -3883,7 +3883,7 @@ pub async fn id_post_versions(
         };
         let Some(key) = key else {
             return Err(AppError::Forbidden(crate::msg!(
-                "idface.for-trusted-readers-only-2",
+                "idface.for-trusted-readers-only",
                 "the author shares these words only with people they trust"
             )));
         };
@@ -3936,7 +3936,7 @@ pub async fn id_post(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-8",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
@@ -3944,14 +3944,14 @@ pub async fn id_post(
     query.as_root = said_viewer(&state, &session, query.as_root.take()).await;
     if !shelf_readable(&state, &session, &root_hex).await? {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-9",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     }
     let doc_id: [u8; 16] =
         hex::decode(&doc).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
-                "idface.that-isnt-a-document-id",
+                "roster.not-a-document-id",
                 "that isn't a document id"
             ))
         })?;
@@ -3965,7 +3965,7 @@ pub async fn id_post(
         Ok(Some(db)) => db,
         _ => {
             return Err(AppError::NotFound(crate::msg!(
-                "idface.no-such-post-here-2",
+                "idface.no-such-post-here",
                 "no such post here"
             )));
         }
@@ -4091,20 +4091,20 @@ pub async fn id_post_replies(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-10",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
     let root_hex = hex::encode(root);
     if !shelf_readable(&state, &session, &root_hex).await? {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-11",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     }
     if hex::decode(&doc).map(|b| b.len()) != Ok(16) {
         return Err(AppError::BadRequest(crate::msg!(
-            "idface.that-isnt-a-document-id-2",
+            "roster.not-a-document-id",
             "that isn't a document id"
         )));
     }
@@ -4212,20 +4212,20 @@ pub async fn id_post_dossier(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-12",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
     let root_hex = hex::encode(root);
     if !shelf_readable(&state, &session, &root_hex).await? {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-13",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     }
     if hex::decode(&doc).map(|b| b.len()) != Ok(16) {
         return Err(AppError::BadRequest(crate::msg!(
-            "idface.that-isnt-a-document-id-3",
+            "roster.not-a-document-id",
             "that isn't a document id"
         )));
     }
@@ -4390,7 +4390,7 @@ pub async fn id_profile(
 ) -> Result<Response, AppError> {
     let Some(Parsed::Ok(root)) = speakable::parse(&seg) else {
         return Err(AppError::NotFound(crate::msg!(
-            "idface.no-such-persona-here-4",
+            "rss.no-such-persona-here",
             "no such persona here"
         )));
     };
@@ -4409,7 +4409,7 @@ pub async fn id_profile(
         // it there"). Either is fetched for, and served stale while revalidating.
         if session.is_none() && !crate::publinks::linked_publicly_here(&state, &root_hex) {
             return Err(AppError::NotFound(crate::msg!(
-                "idface.no-such-persona-here-5",
+                "rss.no-such-persona-here",
                 "no such persona here"
             )));
         }

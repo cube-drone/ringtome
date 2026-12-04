@@ -327,7 +327,7 @@ pub async fn age_lot(
         .await
         .map_err(AppError::Internal)?;
     if !aged {
-        return Err(AppError::NotFound(crate::msg!("test_endpoints.no-such-lot", "no such lot")));
+        return Err(AppError::NotFound(crate::msg!("commodities.no-such-lot", "no such lot")));
     }
     Ok(Json(serde_json::json!({ "aged": req.days })))
 }

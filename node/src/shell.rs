@@ -132,7 +132,7 @@ pub async fn open_in_browser_handler(
         || !state.shell.ask(ShellRequest::OpenInBrowser)
     {
         return Err(crate::error::AppError::NotFound(crate::msg!(
-            "shell.only-the-desktop-app-opens-a-browser",
+            "shell.only-the-desktop-app-opens-links",
             "only the desktop app's own window can ask for that"
         )));
     }

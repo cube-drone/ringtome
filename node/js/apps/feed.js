@@ -325,7 +325,7 @@ export const FeedApp = ({ current, searchQuery, onSearch }) => {
                 body: t('apps.feed.forget-saved-feed', 'Forget the feed "{name}"?', {
                     name: feed.name,
                 }),
-                yes: t('apps.feed.forget-it', 'forget it'),
+                yes: t('amp.forget-it', 'forget it'),
                 danger: true,
             }))
         )
@@ -340,7 +340,7 @@ export const FeedApp = ({ current, searchQuery, onSearch }) => {
             if (loadedId === feed.id) setLoadedId(null);
         } catch (e) {
             toast(
-                t('apps.feed.couldnt-forget-it', "couldn't forget it: {message}", {
+                t('amp.couldnt-forget-it', "couldn't forget it: {message}", {
                     message: e.message,
                 }),
                 { kind: 'error' },
@@ -691,14 +691,14 @@ export const FeedApp = ({ current, searchQuery, onSearch }) => {
                                     />
                                     <label
                                         class="feed-settle"
-                                        title=${t('apps.feed.settled-means-no-replies', 'turn off comments')}
+                                        title=${t('doc.editor.settled-means', 'turn off comments')}
                                     >
                                         <input
                                             type="checkbox"
                                             checked=${settleNext}
                                             onChange=${(e) => setSettleNext(e.currentTarget.checked)}
                                         />
-                                        ${t('apps.feed.settled-no-replies-no', 'turn off comments')}
+                                        ${t('doc.editor.settled-means', 'turn off comments')}
                                     </label>
                                     ${
                                         (sealing || ofGroups.length > 0) &&
@@ -706,7 +706,7 @@ export const FeedApp = ({ current, searchQuery, onSearch }) => {
                                         class="feed-settle"
                                         title=${t('apps.feed.trusted-only-means', 'only the people you choose can read it')}
                                     >
-                                        ${t('apps.feed.only-show-to', 'only show to')}
+                                        ${t('apps.chat.only-show-to', 'only show to')}
                                         <${AudienceSelect}
                                             className="feed-audience jag-field"
                                             value=${audienceNext}

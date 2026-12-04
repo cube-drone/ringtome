@@ -1616,7 +1616,7 @@ async fn room_enter_handler(
     let doc_id = room_admits(&state, &root, &author, &doc).await?;
     let Some((h, _)) = crate::chat::room_head(&state, &author, &doc_id).await else {
         return Err(AppError::NotFound(crate::msg!(
-            "identity.routes.no-such-room-is-held",
+            "chat.no-such-room-is-held-here",
             "can't find that room"
         )));
     };
@@ -2223,13 +2223,13 @@ async fn room_admits(
     hex_fixed::<32>(author, "author root")?;
     let Some((h, _)) = crate::chat::room_head(state, author, &doc_id).await else {
         return Err(AppError::NotFound(crate::msg!(
-            "identity.routes.no-such-room-is-held",
+            "chat.no-such-room-is-held-here",
             "can't find that room"
         )));
     };
     if h.format != Some(ringtome_proto::registry::doc_format::ROOM) {
         return Err(AppError::BadRequest(crate::msg!(
-            "identity.routes.that-post-is-not-a-room",
+            "chat.that-post-is-not-a-room",
             "that post is not a room"
         )));
     }
@@ -4646,7 +4646,7 @@ async fn resolve_reply_link(
     // no replies, and the refusal has words rather than a quietly orphaned comment.
     if header.settled {
         return Err(AppError::BadRequest(crate::msg!(
-            "identity.routes.settled-no-replies",
+            "postpage.the-author-settled-this",
             "the author turned off comments for this post"
         )));
     }
@@ -4725,7 +4725,7 @@ pub(crate) async fn launder_drawing(picture: Bytes) -> Result<crate::media::Inge
             .map_err(|e| AppError::Internal(anyhow::anyhow!("drawing crush task: {e}")))?
             .map_err(|e| {
                 AppError::BadRequest(crate::msg!(
-                    "identity.routes.that-picture-didnt-work",
+                    "record.store.that-picture-didnt-work",
                     "that picture didn't work: {e}",
                     e = e
                 ))
@@ -5205,7 +5205,7 @@ async fn own_post_replies_handler(
     let _owned = store::open(&state, &session.account.id, &root).await?;
     if hex::decode(&post_id).map(|b| b.len()) != Ok(16) {
         return Err(AppError::BadRequest(crate::msg!(
-            "identity.routes.that-isnt-a-document-id",
+            "roster.not-a-document-id",
             "that isn't a document id"
         )));
     }
@@ -5385,7 +5385,7 @@ async fn share_one(
     let version =
         crate::fragments::current_version(state, &author, &doc_id).await.ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
-                "identity.routes.this-computer-doesnt-have-that-post-2",
+                "roster.share-unread",
                 "this computer doesn't have that post yet, so it can't share what it hasn't read"
             ))
         })?;
@@ -5454,7 +5454,7 @@ async fn rebroadcast_handler(
             .map_err(AppError::Internal)?
     {
         return Err(AppError::BadRequest(crate::msg!(
-            "identity.routes.group-posts-stay",
+            "roster.group-posts-stay",
             "a group's post stays in its group"
         )));
     }
@@ -5467,7 +5467,7 @@ async fn rebroadcast_handler(
                 Some(crate::fragments::current_version(&state, &author, &doc_id).await.ok_or_else(
                     || {
                         AppError::BadRequest(crate::msg!(
-                    "identity.routes.this-computer-doesnt-have-that-post",
+                    "roster.share-unread",
                     "this computer doesn't have that post yet, so it can't share what it hasn't read"
                 ))
                     },
@@ -5492,7 +5492,7 @@ async fn rebroadcast_handler(
         if let Some(h) = held_public_header(&state, &author_hex, &doc_hex).await? {
             if h.trusted_only && !h.onward {
                 return Err(AppError::BadRequest(crate::msg!(
-                    "identity.routes.sealed-no-shares",
+                    "roster.sealed-stays",
                     "a post shared only with people the author trusts is not passed along"
                 )));
             }
@@ -8104,7 +8104,7 @@ async fn set_avatar_handler(
     let mut image: Option<Bytes> = None;
     while let Some(field) = parts.next_field().await.map_err(|e| {
         AppError::BadRequest(crate::msg!(
-            "identity.routes.bad-multipart-body-e-2",
+            "identity.routes.bad-multipart-body-e",
             "bad multipart body: {e}",
             e = e
         ))
@@ -8182,7 +8182,7 @@ async fn set_banner_handler(
     let mut image: Option<Bytes> = None;
     while let Some(field) = parts.next_field().await.map_err(|e| {
         AppError::BadRequest(crate::msg!(
-            "identity.routes.bad-multipart-body-e-2",
+            "identity.routes.bad-multipart-body-e",
             "bad multipart body: {e}",
             e = e
         ))
@@ -8541,10 +8541,7 @@ async fn docs_thumb_handler(
         return Ok(builtin_bytes(b));
     }
     let doc = data.documents().one(&doc_id).await?.ok_or_else(|| {
-        AppError::NotFound(crate::msg!(
-            "identity.routes.document-not-found-2",
-            "document not found"
-        ))
+        AppError::NotFound(crate::msg!("identity.routes.document-not-found", "document not found"))
     })?;
     let head = doc.display_head().ok_or_else(|| {
         AppError::NotFound(crate::msg!(
@@ -8672,14 +8669,11 @@ async fn docs_preview_handler(
     let doc_id = hex_fixed::<16>(&doc_id, "doc id")?;
     let data = store::open(&state, &session.account.id, &root).await?;
     let doc = data.documents().one(&doc_id).await?.ok_or_else(|| {
-        AppError::NotFound(crate::msg!(
-            "identity.routes.document-not-found-3",
-            "document not found"
-        ))
+        AppError::NotFound(crate::msg!("identity.routes.document-not-found", "document not found"))
     })?;
     let head = doc.display_head().ok_or_else(|| {
         AppError::NotFound(crate::msg!(
-            "identity.routes.document-has-no-readable-head-3",
+            "identity.routes.document-has-no-readable-head-2",
             "document has no readable head"
         ))
     })?;
@@ -9061,7 +9055,7 @@ async fn docs_get_handler(
         Some(doc) => doc,
         None => data.documents().one(&doc_id).await?.ok_or_else(|| {
             AppError::NotFound(crate::msg!(
-                "identity.routes.document-not-found-4",
+                "identity.routes.document-not-found",
                 "document not found"
             ))
         })?,
@@ -9507,7 +9501,7 @@ async fn docs_by_bucket_handler(
         Some("created") => true,
         Some(other) => {
             return Err(AppError::BadRequest(crate::msg!(
-                "identity.routes.unknown-order-other-modified-created-2",
+                "identity.routes.unknown-order-other-modified-created",
                 "unknown order {other:?} (modified | created)",
                 other = other
             )));
@@ -9621,9 +9615,8 @@ async fn taxonomy_get_handler(
 ) -> Result<Json<TaxonomyResponse>, AppError> {
     let taxonomy_id = hex_fixed::<16>(&taxonomy_id, "taxonomy id")?;
     let data = store::open(&state, &session.account.id, &root).await?;
-    let own_root = crate::pubkey::decode(&root).ok_or_else(|| {
-        AppError::BadRequest(crate::msg!("identity.routes.bad-root-pubkey", "bad root pubkey"))
-    })?;
+    let own_root = crate::pubkey::decode(&root)
+        .ok_or_else(|| AppError::BadRequest(crate::msg!("domains.bad-root", "bad root pubkey")))?;
 
     // Each step timed (Curtis, 2026-10-03: a notebook's tree read took 30-36 s on the live server,
     // and held the persona's one connection while it did - every other request queued behind it).
@@ -9762,10 +9755,7 @@ async fn taxonomy_member_put_handler(
             ))
         })?,
         None => crate::pubkey::decode(&root).ok_or_else(|| {
-            AppError::BadRequest(crate::msg!(
-                "identity.routes.bad-root-pubkey-2",
-                "bad root pubkey"
-            ))
+            AppError::BadRequest(crate::msg!("domains.bad-root", "bad root pubkey"))
         })?,
     };
     let data = store::open(&state, &session.account.id, &root).await?;
@@ -9794,15 +9784,12 @@ async fn taxonomy_member_delete_handler(
     let member_root = match &query.member_root {
         Some(hex) => crate::pubkey::decode(hex).ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
-                "identity.routes.bad-member-root-pubkey-2",
+                "identity.routes.bad-member-root-pubkey",
                 "bad member root pubkey"
             ))
         })?,
         None => crate::pubkey::decode(&root).ok_or_else(|| {
-            AppError::BadRequest(crate::msg!(
-                "identity.routes.bad-root-pubkey-3",
-                "bad root pubkey"
-            ))
+            AppError::BadRequest(crate::msg!("domains.bad-root", "bad root pubkey"))
         })?,
     };
     let data = store::open(&state, &session.account.id, &root).await?;
@@ -9874,10 +9861,7 @@ async fn docs_debug_handler(
     let doc_id = hex_fixed::<16>(&doc_id, "doc id")?;
     let data = store::open(&state, &session.account.id, &root).await?;
     let doc = data.documents().one(&doc_id).await?.ok_or_else(|| {
-        AppError::NotFound(crate::msg!(
-            "identity.routes.document-not-found-5",
-            "document not found"
-        ))
+        AppError::NotFound(crate::msg!("identity.routes.document-not-found", "document not found"))
     })?;
     let names = data.devices().all().await.unwrap_or_default();
 

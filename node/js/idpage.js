@@ -371,7 +371,7 @@ export const IdPage = ({
             }
             ${
                 profile.peek_full &&
-                html`<p class="id-words">${t('idpage.this-look-is-full', 'this look is full, so follow them to keep everything')}</p>`
+                html`<p class="id-words">${t('idface.this-look-is-full', 'this look is full, so follow them to keep everything')}</p>`
             }
             ${
                 profile.foreign &&

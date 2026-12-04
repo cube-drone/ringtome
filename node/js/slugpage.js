@@ -58,7 +58,7 @@ export const SlugPage = ({
         return html`<div class="persona-page id-page"><p class="id-quiet">${t('slugpage.looking', 'looking…')}</p></div>`;
     if (who === null || !who.speakable) {
         return html`<div class="persona-page id-page">
-            <h1 class="persona-page-title">${t('slugpage.nobody-here-by-that-name', 'nobody on this node goes by that name')}</h1>
+            <h1 class="persona-page-title">${t('nodeface.nobody-here-by-that-name', 'nobody on this node goes by that name')}</h1>
             <p>${t('slugpage.a-name-is-this-nodes', 'short names only work on this site. A real address starts with /ringtome/user/.')}</p>
         </div>`;
     }

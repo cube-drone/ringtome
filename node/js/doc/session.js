@@ -245,7 +245,7 @@ export function useDocSession(root, docId, { onDeleted } = {}) {
                     'doc.delete-this-document',
                     'Whoa there, delete this document? It leaves the list right away.',
                 ),
-                yes: t('doc.delete-it', 'delete it'),
+                yes: t('amp.delete-it', 'delete it'),
                 danger: true,
             }))
         )
@@ -270,7 +270,7 @@ export function useDocSession(root, docId, { onDeleted } = {}) {
             await going;
         } catch (e) {
             toast(
-                t('doc.session.couldnt-delete', "couldn't delete it: {message}", {
+                t('buckets.couldnt-delete-it', "couldn't delete it: {message}", {
                     message: e.message,
                 }),
                 { kind: 'error' },

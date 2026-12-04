@@ -202,10 +202,7 @@ export const TagEditor = ({ root, docId, showImplicit = true }) => {
         if (refused === 'empty' || shownTags.includes(tag)) return;
         if (refused === 'emoji') {
             setTagRefused(
-                t(
-                    'doc.annotations.no-reacting-to-your-own',
-                    "a reaction is for somebody else's post",
-                ),
+                t('routes.no-reacting-to-your-own-post', "a reaction is for somebody else's post"),
             );
             return;
         }
@@ -294,7 +291,7 @@ export const TagField = ({
         html`<input
             class="annot-tag-input"
             maxlength=${MAX_TAG_CHARS}
-            placeholder=${t('doc.annotations.tag', '+ tag')}
+            placeholder=${t('person.plus-tag', '+ tag')}
             value=${draft}
             onInput=${(e) => onDraft(e.currentTarget.value)}
             onKeyDown=${(e) => {
@@ -353,7 +350,7 @@ export const DateInputs = ({ root, docId }) => {
 export const dateMeaning = () =>
     t(
         'doc.annotations.the-date-and-time-this',
-        'the date and time this document is filed and sorted under. It is your claim, and it is authoritative over the real save date. If you publish it with a future date, nothing goes out until then',
+        'the date and time this document is filed and sorted under, in place of the real save date. If you publish it with a future date, nothing goes out until then',
     );
 
 /// The notebook a document is filed in, and a button to move it to another (Curtis, 2026-10-11).

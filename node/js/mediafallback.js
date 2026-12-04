@@ -166,7 +166,7 @@ const Unplayable = ({
     ${
         src &&
         html`<a class="mediafallback-download" href=${src} download>
-            <${Icons.download} /> ${t('mediafallback.download', 'download it')}
+            <${Icons.download} /> ${t('exportpage.download', 'download it')}
         </a>`
     }
 </div>`;
