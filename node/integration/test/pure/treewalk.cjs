@@ -8,7 +8,7 @@
 const assert = require('node:assert');
 
 let flatDocs, pathToDoc, sectionIdsUnder, filedDocIds, docsInsideOnly, dropIndex, parentsOf;
-let withMember, withoutMember, memberIn, retitled, sectionsHolding, dropPlan;
+let withMember, withoutMember, memberIn, retitled, sectionsHolding, dropPlan, besideDoc;
 before(async () => {
     ({
         flatDocs,
@@ -24,6 +24,7 @@ before(async () => {
         retitled,
         sectionsHolding,
         dropPlan,
+        besideDoc,
     } = await import('../../../js/pure/treewalk.js'));
 });
 
@@ -360,5 +361,28 @@ describe('dropPlan (several pages dragged together, 2026-10-22)', () => {
         ]);
         assert.deepEqual(dropPlan(members, ['a', 'x'], 'a', true), [], 'dropped on itself');
         assert.deepEqual(dropPlan(members, ['x'], 'gone', true), [], 'beside a row not here');
+    });
+});
+
+describe('besideDoc (where a new note goes, after the open one)', () => {
+    it('places it right after the open note, in the section that holds it', () => {
+        assert.deepEqual(besideDoc(TREE, 'd2'), { parentId: 'cold', index: 1 });
+        assert.deepEqual(besideDoc(TREE, 'd3'), { parentId: 'mains', index: 1 });
+        assert.deepEqual(besideDoc(TREE, 'd4'), { parentId: 'root', index: 3 });
+    });
+
+    it('takes a diamond-placed note at its first placement in reading order', () => {
+        assert.deepEqual(besideDoc(TREE, 'd1'), { parentId: 'starters', index: 1 });
+    });
+
+    it('answers nothing for a note the tree does not hold, or no tree', () => {
+        assert.equal(besideDoc(TREE, 'nowhere'), null);
+        assert.equal(besideDoc(null, 'd1'), null);
+    });
+
+    it('lands where withMember puts it', () => {
+        const at = besideDoc(TREE, 'd3');
+        const after = withMember(TREE, at.parentId, leaf('new'), at.index);
+        assert.deepEqual(flatDocs(after), ['d1', 'd2', 'd3', 'new', 'd4']);
     });
 });

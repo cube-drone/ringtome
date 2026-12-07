@@ -30394,3 +30394,18 @@ with posts, labels, hides and churn. The groups are recorded in
 `testdata-state.json`. On three scratch nodes at 6 personas each, the two came
 out at 16 and 10 members of 18, and every node's public page agreed on the
 public one's roster after the rounds.
+
+## A new note follows the open one in the tree (2026-12-07)
+
+Curtis expected a note made with another open in Writer's tree tab to land right
+after it, but "+ note" always filed it first in the notebook's top level. From
+the tree tab it now goes in the open note's own section, the next row down. The
+place is read from the tree as the pane shows it, the node's tree with any edits
+not yet written on top, so a note made a moment ago counts (`besideDoc` in
+`pure/treewalk.js`, offered to the host as the pane's `besideOpen`). A note open
+in two sections goes after its first placement in reading order. With nothing
+open, or from the list and recent tabs, a new note is still filed first in the
+top level, and a section's own "+" still adds at that section's end. Four pure
+tests pin the helper, and `harness/tree-new-after-probe.mjs` drove it on a
+scratch node: after a note in a section, a second new note after the first, and
+after a note at the top level.

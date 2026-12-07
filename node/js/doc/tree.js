@@ -34,6 +34,7 @@ import {
     sectionsHolding,
     withMember,
     withoutMember,
+    besideDoc,
 } from '../pure/treewalk.js';
 import { Icons, formatIcon } from '../icons.js';
 import { longPress } from '../longpress.js';
@@ -139,15 +140,21 @@ function showEdit(key, apply, write, fail) {
 /// once in any pane on that notebook, never a beat in unfiled. The list's "new" (apps/notes.js).
 /// FIRST among the top level (2026-10-22; it was appended): a tree nobody has arranged reads newest
 /// first, as the list does, and stays that way as notes are written.
-export async function fileNewIntoTree(root, bucket, docId, summary) {
+///
+/// With `at`, `{ parentId, index }` as the pane's `besideOpen` answers it, it goes there instead:
+/// right after the note open in the tree, in its section (Curtis, 2026-12-07).
+export async function fileNewIntoTree(root, bucket, docId, summary, at = null) {
     const rid = await ensureTreeRoot(root, bucket);
-    const placing = api(`/api/identity/${root}/taxonomies/${rid}/members/${docId}`, {
+    const key = `${root}:${bucket}`;
+    const parentId = at ? at.parentId : rid;
+    const index = at ? at.index : 0;
+    const placing = api(`/api/identity/${root}/taxonomies/${parentId}/members/${docId}`, {
         method: 'PUT',
-        body: JSON.stringify({ index: 0 }),
+        body: JSON.stringify({ index }),
     });
     showEdit(
-        `${root}:${bucket}`,
-        (tr) => withMember(tr, rid, { doc_id: docId, doc: summary }, 0),
+        key,
+        (tr) => withMember(tr, parentId, { doc_id: docId, doc: summary }, index),
         () => placing,
         () => {}, // the caller says so: it awaits the same write
     );
@@ -1108,7 +1115,10 @@ export const WikiTree = ({
     };
 
     const empty = !tree || !(tree.members || []).length;
-    if (toolsRef) toolsRef.current = { newPage, newSection };
+    // `besideOpen(docId)`: where a new note goes to sit right after `docId`, in the tree as it's
+    // shown - the node's, with the edits not yet written on top - or null when it isn't in it.
+    if (toolsRef)
+        toolsRef.current = { newPage, newSection, besideOpen: (id) => besideDoc(tree, id) };
 
     // The tree's two ends (Curtis, 2026-11-01): a drag held above the first row or anywhere below
     // the last resolves to the first or the last place at the top level, rather than to nowhere -

@@ -241,6 +241,25 @@ export function withMember(tree, parentId, member, index) {
     });
 }
 
+/// Where a new page goes to sit right after `docId` (Curtis, 2026-12-07: a note made with another
+/// open in the tree "created right after the current note"): `{ parentId, index }` in the section
+/// that holds its first placement in reading order, or null when it isn't in the tree. Stubs aren't
+/// entered, as in every walk here.
+export function besideDoc(tree, docId) {
+    const sweep = (n) => {
+        for (const [i, m] of (n.members || []).entries()) {
+            if (m.taxonomy) {
+                const found = m.taxonomy.members ? sweep(m.taxonomy) : null;
+                if (found) return found;
+            } else if (m.doc_id === docId) {
+                return { parentId: n.taxonomy_id, index: i + 1 };
+            }
+        }
+        return null;
+    };
+    return tree ? sweep(tree) : null;
+}
+
 /// Section `parentId` without its member `docId`.
 export function withoutMember(tree, parentId, docId) {
     return editSection(tree, parentId, (members) => members.filter((m) => m.doc_id !== docId));

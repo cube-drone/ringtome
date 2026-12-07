@@ -739,6 +739,12 @@ export const DocsApp = ({
     // `:enew` - makes it 'untitled'.
     const createNew = async (title) => {
         const named = typeof title === 'string' && title.trim() ? title.trim() : 'untitled';
+        // From the tree tab, the place right after the note open there, read before `select` below
+        // moves the selection to the new one.
+        const at =
+            treeTab && selected && treeTools.current
+                ? treeTools.current.besideOpen(selected)
+                : null;
         setPicked([]); // the new one opens, which the bulk panel would stand in front of
         setBusy(true);
         try {
@@ -768,8 +774,9 @@ export const DocsApp = ({
             // level (2026-10-22), so a tree nobody has arranged reads newest first, as the list
             // does; visible and draggable into shape, rather than invisibly unfiled.
             // The tree pane shows it there at once, and reads the tree again once it's filed.
+            // From the tree tab, right after the note that was open there (Curtis, 2026-12-07).
             if (feat.tree) {
-                await fileNewIntoTree(root, bucket, made.doc_id, { title: named, format });
+                await fileNewIntoTree(root, bucket, made.doc_id, { title: named, format }, at);
             }
         } catch (e) {
             toast(
