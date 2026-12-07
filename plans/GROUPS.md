@@ -234,7 +234,9 @@ The rules:
    it can't say which ones it ends, and one made after a rejoin isn't among
    them. An owner who leaves writes a retirement first, and the app writes both.
 9. **A ban is a removal plus a standing refusal.** Every later join by that
-   persona is void until an owner's unban cites the ban.
+   persona is void until an owner's unban cites the ban. The owner chooses, when
+   banning, whether the banned person's posts are kept or hidden (section 13,
+   _Banning a branch_), and an unban leaves them as the ban left them.
 10. **A forked lane is handled the way CROWN handles it.** Two entries at the
     same `(lane, seq)` mean the device's key was duplicated. The fork rule picks
     the same winner on every node. An anchor names a head hash, not only a seq,
@@ -766,13 +768,9 @@ ways to stop it:
 
 **Arresting a flood: two tools, one per kind of join.**
 
-- **Pruning by sponsor**, where joins name a member (invites, trust-based joins,
-  member invites): end every join that came in through this member, and every
-  join under those. It needs a new prune entry whose rule voids later joins
-  citing a pruned member's grant, or a sybil's invite made before the prune
-  still lets its friends in. It's the cascade a hostile demotion already does to
-  a rogue owner's appointees (section 4). Today only owners invite, so the only
-  sponsor is an owner.
+- **Banning a branch**, where joins name a member (invites, trust-based joins,
+  member invites): ban a member and everyone who came in through them, all the
+  way down. Ruled 2026-12-05; see _Banning a branch_ below.
 - **Close and accept**, where joins name no member (an open group, a link): the
   closing write lists the joins it keeps, and every other join under the opening
   is void (section 3, rule 6; built in the fold as `Grant::Open` and `Unlink`).
@@ -808,13 +806,14 @@ at once. Raising the price taxes newcomers on slow phones as much as sybils.
 2. **Who brought this member in**, from the fold's grants (proto `Admission`).
    _Built 2026-11-29._
 3. **Open to anyone the owners trust**, and **open to anyone a member trusts**,
-   with **pruning by sponsor** beside them: each unsafe without the other. Trust
-   lives on the truster's own chain, outside the group's lanes, which the fold
-   alone reads. The proposal: the trusting member's node writes an admit entry
-   on their group lane when someone they trust asks to join, in effect an
-   automatic invite. It keeps the fold to the lanes, but it works only while a
-   member who trusts them has a computer on. The alternative, a grant citing a
-   trust entry, makes every node fetch and check the truster's chain.
+   with **banning a branch** beside them: each unsafe without the other. Banning
+   a branch comes first (Curtis, 2026-12-05). Trust lives on the truster's own
+   chain, outside the group's lanes, which the fold alone reads. The proposal:
+   the trusting member's node writes an admit entry on their group lane when
+   someone they trust asks to join, in effect an automatic invite. It keeps the
+   fold to the lanes, but it works only while a member who trusts them has a
+   computer on. The alternative, a grant citing a trust entry, makes every node
+   fetch and check the truster's chain.
 4. **Request to join, routed to owners**: an approval is an invite, and the
    requests are handled as above.
 5. **Members invite and approve**, with budgets flowing down from owners.
@@ -826,6 +825,86 @@ at once. Raising the price taxes newcomers on slow phones as much as sybils.
    open exists. Plain open itself waits until trust-based joining has been tried
    and people still ask for it, and then comes with its warning, quiet newcomers
    and close-and-accept, and never on the curated list.
+
+#### Banning a branch (rulings, Curtis, 2026-12-05)
+
+Curtis: "it's a ban and should have ban-like semantics". A branch ban bans a
+member and everyone who came in through them, and each of them stays banned
+until an owner unbans them. It's an owner's entry on the owner's own lane, like
+`Remove`; there is no group chain to write it to (section 2).
+
+**Why removal isn't enough.** A member's anchors void what they write after
+their removal, but invites they signed _before_ it sit in the prefix that
+stands. A sybil can sign a thousand invites to sock personas while in good
+standing, and the socks can join with them a day after the removal: their joins
+are on their own lanes, citing a grant that was valid when signed. So a branch
+ban voids the grants themselves: **every grant signed by anyone in the branch is
+void, at any point on their lane, forever.** An unban doesn't bring them back.
+
+**The branch** is the target, and every persona with a join citing a grant from
+someone in the branch, all the way down. It's a pure function of the entries,
+the same on every node in every arrival order. A sock that joins next week on a
+stockpiled invite enters the branch when its join arrives, and is void and
+banned on arrival.
+
+**The rulings:**
+
+1. **Hide or keep, chosen when banning**, for a single ban and a branch ban
+   alike.
+   - **Hide**: every post by a banned person in the group is hidden, before the
+     ban and after: group posts, labels, shares, and public posts claimed as the
+     group. It's one rule in the fold, not a `Hide` per post, so a flood of ten
+     thousand posts costs one entry. An owner's explicit unhide of one post
+     outranks it.
+   - **Keep**: their posts so far stand and the person goes. For a branch ban
+     this needs an anchor for every persona in the branch the owner's node had
+     seen; anyone it hadn't seen has nothing kept.
+2. **Everyone in the branch is banned.** Another way in doesn't save anyone (an
+   owner's invite, an appointment): a ban stays until it's removed. Two limits:
+   - **Seniority** (section 3, rule 4): an owner can't ban anyone senior to
+     them. The ban stops at such a person, and the people they brought in stay
+     with them.
+   - **`accepted`**: the joins the banning owner deliberately spares, as
+     revoking a link names the joins it keeps. The fold never guesses who to
+     spare.
+3. **An unban releases the refusal and nothing else.** It cites the ban, and for
+   a branch ban names one persona or all of them. The person comes back by a new
+   invite, as a new member. The grants the ban voided stay void, and posts it
+   hid stay hidden. (Curtis: "We might relitigate this later on, but for now.")
+
+Today only owners invite, so a branch begins at an owner: a branch ban is useful
+before members can invite, as the ban that also takes an owner's invitees with
+them.
+
+**As built (2026-12-05).** No new entry kind: `Remove`'s ban flag carries the
+terms, `ban: Option<Ban { hide, branch, accepted }>` (keys 17 and 18, and
+`accepted` on key 6), and `Unban` gains `persona` (key 2). A plain ban, and the
+unban of one, keep their old bytes.
+
+- **The branch** is `proto::roster::reach`, shared by the fold and by the node
+  writing the ban (`branch_of`, served at
+  `GET .../groups/{group}/branch/{target}` for the owner's list of whom to
+  spare). Every persona it reaches is removed under the ban's hash: their lanes
+  stand through the ban's anchors, and at nothing where it names none. The
+  roster's `removed_by` lists every removal naming each persona, which an invite
+  back readmits.
+- **Stockpiled invites** need no rule of their own. A taker is in the branch the
+  moment their join arrives, so they're removed under the ban before their first
+  entry; the stockpiled invite doesn't readmit the ban, so it never lets them
+  in, an unban or no. An invite signed by anyone in the branch opens no door
+  either.
+- **The anchors** are the target's, the owners beneath them, then the rest of
+  the branch as the banning node has seen it, to `MAX_ANCHORS` (256). A bigger
+  branch loses its farthest reaches to "nothing stands", which a hide would have
+  covered anyway.
+- **Hide** covers every post version and public claim a banned person wrote, up
+  to the join that lets them back, and drops their labels and shares from what
+  counts, since neither has a hide to undo it with. A `Hide` of one post whose
+  `replaces` names the ban moves that post's register on from it.
+- **An older node** skips an entry it can't decode, as with every entry kind
+  added since ship day. Until it updates, a branch ban, a hide or an unban of
+  one persona doesn't exist there, and the people banned still look like members
+  on it. Once it updates, the entry it kept applies.
 
 ## What it replaces
 

@@ -21,6 +21,7 @@ import {
 import { openMirror, useLive } from './mirror.js';
 import { PersonChip, PersonInline, PersonRow, bannerStyle } from './person.js';
 import { ImagePickModal } from './doc/imagepick.js';
+import { Modal } from './modal.js';
 import { DrawingThumb } from './doc/drawing.js';
 import { avatarBytes } from './pickbytes.js';
 import { GroupHeroMark, GroupMark, GroupTabHead, forgetGroupFace } from './groupface.js';
@@ -801,6 +802,7 @@ const AdmittedBy = ({ admitted, current }) => {
 const Roster = ({ roster, current, act }) => {
     const owner = roster.you && roster.you.owner;
     const me = current && current.root;
+    const [banning, setBanning] = useState(null);
     return html`<div class="people-list">
             ${membersInOrder(roster).map(
                 (m) => html`<div class="group-member" key=${m.root}>
@@ -825,10 +827,19 @@ const Roster = ({ roster, current, act }) => {
                                           ${t('apps.groups.make-owner', 'make owner')}
                                       </button>`
                             }
-                            <button class="group-act jag-line" onClick=${() => act('remove', { target: m.root })}>
+                            <button
+                                class="group-act jag-line"
+                                title=${t('apps.groups.remove-title', 'Take them out of the group. What they posted stays, and an owner can invite them back at any time')}
+                                onClick=${() => act('remove', { target: m.root })}
+                            >
                                 ${t('apps.groups.remove', 'remove')}
                             </button>
-                            <button class="group-act jag-line" onClick=${() => act('remove', { target: m.root, ban: true })}>
+                            <button
+                                class="group-act jag-line"
+                                aria-haspopup="dialog"
+                                title=${t('apps.groups.ban-title', 'Take them out of the group and keep them out until an owner lifts the ban. You choose whether what they posted stays, and whether to ban everyone who came in through them')}
+                                onClick=${() => setBanning(m.root)}
+                            >
                                 ${t('apps.groups.ban', 'ban')}
                             </button>
                         </span>`
@@ -836,6 +847,16 @@ const Roster = ({ roster, current, act }) => {
                 </div>`,
             )}
         </div>
+        ${
+            banning &&
+            html`<${BanForm}
+                roster=${roster}
+                current=${current}
+                target=${banning}
+                act=${act}
+                onDone=${() => setBanning(null)}
+            />`
+        }
         ${
             (roster.invited || []).length > 0 &&
             html`<div class="people-shelf-head">
@@ -845,6 +866,81 @@ const Roster = ({ roster, current, act }) => {
                     ${roster.invited.map((r) => html`<${PersonRow} key=${r} root=${r} current=${current} />`)}
                 </div>`
         }`;
+};
+
+/// An owner's ban, in the house modal (plans/GROUPS.md, section 13, _Banning a branch_;
+/// Curtis, 2026-12-05; a modal rather than under the member's row, 2026-12-07). Keep what they posted, or hide it; and ban everyone who came into the
+/// group through them too, as the node sees them, sparing whoever the owner unticks.
+const BanForm = ({ roster, current, target, act, onDone }) => {
+    const [hide, setHide] = useState(false);
+    const [branch, setBranch] = useState(false);
+    const [reach, setReach] = useState(null);
+    const [spare, setSpare] = useState([]);
+    useEffect(() => {
+        let live = true;
+        api(`/api/identity/${current.root}/groups/${roster.group}/branch/${target}`)
+            .then((r) => live && setReach((r && r.branch) || []))
+            .catch(() => live && setReach([]));
+        return () => {
+            live = false;
+        };
+    }, [current.root, roster.group, target]);
+    const others = reach || [];
+    const toggle = (r) => setSpare((s) => (s.includes(r) ? s.filter((x) => x !== r) : [...s, r]));
+    const ban = async () => {
+        const whole = branch && others.length > 0;
+        const done = await act('remove', {
+            target,
+            ban: true,
+            hide,
+            branch: whole,
+            spare: whole ? spare : [],
+        });
+        if (done) onDone();
+    };
+    return html`<${Modal} title=${t('apps.groups.ban-this-member', 'Ban this member')} onClose=${onDone}>
+        <div class="modal-ask group-ban">
+        <${PersonInline} root=${target} current=${current} />
+        <fieldset class="group-ban-choice">
+            <legend>${t('apps.groups.their-posts-here', 'their posts in this group')}</legend>
+            <label>
+                <input type="radio" checked=${!hide} onChange=${() => setHide(false)} />
+                ${t('apps.groups.keep-them', 'keep them')}
+            </label>
+            <label>
+                <input type="radio" checked=${hide} onChange=${() => setHide(true)} />
+                ${t('apps.groups.hide-them', 'hide them')}
+            </label>
+        </fieldset>
+        ${hide && html`<p class="group-ban-note">${t('apps.groups.hidden-stays-hidden', "Lifting the ban later won't show them again.")}</p>`}
+        ${
+            reach === null
+                ? null
+                : others.length === 0
+                  ? html`<p class="group-ban-note">${t('apps.groups.nobody-came-through-them', 'Nobody came into the group through them.')}</p>`
+                  : html`<label>
+                            <input type="checkbox" checked=${branch} onChange=${(e) => setBranch(e.currentTarget.checked)} />
+                            ${t('apps.groups.ban-everyone-they-brought', 'also ban everyone who came in through them ({count})', { count: others.length })}
+                        </label>
+                        ${
+                            branch &&
+                            html`<p class="group-ban-note">${t('apps.groups.untick-to-keep', 'Untick anyone you want to keep.')}</p>
+                                <div class="people-list">
+                                    ${others.map(
+                                        (r) => html`<label class="group-ban-person" key=${r}>
+                                            <input type="checkbox" checked=${!spare.includes(r)} onChange=${() => toggle(r)} />
+                                            <${PersonInline} root=${r} current=${current} />
+                                        </label>`,
+                                    )}
+                                </div>`
+                        }`
+        }
+        <div class="modal-ask-buttons">
+            <button type="button" class="copy-bucket" onClick=${onDone}>${t('apps.groups.cancel', 'cancel')}</button>
+            <button type="button" class="copy-bucket modal-ask-danger" onClick=${ban}>${t('apps.groups.ban', 'ban')}</button>
+        </div>
+        </div>
+    <//>`;
 };
 
 /// Whoever was removed or banned and isn't back (Curtis, 2026-10-16: a banned persona nobody can

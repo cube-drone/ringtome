@@ -1913,6 +1913,103 @@ console.log(
     `  ${picturePosts.length} of ${pictures.length} pictures posted (${((Date.now() - t0) / 1000).toFixed(0)}s)`,
 );
 
+// Two groups full of people before anyone's first turn (Curtis, 2026-12-07): the hat alone founds
+// a few groups late and fills them slowly, one invite per owner's turn, so a run never had a
+// crowded one to look at. One public and one private, founded on different nodes, with most of the
+// network in each and members from every node. The founder brings in a deputy from their own node
+// (whose node then knows the join it appoints over) and makes them an owner, and the deputy brings
+// in half the rest: a branch for a branch ban to cut. The rounds then fill both with posts, labels,
+// hides and churn.
+async function seedGroup(founder, isPublic, share) {
+    const kind = isPublic ? 'public' : 'private';
+    const name = `the ${pick(rng, WORDS)} ${isPublic ? 'society' : 'circle'}`;
+    const made = await api(founder, 'POST', `/api/identity/${founder.root}/groups`, {
+        name,
+        public: isPublic,
+    });
+    const g = {
+        group: made.group,
+        name,
+        public: isPublic,
+        founder: founder.root,
+        members: new Set([founder.root]),
+        owners: new Set([founder.root]),
+        banned: new Set(),
+        invites: new Map(),
+        posts: [],
+    };
+    groups.push(g);
+    let failed = 0;
+    // An invite from `by`, taken up at once by `them`, as `invite-someone-to-a-group` and
+    // `join-a-group` do it across two turns.
+    const bring = async (by, them) => {
+        try {
+            if (them.base !== by.base) {
+                const via = await endpointOf(them.base);
+                await api(by, 'GET', `/api/id/${them.root}/profile?via=${via}`);
+            }
+            const token = await groupAct(by, g, 'invites', { invitee: them.root });
+            noteRoster(
+                g,
+                await groupAct(them, g, 'join', {
+                    invite: token.invite,
+                    founder: token.founder,
+                    inviter: token.inviter,
+                    via: token.via,
+                }),
+            );
+            g.members.add(them.root);
+            await groupAct(them, g, 'sync');
+            return true;
+        } catch (e) {
+            if (++failed <= 3) console.error(`  [seeding ${kind} group] ${e.message}`);
+            return false;
+        }
+    };
+    const deputy = pick(
+        rng,
+        personas.filter((o) => o !== founder && o.base === founder.base),
+    );
+    if (deputy && (await bring(founder, deputy))) {
+        try {
+            noteRoster(g, await groupAct(founder, g, 'appoint', { target: deputy.root }));
+            g.owners.add(deputy.root);
+        } catch (e) {
+            console.error(`  [seeding ${kind} group] ${e.message}`);
+        }
+    }
+    const rest = personas.filter((o) => o !== founder && o !== deputy && rng() < share);
+    for (const [i, them] of rest.entries()) {
+        const by = i % 2 && g.owners.has(deputy?.root) ? deputy : founder;
+        await bring(by, them);
+    }
+    console.log(
+        `  ${name} (${kind}): ${g.members.size} members from ${new Set(personas.filter((o) => g.members.has(o.root)).map((o) => o.base)).size} nodes, ${g.owners.size} owners`,
+    );
+}
+if (personas.length > 2) {
+    const publicFounder = pick(rng, personas);
+    const privateFounder =
+        pick(
+            rng,
+            personas.filter((o) => o.base !== publicFounder.base),
+        ) ??
+        pick(
+            rng,
+            personas.filter((o) => o !== publicFounder),
+        );
+    for (const [founder, isPublic, share] of [
+        [publicFounder, true, 0.75],
+        [privateFounder, false, 0.55],
+    ]) {
+        try {
+            await seedGroup(founder, isPublic, share);
+        } catch (e) {
+            console.error(`  [seeding a group] ${e.message}`);
+        }
+    }
+}
+
 // Lives: interleaved rounds, one action per persona per round, order shuffled per round -
 // the network grows the way a real one does, everyone at once, rather than one biography
 // completing before the next begins.
@@ -2001,6 +2098,15 @@ fs.writeFileSync(
                 author: r.author,
                 doc: r.doc,
                 trusted_only: r.trusted_only,
+            })),
+            // The groups, as far as the run knows them (2026-12-07): the two seeded crowds
+            // first, then whatever the rounds founded.
+            groups: groups.map((g) => ({
+                group: g.group,
+                name: g.name,
+                public: g.public,
+                founder: g.founder,
+                members: g.members.size,
             })),
         },
         null,

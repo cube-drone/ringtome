@@ -340,15 +340,21 @@ const fact = (who, root, about, key, value) =>
         };
 
         it('sends the picture to a moderator whose node has never seen it', async function () {
-            const { post_id, twin, file } = await picturePost(author, authorRoot, 61);
+            // An author the moderator's node has never met (2026-12-05): earlier claims report
+            // `author`'s posts, and that node's own sync could fetch the picture before the check.
+            const fresh = await makeUserFetch({ prefix: 'repfresh', host: HOST_B });
+            const freshRoot = await persona(fresh);
+            await fresh(`api/identity/${freshRoot}/serve`, { method: 'POST' });
+            const { post_id, twin, file } = await picturePost(fresh, freshRoot, 61);
             assert.equal(
-                (await anon(`id/${authorRoot}/docs/${twin}/body`)).status,
+                (await anon(`id/${freshRoot}/docs/${twin}/body`)).status,
                 404,
                 'the moderator node holds nothing of it',
             );
             const sent = await report(rep, repRoot, {
                 reason: 'look at this',
-                item: { author: authorRoot, doc_id: post_id },
+                target: freshRoot,
+                item: { author: freshRoot, doc_id: post_id },
             });
             assert.deepEqual(
                 sent.map((s) => s.outcome),

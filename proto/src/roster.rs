@@ -134,6 +134,20 @@ pub struct LaneAnchor {
     pub head_hash: Hash,
 }
 
+/// A ban's terms (plans/GROUPS.md, section 13, _Banning a branch_; Curtis, 2026-12-05).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ban {
+    /// Every post, public claim, label and share by a banned person in the group, up to their
+    /// coming back, is hidden - and stays hidden after an unban. An owner's unhide of one post
+    /// that names the ban outranks it.
+    pub hide: bool,
+    /// Ban everyone who came in through the target too, all the way down: whoever joined on a
+    /// grant signed by someone in the branch. It stops at anyone senior to the banning owner.
+    pub branch: bool,
+    /// The joins under the branch the banning owner spares.
+    pub accepted: Vec<Hash>,
+}
+
 /// What a join stands on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Grant {
@@ -267,11 +281,15 @@ pub enum GroupEntry {
         target: Root,
         ends: Vec<Hash>,
         anchors: Vec<LaneAnchor>,
-        ban: bool,
+        ban: Option<Ban>,
     },
+    /// Lifting a ban's refusal, and nothing else (plans/GROUPS.md, section 13, _Banning a
+    /// branch_): the person comes back by a new invite. A branch ban's is lifted for `persona`
+    /// alone, or for everyone in the branch when it names none.
     Unban {
         by: Hash,
         ban: Hash,
+        persona: Option<Root>,
     },
     /// `replaces` names every head the writer saw, so one write settles a conflict. A write
     /// that replaces an opening of the group lists the joins under it that stand, as revoking
@@ -357,7 +375,8 @@ impl GroupEntry {
     /// Encoding: an integer-keyed map, `0` the kind and every other key one field, the same key
     /// for the same field in every kind - `{0: kind, 1: by, 2: who, 3: anchors, 4: ends,
     /// 5: readmits, 6: accepted, 7: replaces, 8: flag, 9: grant, 10: id16, 11: ref,
-    /// 12: setting, 13: name, 14: group key, 15: sig}`. A list or a flag that is empty or
+    /// 12: setting, 13: name, 14: group key, 15: sig, 16: founder, 17: a ban hides,
+    /// 18: a ban takes the branch}`. A list or a flag that is empty or
     /// false is absent. An anchor is `[device, seq, head]`; a grant `[kind]` or `[kind, hash]`;
     /// a setting `[kind, value]`. Kind 3 is unused: slice 1b's stand-in post, never released,
     /// gone now that a group post is a document. [`GroupEntry::Document`] has no kind and
@@ -476,13 +495,23 @@ impl GroupEntry {
                 f.push((2, V::B(target)));
                 anchors!(anchors);
                 list!(4, ends);
-                if *ban {
+                if let Some(ban) = ban {
+                    list!(6, &ban.accepted);
                     f.push((8, V::U(1)));
+                    if ban.hide {
+                        f.push((17, V::U(1)));
+                    }
+                    if ban.branch {
+                        f.push((18, V::U(1)));
+                    }
                 }
                 10
             }
-            GroupEntry::Unban { by, ban } => {
+            GroupEntry::Unban { by, ban, persona } => {
                 f.push((1, V::B(by)));
+                if let Some(persona) = persona {
+                    f.push((2, V::B(persona)));
+                }
                 f.push((11, V::B(ban)));
                 11
             }
@@ -625,7 +654,7 @@ impl GroupEntry {
         let mut anchors: Vec<LaneAnchor> = Vec::new();
         let (mut ends, mut readmits, mut accepted, mut replaces) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let mut flag = false;
+        let (mut flag, mut hides, mut branch) = (false, false, false);
         let mut grant: Option<Grant> = None;
         let mut id16: Option<[u8; 16]> = None;
         let mut setting: Option<Setting> = None;
@@ -723,6 +752,8 @@ impl GroupEntry {
                 14 => group_key = Some(map.bytes_fixed::<32>()?),
                 15 => sig = Some(map.bytes_fixed::<64>()?),
                 16 => founder = Some(map.bytes_fixed::<32>()?),
+                17 => hides = map.uint()? == 1,
+                18 => branch = map.uint()? == 1,
                 _ => map.skip_value()?,
             }
         }
@@ -755,10 +786,16 @@ impl GroupEntry {
             7 => GroupEntry::Appoint { by: need(by)?, appointee: need(who)? },
             8 => GroupEntry::Retire { by: need(by)?, anchors },
             9 => GroupEntry::Demote { by: need(by)?, target: need(who)?, ends, anchors },
-            10 => {
-                GroupEntry::Remove { by: need(by)?, target: need(who)?, ends, anchors, ban: flag }
-            }
-            11 => GroupEntry::Unban { by: need(by)?, ban: need(link_ref)? },
+            // A ban's terms ride its flag; without it they're not canonical, and the re-encode
+            // below refuses them.
+            10 => GroupEntry::Remove {
+                by: need(by)?,
+                target: need(who)?,
+                ends,
+                anchors,
+                ban: flag.then_some(Ban { hide: hides, branch, accepted }),
+            },
+            11 => GroupEntry::Unban { by: need(by)?, ban: need(link_ref)?, persona: who },
             12 => GroupEntry::Set {
                 by: need(by)?,
                 setting: setting.ok_or(bad("a setting names what it sets"))?,
@@ -867,6 +904,9 @@ pub struct Roster {
     pub member_pins: BTreeSet<Hash>,
     /// Personas under a ban no owner has lifted.
     pub banned: BTreeSet<Root>,
+    /// Every removal that names each persona, a branch ban's among them: what an invite that
+    /// lets them back must readmit, and the ban an unban of one of them cites.
+    pub removed_by: BTreeMap<Root, BTreeSet<Hash>>,
     /// Personas an invite that counts names, not yet in the group and not banned: whose nodes
     /// the group's door opens to, so they can fetch what they're joining.
     pub invited: BTreeSet<Root>,
@@ -940,11 +980,20 @@ struct Ending {
     at: Option<(Device, u64)>,
 }
 
+/// One persona's removal. A branch ban is one of these per persona in its branch, each under
+/// the ban's hash.
+#[derive(Clone)]
 struct Removal {
     hash: Hash,
     target: Root,
     anchors: Vec<LaneAnchor>,
     ban: bool,
+    hide: bool,
+    branch: bool,
+    accepted: BTreeSet<Hash>,
+    /// The banning owner and their rank, which a branch stops at.
+    banner: Root,
+    path: Path,
 }
 
 /// A register write (a setting or a hide) that counts, with its author's rank.
@@ -962,6 +1011,75 @@ fn head(writes: &[Write]) -> Option<Hash> {
         .filter(|w| !replaced.contains(&w.hash))
         .min_by(|a, b| a.path.cmp(b.path).then(a.hash.cmp(&b.hash)))
         .map(|w| w.hash)
+}
+
+/// A branch (plans/GROUPS.md, section 13, _Banning a branch_): `target`, and everyone who joined
+/// on a grant signed by someone in it, all the way down - stopping at `banner`, at anyone
+/// `senior` to them, and at the joins in `accepted`. `signer` names the persona whose lane holds
+/// a grant's entry. The fold's, and an owner's node's when it writes the ban's anchors.
+fn reach<'a>(
+    target: Root,
+    banner: &Root,
+    accepted: &BTreeSet<Hash>,
+    joins: impl Iterator<Item = (&'a Hash, &'a Root, &'a Grant)> + Clone,
+    signer: impl Fn(&Hash) -> Option<Root>,
+    senior: impl Fn(&Root) -> bool,
+) -> BTreeSet<Root> {
+    let mut branch = BTreeSet::from([target]);
+    loop {
+        let before = branch.len();
+        for (h, joiner, grant) in joins.clone() {
+            if branch.contains(joiner) || joiner == banner || accepted.contains(h) {
+                continue;
+            }
+            let from = match grant {
+                Grant::Invite(g) | Grant::Link(g) | Grant::Appointment(g) | Grant::Open(g) => {
+                    signer(g)
+                }
+                Grant::Founder | Grant::Device(_) => None,
+            };
+            if from.is_some_and(|s| branch.contains(&s)) && !senior(joiner) {
+                branch.insert(*joiner);
+            }
+        }
+        if branch.len() == before {
+            return branch;
+        }
+    }
+}
+
+/// The branch a ban of `target` by `banner` would reach, as `roster` and `lanes` stand: whose
+/// lanes the ban anchors, and whom the app offers to spare. `banner` acts under `under`.
+pub fn branch_of(
+    roster: &Roster,
+    lanes: &[Lane],
+    target: Root,
+    banner: &Root,
+    under: &Hash,
+    accepted: &BTreeSet<Hash>,
+) -> BTreeSet<Root> {
+    let mut at: BTreeMap<Hash, Root> = BTreeMap::new();
+    let mut joins: Vec<(&Hash, &Root, &Grant)> = Vec::new();
+    for lane in lanes {
+        for e in &lane.entries {
+            at.entry(e.hash).or_insert(lane.persona);
+            if let GroupEntry::Join { grant } = &e.body {
+                joins.push((&e.hash, &lane.persona, grant));
+            }
+        }
+    }
+    joins.sort_by_key(|(h, _, _)| **h);
+    let Some(path) = roster.appointments.get(under).map(|a| &a.path) else {
+        return BTreeSet::from([target]);
+    };
+    reach(
+        target,
+        banner,
+        accepted,
+        joins.iter().copied(),
+        |h| at.get(h).copied(),
+        |p| roster.appointments.values().any(|a| a.persona == *p && a.path < *path),
+    )
 }
 
 /// Fold a group's lanes into its roster. `None` when no valid founding for `group` is held.
@@ -1112,11 +1230,17 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                             at: None,
                         });
                         if let GroupEntry::Remove { ban, .. } = &e.body {
+                            let terms = ban.clone().unwrap_or_default();
                             removals.push(Removal {
                                 hash: e.hash,
                                 target: *target,
                                 anchors: anchors.clone(),
-                                ban: *ban,
+                                ban: ban.is_some(),
+                                hide: terms.hide,
+                                branch: terms.branch,
+                                accepted: terms.accepted.into_iter().collect(),
+                                banner: persona,
+                                path: path.clone(),
                             });
                         }
                     }
@@ -1133,9 +1257,12 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     let mut invites: BTreeMap<Hash, (&Root, BTreeSet<Hash>)> = BTreeMap::new();
     let mut links: BTreeSet<Hash> = BTreeSet::new();
     let mut unlinks: BTreeMap<Hash, Vec<BTreeSet<Hash>>> = BTreeMap::new();
-    let mut unbanned: BTreeSet<Hash> = BTreeSet::new();
+    // Each lifted ban, for one persona or (`None`) everyone it banned.
+    let mut unbanned: BTreeSet<(Hash, Option<Root>)> = BTreeSet::new();
     let mut settings: BTreeMap<u8, Vec<Write>> = BTreeMap::new();
     let mut hides: BTreeMap<Hash, Vec<Write>> = BTreeMap::new();
+    // (post, what a hide of it replaces): a ban among them is one its register has moved on from.
+    let mut moved_on: BTreeSet<(Hash, Hash)> = BTreeSet::new();
     let mut pins: BTreeMap<Hash, Vec<Write>> = BTreeMap::new();
     for (h, appt) in &acts {
         let (_, e) = entry(h).expect("an act is held");
@@ -1151,8 +1278,8 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             GroupEntry::Unlink { link, accepted, .. } => {
                 unlinks.entry(*link).or_default().push(accepted.iter().copied().collect());
             }
-            GroupEntry::Unban { ban, .. } => {
-                unbanned.insert(*ban);
+            GroupEntry::Unban { ban, persona, .. } => {
+                unbanned.insert((*ban, *persona));
             }
             GroupEntry::Set { setting, replaces, .. } => {
                 // A write replaces only its own setting's history.
@@ -1173,6 +1300,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                 });
             }
             GroupEntry::Hide { post, replaces, .. } => {
+                moved_on.extend(replaces.iter().map(|r| (*post, *r)));
                 // A write replaces only that post's own history.
                 let replaces = replaces
                     .iter()
@@ -1223,11 +1351,52 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             _ => None,
         })
         .collect();
-    let banned: BTreeSet<Root> = removals
+    let joins: BTreeMap<Hash, (&Root, &Grant)> = lanes
         .iter()
-        .filter(|r| r.ban && !unbanned.contains(&r.hash))
-        .map(|r| r.target)
+        .flat_map(|lane| {
+            lane.entries.iter().filter_map(move |e| match &e.body {
+                GroupEntry::Join { grant } => Some((e.hash, (&lane.persona, grant))),
+                _ => None,
+            })
+        })
         .collect();
+
+    // A branch ban (plans/GROUPS.md, section 13, _Banning a branch_) reaches everyone who joined
+    // on a grant signed by someone in the branch - valid or not, counted or not, so an invite
+    // stockpiled before the ban and taken up after it lands its taker in the branch on arrival.
+    // It stops at the banning owner, at anyone senior to them, and at the joins it spares. Each
+    // persona reached is removed under the ban's hash: their lanes stand through the ban's
+    // anchors, and at nothing where it names none.
+    let signer = |h: &Hash| entry(h).map(|(lane, _)| lane.persona);
+    let mut branched: BTreeSet<Root> = BTreeSet::new();
+    let mut reached: Vec<Removal> = Vec::new();
+    for r in removals.iter().filter(|r| r.ban && r.branch) {
+        let branch = reach(
+            r.target,
+            &r.banner,
+            &r.accepted,
+            joins.iter().map(|(h, (p, g))| (h, *p, *g)),
+            signer,
+            |p| appts.values().any(|a| a.persona == *p && a.path < r.path),
+        );
+        for persona in &branch {
+            if *persona != r.target {
+                reached.push(Removal { target: *persona, ..r.clone() });
+            }
+        }
+        branched.extend(branch);
+    }
+    removals.extend(reached);
+
+    let released = |r: &Removal| {
+        unbanned.contains(&(r.hash, None)) || unbanned.contains(&(r.hash, Some(r.target)))
+    };
+    let banned: BTreeSet<Root> =
+        removals.iter().filter(|r| r.ban && !released(r)).map(|r| r.target).collect();
+    let mut removed_by: BTreeMap<Root, BTreeSet<Hash>> = BTreeMap::new();
+    for r in &removals {
+        removed_by.entry(r.target).or_default().insert(r.hash);
+    }
 
     // 3. Members, lane by lane. A grant is judged on its own terms - never on how the lane that
     // holds it fared - so lanes never wait on one another.
@@ -1267,15 +1436,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     }
     let ctx = Ctx {
         founder: founding.founder,
-        joins: lanes
-            .iter()
-            .flat_map(|lane| {
-                lane.entries.iter().filter_map(move |e| match &e.body {
-                    GroupEntry::Join { grant } => Some((e.hash, (&lane.persona, grant))),
-                    _ => None,
-                })
-            })
-            .collect(),
+        joins,
         invites: &invites,
         links: &links,
         unlinks: &unlinks,
@@ -1320,6 +1481,8 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     let mut posts: BTreeSet<Hash> = BTreeSet::new();
     let mut claims: Vec<(Root, [u8; 16], bool, Hash)> = Vec::new();
     let mut admitting: Vec<(Root, Option<&Grant>)> = Vec::new();
+    // What a ban hid (a post's version, or a public claim), and under which bans.
+    let mut ban_hidden: BTreeMap<Hash, Vec<Hash>> = BTreeMap::new();
     for lane in &lanes {
         // Where removals cut this lane, and the leaves written on the persona's other lanes.
         // `-1` is "before the first entry".
@@ -1342,6 +1505,12 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         let mut member = false;
         let mut admitted_by: Option<&Grant> = None; // the grant that made it a member, if a join
         let mut pending: BTreeSet<Hash> = BTreeSet::new(); // removals a rejoin must readmit
+                                                           // The bans that hide what this lane says, until a join after them lets the persona back.
+        let mut hiding: Vec<Hash> = removals
+            .iter()
+            .filter(|r| r.target == lane.persona && r.ban && r.hide)
+            .map(|r| r.hash)
+            .collect();
         for e in &lane.entries {
             while let Some((_, removal)) = cuts.next_if(|(at, _)| *at < i128::from(e.seq)) {
                 member = false;
@@ -1368,10 +1537,12 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                         readmits.contains(p)
                             && removals
                                 .iter()
-                                .find(|r| r.hash == *p)
-                                .is_none_or(|r| !r.ban || unbanned.contains(&r.hash))
+                                .find(|r| r.hash == *p && r.target == lane.persona)
+                                .is_none_or(|r| !r.ban || released(r))
                     });
                     if lifted && grant_ok(&lane.persona, &e.hash, grant, &ctx, 0) {
+                        // Back after the bans that hid them: what they say now is seen.
+                        hiding.retain(|h| !pending.contains(h));
                         member = true;
                         admitted_by = Some(grant);
                         pending.clear();
@@ -1385,11 +1556,18 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                 GroupEntry::Document { retract, .. } if member => {
                     if !retract {
                         posts.insert(e.hash);
+                        if !hiding.is_empty() {
+                            ban_hidden.insert(e.hash, hiding.clone());
+                        }
                     }
                     counted.insert(e.hash);
                 }
+                // A ban that hides takes their labels and shares away outright: neither has a
+                // hide of its own to undo it with.
                 GroupEntry::Label { .. } | GroupEntry::Share { .. } if member => {
-                    counted.insert(e.hash);
+                    if hiding.is_empty() {
+                        counted.insert(e.hash);
+                    }
                 }
                 GroupEntry::MemberPin { .. } if member => {
                     counted.insert(e.hash);
@@ -1398,6 +1576,9 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                 GroupEntry::Public { doc, retract } if member => {
                     counted.insert(e.hash);
                     claims.push((lane.persona, *doc, *retract, e.hash));
+                    if !hiding.is_empty() {
+                        ban_hidden.insert(e.hash, hiding.clone());
+                    }
                 }
                 _ => {}
             }
@@ -1521,13 +1702,23 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         }
     }
     let claim_hashes: BTreeSet<Hash> = claimed.values().copied().collect();
-    let hidden: BTreeSet<Hash> = hides
+    // A post is hidden by its own register's head, or by a ban that hid it - until a hide of it
+    // that names the ban moves its register on, after which the register alone decides.
+    let hidden: BTreeSet<Hash> = posts
         .iter()
-        .filter(|(post, _)| posts.contains(*post) || claim_hashes.contains(*post))
-        .filter_map(|(post, writes)| {
-            let h = head(writes)?;
-            matches!(entry(&h)?.1.body, GroupEntry::Hide { hidden: true, .. }).then_some(*post)
+        .chain(claim_hashes.iter())
+        .filter(|post| {
+            let by_ban = ban_hidden
+                .get(*post)
+                .is_some_and(|bans| bans.iter().all(|b| !moved_on.contains(&(**post, *b))));
+            by_ban
+                || hides.get(*post).and_then(|w| head(w)).is_some_and(|h| {
+                    entry(&h).is_some_and(|(_, e)| {
+                        matches!(e.body, GroupEntry::Hide { hidden: true, .. })
+                    })
+                })
         })
+        .copied()
         .collect();
 
     // An invite a counted join took up is spent: its invitee isn't waiting at the door any more,
@@ -1544,9 +1735,12 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     // ...and an invite that couldn't let its invitee back in opens no door either: one made
     // before their removal, that doesn't readmit it (2026-10-15, the groups suite - a leftover
     // invite kept serving a removed member the group, removal and all).
+    // ...nor does one signed by anyone a branch ban reached, ever (section 13: its grants are
+    // void, an unban or no).
     let invited: BTreeSet<Root> = invites
         .iter()
         .filter(|(h, _)| !spent.contains(*h))
+        .filter(|(h, _)| entry(h).is_none_or(|(lane, _)| !branched.contains(&lane.persona)))
         .filter(|(_, (to, readmits))| {
             removals.iter().filter(|r| r.target == **to).all(|r| readmits.contains(&r.hash))
         })
@@ -1618,6 +1812,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         owner_pins,
         member_pins,
         banned,
+        removed_by,
         invited,
         appointments,
     })
@@ -1636,6 +1831,7 @@ mod tests {
     const X: Root = [7; 32];
     const Y: Root = [8; 32];
     const Z: Root = [9; 32];
+    const Q: Root = [10; 32];
 
     fn dev(persona: &Root, k: u8) -> Device {
         let mut d = *persona;
@@ -1831,7 +2027,7 @@ mod tests {
         assert!(third_node.posts.contains(&flood), "before the removal, it counts");
 
         let by = w.found;
-        w.add(F, 0, GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: false });
+        w.add(F, 0, GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: None });
         let r = w.fold();
         assert_eq!(r.members, set(&[F]));
         assert!(r.posts.contains(&seen), "the anchored prefix stands");
@@ -1848,13 +2044,13 @@ mod tests {
         let mutiny = w.add(
             J,
             0,
-            GroupEntry::Remove { by: ap_j, target: A, ends: vec![ap_a], anchors, ban: false },
+            GroupEntry::Remove { by: ap_j, target: A, ends: vec![ap_a], anchors, ban: None },
         );
         let anchors = w.anchors(&[F]);
         let regicide = w.add(
             J,
             0,
-            GroupEntry::Remove { by: ap_j, target: F, ends: vec![], anchors, ban: false },
+            GroupEntry::Remove { by: ap_j, target: F, ends: vec![], anchors, ban: None },
         );
         let r = w.fold();
         assert_eq!(r.members, set(&[F, A, J]));
@@ -1867,7 +2063,7 @@ mod tests {
         w.add(
             A,
             0,
-            GroupEntry::Remove { by: ap_a, target: J, ends: vec![ap_j], anchors, ban: false },
+            GroupEntry::Remove { by: ap_a, target: J, ends: vec![ap_j], anchors, ban: None },
         );
         let r = w.fold();
         assert_eq!(r.members, set(&[F, A]));
@@ -1887,7 +2083,7 @@ mod tests {
         let mutiny = w.add(
             C,
             0,
-            GroupEntry::Remove { by: ap_c, target: B, ends: vec![ap_b], anchors, ban: false },
+            GroupEntry::Remove { by: ap_c, target: B, ends: vec![ap_b], anchors, ban: None },
         );
         let anchors = w.anchors(&[B, C]);
         w.add(F, 0, GroupEntry::Demote { by: found, target: B, ends: vec![ap_b], anchors });
@@ -1916,7 +2112,7 @@ mod tests {
         let removal = w.add(
             F,
             0,
-            GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false },
+            GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None },
         );
         assert!(w.fold().invited.is_empty(), "the leftover invite predates the removal");
         w.add(
@@ -2064,7 +2260,13 @@ mod tests {
         let ban = w.add(
             F,
             0,
-            GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: true },
+            GroupEntry::Remove {
+                by: found,
+                target: B,
+                ends: vec![],
+                anchors,
+                ban: Some(Ban::default()),
+            },
         );
         let back = w.add(
             F,
@@ -2082,7 +2284,7 @@ mod tests {
         assert_eq!(r.banned, set(&[B]));
         assert!(r.invited.is_empty(), "a banned persona's invite opens no door");
 
-        w.add(F, 0, GroupEntry::Unban { by: found, ban });
+        w.add(F, 0, GroupEntry::Unban { by: found, ban, persona: None });
         let r = w.fold();
         assert_eq!(r.members, set(&[F, B]), "lifted, and the readmitting invite stands");
         assert!(r.banned.is_empty());
@@ -2097,7 +2299,7 @@ mod tests {
         let removal = w.add(
             F,
             0,
-            GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false },
+            GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None },
         );
         let plain = w.add(
             F,
@@ -2135,7 +2337,7 @@ mod tests {
         let early = w.post(B, 0);
         let mut anchors = w.anchors(&[B]);
         anchors[0].head_hash = [0xee; 32];
-        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false });
+        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None });
         let r = w.fold();
         assert!(!r.posts.contains(&early));
         assert!(!r.members.contains(&B));
@@ -2154,7 +2356,7 @@ mod tests {
         // The remover had seen only B's first computer: the second stands at nothing.
         let anchors: Vec<LaneAnchor> =
             w.anchors(&[B]).into_iter().filter(|a| a.device == dev(&B, 0)).collect();
-        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false });
+        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None });
         let r = w.fold();
         assert!(!r.posts.contains(&from_phone));
         assert_eq!(r.members, set(&[F]));
@@ -2367,9 +2569,30 @@ mod tests {
             GroupEntry::Appoint { by: h(1), appointee: A },
             GroupEntry::Retire { by: h(1), anchors: vec![a, a] },
             GroupEntry::Demote { by: h(1), target: A, ends: vec![h(4)], anchors: vec![a] },
-            GroupEntry::Remove { by: h(1), target: B, ends: vec![], anchors: vec![a], ban: true },
-            GroupEntry::Remove { by: h(1), target: B, ends: vec![], anchors: vec![], ban: false },
-            GroupEntry::Unban { by: h(1), ban: h(6) },
+            GroupEntry::Remove {
+                by: h(1),
+                target: B,
+                ends: vec![],
+                anchors: vec![a],
+                ban: Some(Ban::default()),
+            },
+            GroupEntry::Remove { by: h(1), target: B, ends: vec![], anchors: vec![], ban: None },
+            GroupEntry::Unban { by: h(1), ban: h(6), persona: None },
+            GroupEntry::Remove {
+                by: h(1),
+                target: B,
+                ends: vec![h(4)],
+                anchors: vec![a, a],
+                ban: Some(Ban { hide: true, branch: true, accepted: vec![h(2), h(3)] }),
+            },
+            GroupEntry::Remove {
+                by: h(1),
+                target: B,
+                ends: vec![],
+                anchors: vec![],
+                ban: Some(Ban { hide: false, branch: true, accepted: vec![] }),
+            },
+            GroupEntry::Unban { by: h(1), ban: h(6), persona: Some(C) },
             GroupEntry::Set {
                 by: h(1),
                 setting: Setting::Name("Tater Tots".into()),
@@ -2448,6 +2671,257 @@ mod tests {
         assert!(GroupEntry::decode(&spelled(None)).is_ok());
         assert!(GroupEntry::decode(&spelled(Some(1))).is_ok());
         assert!(GroupEntry::decode(&spelled(Some(0))).is_err());
+        // A ban's terms without its flag are a removal spelled two ways, and refused.
+        let mut w = Writer::new();
+        w.map(4);
+        w.uint(0);
+        w.uint(10);
+        w.uint(1);
+        w.bytes(&h(1));
+        w.uint(2);
+        w.bytes(&B);
+        w.uint(18);
+        w.uint(1);
+        assert!(GroupEntry::decode(&w.into_bytes()).is_err());
+    }
+
+    fn branch_ban(hide: bool, accepted: Vec<Hash>) -> Option<Ban> {
+        Some(Ban { hide, branch: true, accepted })
+    }
+
+    /// Section 13, _Banning a branch_: an owner banned with their branch takes everyone who came
+    /// in through them, all the way down - and an invite they stockpiled before the ban lets
+    /// nobody in after it, its taker banned on arrival.
+    #[test]
+    fn a_branch_ban_takes_everyone_who_came_in_through_them() {
+        let mut w = World::new();
+        let found = w.found;
+        let founding = w.founding.clone();
+        let ap_a = w.appoint(F, found, A);
+        let inv_x = w.add(
+            A,
+            0,
+            GroupEntry::Invite {
+                by: ap_a,
+                invitee: X,
+                readmits: vec![],
+                founding: founding.clone(),
+            },
+        );
+        w.add(X, 0, GroupEntry::Join { grant: Grant::Invite(inv_x) });
+        let ap_s = w.appoint(A, ap_a, S); // A's sock, made an owner
+        let inv_y = w.add(
+            S,
+            0,
+            GroupEntry::Invite {
+                by: ap_s,
+                invitee: Y,
+                readmits: vec![],
+                founding: founding.clone(),
+            },
+        );
+        w.add(Y, 0, GroupEntry::Join { grant: Grant::Invite(inv_y) });
+        // The stockpile: signed while A stood, not yet taken up.
+        let inv_z =
+            w.add(A, 0, GroupEntry::Invite { by: ap_a, invitee: Z, readmits: vec![], founding });
+        assert!(w.fold().invited.contains(&Z));
+
+        let anchors = w.anchors(&[A, S, X, Y]);
+        let ban = w.add(
+            F,
+            0,
+            GroupEntry::Remove {
+                by: found,
+                target: A,
+                ends: vec![ap_a],
+                anchors,
+                ban: branch_ban(false, vec![]),
+            },
+        );
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F]));
+        assert_eq!(r.banned, set(&[A, S, X, Y]));
+        assert!(r.invited.is_empty(), "the stockpiled invite opens no door");
+        assert_eq!(r.removed_by[&Y], BTreeSet::from([ban]));
+
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Invite(inv_z) });
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F]), "taken up after the ban, it lets nobody in");
+        assert_eq!(r.banned, set(&[A, S, X, Y, Z]), "and its taker is in the branch");
+    }
+
+    /// A branch stops at the banning owner's seniors and at the joins the ban spares; anyone
+    /// else in it is banned whatever other way in they had.
+    #[test]
+    fn a_branch_ban_stops_at_a_senior_and_at_what_it_spares() {
+        let mut w = World::new();
+        let found = w.found;
+        let founding = w.founding.clone();
+        w.add(F, 0, GroupEntry::Appoint { by: found, appointee: Q }); // senior to B, never taken up
+        let ap_b = w.appoint(F, found, B);
+        let ap_j = w.appoint(B, ap_b, J);
+        let invite = |w: &mut World, to: Root| {
+            let inv = w.add(
+                J,
+                0,
+                GroupEntry::Invite {
+                    by: ap_j,
+                    invitee: to,
+                    readmits: vec![],
+                    founding: founding.clone(),
+                },
+            );
+            w.add(to, 0, GroupEntry::Join { grant: Grant::Invite(inv) })
+        };
+        invite(&mut w, Q);
+        invite(&mut w, X);
+        let spared = invite(&mut w, Y);
+        // X has another way in too: the founder's own invite. It doesn't save them.
+        w.invite(X);
+        let anchors = w.anchors(&[J, X, Y]);
+        w.add(
+            B,
+            0,
+            GroupEntry::Remove {
+                by: ap_b,
+                target: J,
+                ends: vec![ap_j],
+                anchors,
+                ban: branch_ban(false, vec![spared]),
+            },
+        );
+        let r = w.fold();
+        assert_eq!(r.banned, set(&[J, X]));
+        assert_eq!(r.members, set(&[F, B, Q, Y]));
+        assert!(r.owners.contains_key(&Q), "senior to the ban, and an owner still");
+    }
+
+    /// Hide or keep, chosen when banning: kept, what they said stands; hidden, every post and
+    /// claim of theirs is hidden and their labels gone - until an owner's unhide that names the
+    /// ban, post by post, and still after an unban. What they say once back is seen.
+    #[test]
+    fn a_ban_hides_or_keeps_what_they_said() {
+        for hide in [false, true] {
+            let mut w = World::new();
+            let found = w.found;
+            w.invite(B);
+            let first = w.post(B, 0);
+            let second = w.post(B, 0);
+            let label = w.add(B, 0, GroupEntry::Label { doc: [0; 16] });
+            let anchors = w.anchors(&[B]);
+            let ban = w.add(
+                F,
+                0,
+                GroupEntry::Remove {
+                    by: found,
+                    target: B,
+                    ends: vec![],
+                    anchors,
+                    ban: Some(Ban { hide, branch: false, accepted: vec![] }),
+                },
+            );
+            let r = w.fold();
+            assert!(r.posts.contains(&first) && r.posts.contains(&second), "they count");
+            assert_eq!(r.hidden.contains(&first), hide);
+            assert_eq!(r.hidden.contains(&second), hide);
+            assert_eq!(r.counted.contains(&label), !hide);
+            if !hide {
+                continue;
+            }
+            w.add(
+                F,
+                0,
+                GroupEntry::Hide { by: found, post: first, hidden: false, replaces: vec![ban] },
+            );
+            assert!(!w.fold().hidden.contains(&first), "an unhide naming the ban");
+
+            w.add(F, 0, GroupEntry::Unban { by: found, ban, persona: None });
+            let back = w.add(
+                F,
+                0,
+                GroupEntry::Invite {
+                    by: found,
+                    invitee: B,
+                    readmits: vec![ban],
+                    founding: w.founding.clone(),
+                },
+            );
+            w.add(B, 0, GroupEntry::Join { grant: Grant::Invite(back) });
+            let fresh = w.post(B, 0);
+            let r = w.fold();
+            assert!(r.members.contains(&B));
+            assert!(r.hidden.contains(&second), "an unban doesn't unhide");
+            assert!(!r.hidden.contains(&fresh), "what they say once back is seen");
+        }
+    }
+
+    /// An unban lifts the refusal and nothing else: the person comes back by a new invite that
+    /// readmits the ban, and the invites the ban voided stay void.
+    #[test]
+    fn an_unban_releases_and_a_stockpiled_invite_stays_void() {
+        let mut w = World::new();
+        let found = w.found;
+        let founding = w.founding.clone();
+        let ap_a = w.appoint(F, found, A);
+        let inv_x = w.add(
+            A,
+            0,
+            GroupEntry::Invite {
+                by: ap_a,
+                invitee: X,
+                readmits: vec![],
+                founding: founding.clone(),
+            },
+        );
+        w.add(X, 0, GroupEntry::Join { grant: Grant::Invite(inv_x) });
+        let inv_z = w.add(
+            A,
+            0,
+            GroupEntry::Invite {
+                by: ap_a,
+                invitee: Z,
+                readmits: vec![],
+                founding: founding.clone(),
+            },
+        );
+        let anchors = w.anchors(&[A, X]);
+        let ban = w.add(
+            F,
+            0,
+            GroupEntry::Remove {
+                by: found,
+                target: A,
+                ends: vec![ap_a],
+                anchors,
+                ban: branch_ban(false, vec![]),
+            },
+        );
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Invite(inv_z) });
+
+        w.add(F, 0, GroupEntry::Unban { by: found, ban, persona: Some(X) });
+        let r = w.fold();
+        assert_eq!(r.banned, set(&[A, Z]), "X alone is released");
+        assert!(!r.members.contains(&X), "and isn't back without an invite");
+
+        w.add(F, 0, GroupEntry::Unban { by: found, ban, persona: None });
+        let r = w.fold();
+        assert!(r.banned.is_empty());
+        assert_eq!(r.members, set(&[F]), "the stockpiled invite still lets nobody in");
+
+        for who in [X, Z] {
+            let back = w.add(
+                F,
+                0,
+                GroupEntry::Invite {
+                    by: found,
+                    invitee: who,
+                    readmits: vec![ban],
+                    founding: founding.clone(),
+                },
+            );
+            w.add(who, 0, GroupEntry::Join { grant: Grant::Invite(back) });
+        }
+        assert_eq!(w.fold().members, set(&[F, X, Z]), "each back by a new invite");
     }
 
     /// A takedown is the author's, counted while they're a member; the version it takes down
@@ -2459,7 +2933,7 @@ mod tests {
         let before = w.add(B, 0, GroupEntry::Label { doc: [1; 16] });
         let found = w.found;
         let anchors = w.anchors(&[B]);
-        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false });
+        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None });
         let after = w.add(B, 0, GroupEntry::Label { doc: [1; 16] });
         let r = w.fold();
         assert!(r.counted.contains(&before), "said while a member");
@@ -2476,7 +2950,7 @@ mod tests {
         let before = w.add(B, 0, share.clone());
         let found = w.found;
         let anchors = w.anchors(&[B]);
-        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: false });
+        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None });
         let after = w.add(B, 0, share.clone());
         let r = w.fold();
         assert!(r.counted.contains(&before), "shared while a member");
@@ -2600,7 +3074,7 @@ mod tests {
         let anchors = w.anchors(&[B]);
         assert_eq!(anchors.len(), 2, "both lanes named");
         let by = w.found;
-        w.add_public(F, 0, GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: false });
+        w.add_public(F, 0, GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: None });
         let after = w.post(B, 0);
         let r = w.fold();
         assert_eq!(r.members, set(&[F]));
@@ -2645,7 +3119,7 @@ mod tests {
         out.add_public(
             F,
             0,
-            GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: false },
+            GroupEntry::Remove { by, target: B, ends: vec![], anchors, ban: None },
         );
         assert!(out.fold().public_posts.is_empty(), "a removal ends every claim of theirs");
 

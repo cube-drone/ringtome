@@ -268,6 +268,40 @@
     color: var(--muted);
 }
 
+/* An owner's ban, under the member's row (2026-12-05): its choices, and whom it reaches. */
+/* A long branch scrolls inside the modal, which keeps its buttons in reach. */
+.group-ban .people-list {
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+.group-ban-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.group-ban-choice legend {
+    padding: 0;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+}
+
+.group-ban label,
+.group-ban-person {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.group-ban-note {
+    margin: 0;
+    color: var(--muted);
+}
+
 .group-member-acts {
     display: flex;
     flex-wrap: wrap;

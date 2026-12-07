@@ -25,8 +25,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use ringtome_proto::registry::{entry_type, service, DocHeaderPlain, PostRetraction};
 use ringtome_proto::roster::{
-    self as fold, Admission, Founding, Grant, GroupEntry, GroupId, Hash, JoinMode, Lane,
-    LaneAnchor, LaneEntry, Root, Roster, Setting,
+    self as fold, branch_of, Admission, Ban, Founding, Grant, GroupEntry, GroupId, Hash, JoinMode,
+    Lane, LaneAnchor, LaneEntry, Root, Roster, Setting,
 };
 use ringtome_proto::Payload;
 use serde::Deserialize;
@@ -1597,7 +1597,10 @@ pub async fn out_since(state: &AppState, group: &GroupId, root: &str) -> Option<
         .flat_map(|l| l.entries.iter().map(move |e| (l.persona, e)))
         .filter(|(_, e)| roster.counted.contains(&e.hash))
         .filter(|(persona, e)| match &e.body {
-            GroupEntry::Remove { target: t, .. } => *t == target,
+            // A branch ban removes everyone it reached under its own hash (`removed_by`).
+            GroupEntry::Remove { .. } => {
+                roster.removed_by.get(&target).is_some_and(|r| r.contains(&e.hash))
+            }
             GroupEntry::Leave { .. } => *persona == target,
             _ => false,
         })
@@ -2901,26 +2904,14 @@ fn ending(roster: &Roster, lanes: &[Lane], target: &Root) -> (Vec<Hash>, Vec<Lan
     (ends, anchors_of(lanes, &people))
 }
 
-/// The removals that count, as `(entry hash, target, ban)`.
-fn removals_of(roster: &Roster, lanes: &[Lane]) -> Vec<(Hash, Root, bool)> {
-    lanes
-        .iter()
-        .flat_map(|l| l.entries.iter())
-        .filter(|e| roster.counted.contains(&e.hash))
-        .filter_map(|e| match &e.body {
-            GroupEntry::Remove { target, ban, .. } => Some((e.hash, *target, *ban)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn roster_json(group: &GroupId, roster: &Roster, lanes: &[Lane], me: &Root) -> serde_json::Value {
+fn roster_json(group: &GroupId, roster: &Roster, me: &Root) -> serde_json::Value {
     let list = |s: &BTreeSet<Root>| s.iter().map(hex::encode).collect::<Vec<_>>();
     // Removed and not back (Curtis, 2026-10-16: the roster lists them, so an owner can find them
     // again): not in the group, not banned (they're listed as banned), not invited back yet.
-    let removed: BTreeSet<Root> = removals_of(roster, lanes)
-        .into_iter()
-        .map(|(_, target, _)| target)
+    let removed: BTreeSet<Root> = roster
+        .removed_by
+        .keys()
+        .copied()
         .filter(|t| {
             !roster.members.contains(t) && !roster.banned.contains(t) && !roster.invited.contains(t)
         })
@@ -2986,6 +2977,7 @@ pub fn router(upload_limit: usize) -> Router<AppState> {
         .route("/api/identity/{root}/groups/{group}/decline", post(decline_handler))
         .route("/api/identity/{root}/groups/{group}/remove", post(remove_handler))
         .route("/api/identity/{root}/groups/{group}/unban", post(unban_handler))
+        .route("/api/identity/{root}/groups/{group}/branch/{target}", get(branch_handler))
         .route("/api/identity/{root}/groups/{group}/demote", post(demote_handler))
         .route("/api/identity/{root}/groups/{group}/appoint", post(appoint_handler))
         .route("/api/identity/{root}/groups/{group}/settings", post(settings_handler))
@@ -3136,8 +3128,8 @@ async fn found_handler(
     // Its standing room, from the start (Curtis, 2026-10-16: "when a group is created a default
     // #general is founded").
     open_general(&state, &data, &root, group, &me).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// What the standing room is called.
@@ -3210,8 +3202,8 @@ async fn general_handler(
         }
     }
     open_general(&state, &data, &root, group, &me).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// GET `/api/identity/{root}/groups` - the groups this persona is in, or invited to - an invite
@@ -3318,13 +3310,13 @@ async fn open_handler(
         )));
     }
     sync_group(&state, &root, &group, &inviters).await;
-    let (roster, lanes) = current(&state, &group, &me).await.map_err(|_| {
+    let (roster, _) = current(&state, &group, &me).await.map_err(|_| {
         AppError::NotFound(crate::msg!(
             "roster.the-group-cant-be-reached",
             "the group can't be reached just now, so try again in a little while"
         ))
     })?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// GET `/api/identity/{root}/groups/{group}` - the roster as this node holds it.
@@ -3335,8 +3327,8 @@ async fn roster_handler(
 ) -> Answer {
     let (_, me) = me_of(&state, &session, &root).await?;
     let group = group_of(&group)?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// POST `.../groups/{group}/sync` - push this persona's lanes, pull everyone else's.
@@ -3351,7 +3343,7 @@ async fn sync_handler(
     // A persona who has left still syncs - that's how the leave gets out - and is answered
     // without the roster, which is no longer theirs to read.
     match current(&state, &group, &me).await {
-        Ok((roster, lanes)) => Ok(Json(roster_json(&group, &roster, &lanes, &me))),
+        Ok((roster, _)) => Ok(Json(roster_json(&group, &roster, &me))),
         Err(AppError::NotFound(_)) => Ok(Json(serde_json::json!({ "group": hex::encode(group) }))),
         Err(e) => Err(e),
     }
@@ -3413,16 +3405,10 @@ async fn invite_handler(
     })?;
     let (roster, lanes) = current(&state, &group, &me).await?;
     let by = acting(&roster, &me)?;
-    // Readmit every removal of theirs this node has seen: inviting someone back is meaning to.
-    let readmits: Vec<Hash> = lanes
-        .iter()
-        .flat_map(|l| l.entries.iter())
-        .filter(|e| {
-            roster.counted.contains(&e.hash)
-                && matches!(&e.body, GroupEntry::Remove { target, .. } if *target == invitee)
-        })
-        .map(|e| e.hash)
-        .collect();
+    // Readmit every removal of theirs this node has seen, a branch ban's among them: inviting
+    // someone back is meaning to.
+    let readmits: Vec<Hash> =
+        roster.removed_by.get(&invitee).into_iter().flatten().copied().collect();
     let founding = founding_of(&lanes).ok_or_else(|| {
         AppError::NotFound(crate::msg!("roster.no-such-group-here", "no such group here"))
     })?;
@@ -3520,8 +3506,8 @@ async fn join_handler(
     .await?;
     crate::fold::fold_now(&state, &root).await;
     sync_group(&state, &root, &group, &seed).await;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// An invite to `me` this node holds that the roster counts and no join has used.
@@ -3621,6 +3607,14 @@ struct TargetRequest {
     target: String,
     #[serde(default)]
     ban: bool,
+    /// A ban's terms (plans/GROUPS.md, section 13, _Banning a branch_): hide everything they
+    /// said, and ban everyone who came in through them too - but for the personas in `spare`.
+    #[serde(default)]
+    hide: bool,
+    #[serde(default)]
+    branch: bool,
+    #[serde(default)]
+    spare: Vec<String>,
 }
 
 fn target_of(req: &TargetRequest) -> Result<Root, AppError> {
@@ -3642,16 +3636,65 @@ async fn remove_handler(
     let target = target_of(&req)?;
     let (roster, lanes) = current(&state, &group, &me).await?;
     let by = acting(&roster, &me)?;
-    let (ends, anchors) = ending(&roster, &lanes, &target);
-    let entry = GroupEntry::Remove { by, target, ends, anchors, ban: req.ban };
+    let (ends, mut anchors) = ending(&roster, &lanes, &target);
+    let ban = req.ban.then(|| {
+        let accepted = spared_joins(&lanes, &req.spare);
+        if req.branch {
+            // Everyone in the branch this node has seen stands through what it has seen of them;
+            // the rest, at nothing. The target and the owners beneath them come first, so a
+            // branch too big for one entry loses only its farthest reaches.
+            let branch = branch_of(&roster, &lanes, target, &me, &by, &accepted);
+            for a in anchors_of(&lanes, &branch) {
+                if anchors.len() < GroupEntry::MAX_ANCHORS && !anchors.contains(&a) {
+                    anchors.push(a);
+                }
+            }
+        }
+        Ban { hide: req.hide, branch: req.branch, accepted: accepted.into_iter().collect() }
+    });
+    let entry = GroupEntry::Remove { by, target, ends, anchors, ban };
     write(&state, &data, &root, group, entry).await?;
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
+}
+
+/// The joins a branch ban spares: every join of these personas but a second computer's, which
+/// follows its persona's first.
+fn spared_joins(lanes: &[Lane], spare: &[String]) -> BTreeSet<Hash> {
+    let spare: BTreeSet<Root> = spare.iter().filter_map(|p| root_of(p)).collect();
+    lanes
+        .iter()
+        .filter(|l| spare.contains(&l.persona))
+        .flat_map(|l| l.entries.iter())
+        .filter(
+            |e| matches!(&e.body, GroupEntry::Join { grant } if !matches!(grant, Grant::Device(_))),
+        )
+        .map(|e| e.hash)
+        .collect()
+}
+
+/// GET `.../groups/{group}/branch/{target}` - who a branch ban of `target` would reach, as this
+/// node has seen the group: what the app lists for the owner to spare.
+async fn branch_handler(
+    session: Session,
+    State(state): State<AppState>,
+    Path((root, group, target)): Path<(String, String, String)>,
+) -> Answer {
+    let (_, me) = me_of(&state, &session, &root).await?;
+    let group = group_of(&group)?;
+    let target = root_of(&target).ok_or_else(|| {
+        AppError::BadRequest(crate::msg!("roster.not-a-persona", "that isn't a persona"))
+    })?;
     let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let by = acting(&roster, &me)?;
+    let branch = branch_of(&roster, &lanes, target, &me, &by, &BTreeSet::new());
+    let others: Vec<String> = branch.iter().filter(|p| **p != target).map(hex::encode).collect();
+    Ok(Json(serde_json::json!({ "target": hex::encode(target), "branch": others })))
 }
 
 /// POST `.../groups/{group}/unban` - an owner lifts a ban: every ban on `target` that still
-/// stands. They are then removed, not banned, and an invite brings them back (it readmits the
-/// removal, as any invite back does).
+/// stands, a branch ban that reached them among them. They are then removed, not banned, and an
+/// invite brings them back (it readmits the removal, as any invite back does).
 async fn unban_handler(
     session: Session,
     State(state): State<AppState>,
@@ -3663,19 +3706,27 @@ async fn unban_handler(
     let target = target_of(&req)?;
     let (roster, lanes) = current(&state, &group, &me).await?;
     let by = acting(&roster, &me)?;
-    let lifted: BTreeSet<Hash> = lanes
-        .iter()
-        .flat_map(|l| l.entries.iter())
-        .filter(|e| roster.counted.contains(&e.hash))
+    let counted =
+        || lanes.iter().flat_map(|l| l.entries.iter()).filter(|e| roster.counted.contains(&e.hash));
+    let lifted: BTreeSet<Hash> = counted()
         .filter_map(|e| match &e.body {
-            GroupEntry::Unban { ban, .. } => Some(*ban),
+            GroupEntry::Unban { ban, persona, .. } if persona.is_none_or(|p| p == target) => {
+                Some(*ban)
+            }
             _ => None,
         })
         .collect();
-    let bans: Vec<Hash> = removals_of(&roster, &lanes)
-        .into_iter()
-        .filter(|(h, t, ban)| *ban && *t == target && !lifted.contains(h))
-        .map(|(h, _, _)| h)
+    let theirs = roster.removed_by.get(&target).cloned().unwrap_or_default();
+    // Each standing ban on them, and whom its unban names: a ban of them alone, nobody (as
+    // unbans were before branch bans, so older nodes read it); a branch ban, them alone.
+    let bans: Vec<(Hash, Option<Root>)> = counted()
+        .filter(|e| theirs.contains(&e.hash) && !lifted.contains(&e.hash))
+        .filter_map(|e| match &e.body {
+            GroupEntry::Remove { target: t, ban: Some(terms), .. } => {
+                Some((e.hash, (*t != target || terms.branch).then_some(target)))
+            }
+            _ => None,
+        })
         .collect();
     if bans.is_empty() {
         return Err(AppError::BadRequest(crate::msg!(
@@ -3683,11 +3734,11 @@ async fn unban_handler(
             "they aren't banned from this group"
         )));
     }
-    for ban in bans {
-        write(&state, &data, &root, group, GroupEntry::Unban { by, ban }).await?;
+    for (ban, persona) in bans {
+        write(&state, &data, &root, group, GroupEntry::Unban { by, ban, persona }).await?;
     }
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// POST `.../groups/{group}/demote` - an owner takes someone's ownership, and the ownership of
@@ -3705,8 +3756,8 @@ async fn demote_handler(
     let by = acting(&roster, &me)?;
     let (ends, anchors) = ending(&roster, &lanes, &target);
     write(&state, &data, &root, group, GroupEntry::Demote { by, target, ends, anchors }).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// POST `.../groups/{group}/appoint` - an owner makes someone an owner, junior to themselves.
@@ -3722,8 +3773,8 @@ async fn appoint_handler(
     let (roster, _) = current(&state, &group, &me).await?;
     let by = acting(&roster, &me)?;
     write(&state, &data, &root, group, GroupEntry::Appoint { by, appointee }).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -6102,8 +6153,8 @@ async fn settings_handler(
         set_setting(&state, &data, &root, group, &me, Setting::Description(d.trim().to_string()))
             .await?;
     }
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// Which of the face's pictures an address names.
@@ -6214,8 +6265,8 @@ async fn set_face_handler(
     .await?;
     let setting = if picture { Setting::Picture(Some(doc)) } else { Setting::Banner(Some(doc)) };
     set_setting(&state, &data, &root, group, &me, setting).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// DELETE `.../groups/{group}/face/{picture|banner}` - back to none.
@@ -6229,8 +6280,8 @@ async fn clear_face_handler(
     let group = group_of(&group)?;
     let setting = if picture { Setting::Picture(None) } else { Setting::Banner(None) };
     set_setting(&state, &data, &root, group, &me, setting).await?;
-    let (roster, lanes) = current(&state, &group, &me).await?;
-    Ok(Json(roster_json(&group, &roster, &lanes, &me)))
+    let (roster, _) = current(&state, &group, &me).await?;
+    Ok(Json(roster_json(&group, &roster, &me)))
 }
 
 /// The group as this node holds it, for its face: any group held here, to anyone.

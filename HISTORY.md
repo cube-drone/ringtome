@@ -30322,3 +30322,75 @@ their separate keys, because a translator may need different words for them in
 different places. The catalog went from 3312 keys to 3086. `just strings`,
 `just strings-check`, `just ui-check` and `cargo test -p ringtome-node` all
 pass.
+
+## Banning a branch (2026-12-05)
+
+Curtis ruled on the first piece of `plans/GROUPS.md` section 13: before groups
+open to anyone the owners or members trust, an owner can ban a member and
+everyone who came in through them. "It's a ban and should have ban-like
+semantics": everyone in the branch stays banned until an owner lifts it, and
+lifting it releases the refusal and nothing else, so the person comes back by a
+new invite. Every ban now also chooses whether to keep or hide what the person
+posted, and posts hidden by a ban stay hidden after an unban ("We might
+relitigate this later on, but for now").
+
+Removing someone alone wasn't enough. Invites they signed before the removal sit
+in the part of their lane that stands, so a sybil could sign a pile of invites
+for sock personas and the socks could join a day after the ban.
+
+What changed:
+
+- **The entry.** `Remove`'s ban flag carries the terms,
+  `ban: Option<Ban { hide, branch, accepted }>`, and `Unban` can name one
+  persona. A plain ban and its unban keep their old bytes. A node on an older
+  version skips the new shapes until it updates.
+- **The fold** (`proto/src/roster.rs`). The branch is everyone who joined on a
+  grant signed by someone in it, all the way down, stopping at the banning
+  owner, at anyone senior to them and at the joins the ban spares. Each persona
+  in it is removed under the ban's hash, so a stockpiled invite's taker is
+  banned the moment their join arrives and the invite never readmits them.
+  Invites signed by anyone in the branch open no door. A hide covers every post
+  and public claim up to the join that lets them back, and drops their labels
+  and shares; an owner's unhide that names the ban shows one post again. The
+  roster's new `removed_by` says which removals name each persona.
+- **The node.** `POST .../remove` takes `hide`, `branch` and `spare`, and
+  anchors the branch as this node has seen it. `GET .../branch/{target}` lists
+  whom a branch ban would reach. Unban lifts a branch ban for that persona
+  alone, and an invite back readmits it.
+- **The group page.** "ban" opens a form under the member's row: keep or hide
+  their posts, and, when anyone came in through them, "also ban everyone who
+  came in through them", with each person listed so the owner can untick anyone
+  to keep.
+
+Four new roster tests fold every arrival order: a branch reaching an owner's
+sock and its invitee plus a stockpiled invite taken up after the ban; a branch
+stopping at a senior and at a spared join; hide or keep, an unhide naming the
+ban, and a return after an unban; and an unban releasing one persona, then all,
+with each back only by a new invite. Breaking the branch expansion or the
+return's unhide on purpose fails them. `rosters.cjs` adds a three-node claim.
+
+Also from this pass, CI's red run on `main` (0.7.9): `mcp.cjs` still expected
+"used, or has expired" after the copy rewrite took out the comma, and fixed now.
+`reports.cjs` "sends the picture to a moderator whose node has never seen it"
+flaked 0 of 5: the moderator's node had already handled reports about the same
+author, so its own sync could fetch the picture first. The claim now uses an
+author that node has never met.
+
+`cargo test -p ringtome-proto roster` (34), `cargo test -p ringtome-node` (769),
+`just strings-check`, `just ui-check` (1228), and the rosters and reports
+acceptance areas (24 claims) all pass.
+
+## Two crowded groups in every test-data run (2026-12-07)
+
+`just test-data` never left a crowded group behind: the hat founds about one
+group per thousand draws, late, and only an owner's turn can invite, so a run
+ended with two or three groups of a member or two. A seeding stage now runs
+after the pictures go up and before the rounds: one public and one private
+group, founded on different nodes, with about three quarters and half of the
+network respectively, members from every node. Each founder brings in a deputy
+from their own node and makes them an owner, and the deputy brings in half the
+rest, so there is a branch for a branch ban to cut. The rounds then fill both
+with posts, labels, hides and churn. The groups are recorded in
+`testdata-state.json`. On three scratch nodes at 6 personas each, the two came
+out at 16 and 10 members of 18, and every node's public page agreed on the
+public one's roster after the rounds.

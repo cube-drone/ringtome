@@ -82,6 +82,12 @@ are driving towards.
 
 ### Groups (plans/GROUPS.md)
 
+- **The ban form wants a look in a browser** (built 2026-12-05, section 13's
+  _Banning a branch_): keep or hide, "also ban everyone who came in through
+  them", and the people listed to untick, in the modal a member's "ban" opens
+  (moved there from under the row, 2026-12-07). A long branch should scroll
+  inside the modal with the buttons still in reach.
+
 - **A group's "new post" may not preselect the group** (seen 2026-10-18 in a
   jsdom drive, on the code before plans/ONE_PUBLISH.md slice 2 as well as
   after): `/ringtome/feed?group=<id>` runs its hand-off (the query is dropped,

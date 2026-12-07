@@ -1333,7 +1333,7 @@ describe('MCP: pictures, through an upload link', function () {
             file: true,
         });
         assert.equal(nobody.status, 404);
-        assert.match((await nobody.json()).message, /used, or has expired/);
+        assert.match((await nobody.json()).message, /used or has expired/);
 
         const link = await tool(agent, 'upload_link', {});
         const at = new URL(link.url).pathname.slice(1);

@@ -242,5 +242,66 @@ const j = (who, path, body, method = 'POST') => who(path, { method, body: JSON.s
             assert.ok(!r.removed.includes(beaRoot), 'invited back, no longer just removed');
             assert.ok(r.invited.includes(beaRoot));
         });
+
+        it('a branch ban takes everyone who came in through an owner, hides what they said, spares whom it names, and closes the door on an invite they stockpiled (2026-12-05)', async () => {
+            const [eve, eveRoot] = await persona('grpeve', HOST_B);
+            const [fay, fayRoot] = await persona('grpfay', HOST_C);
+            const [gus, gusRoot] = await persona('grpgus', HOST_C);
+            const [, halRoot] = await persona('grphal', HOST_B);
+            await join(eve, eveRoot, await invite(ada, adaRoot, eveRoot));
+            await sync(eve, eveRoot);
+            await sync(ada, adaRoot);
+            await act(ada, adaRoot, 'appoint', { target: eveRoot });
+            await sync(ada, adaRoot);
+            await sync(eve, eveRoot);
+            for (const [who, root] of [
+                [fay, fayRoot],
+                [gus, gusRoot],
+            ]) {
+                await join(who, root, await invite(eve, eveRoot, root));
+                await sync(who, root);
+            }
+            const said = await postTo(fay, fayRoot, 'fay was here');
+            await sync(fay, fayRoot);
+            // Signed while eve stood, and not taken up.
+            await invite(eve, eveRoot, halRoot);
+            await sync(eve, eveRoot);
+            await sync(ada, adaRoot);
+            await sync(gus, gusRoot);
+            assert.ok((await posts(HOST_C, gus, gusRoot)).includes(said));
+
+            const reach = await (
+                await ada(`api/identity/${adaRoot}/groups/${group}/branch/${eveRoot}`)
+            ).json();
+            assert.deepEqual(reach.branch.sort(), [fayRoot, gusRoot].sort());
+            let r = await roster(HOST, ada, adaRoot);
+            assert.ok(r.invited.includes(halRoot), "eve's invite stands until the ban");
+
+            r = await act(ada, adaRoot, 'remove', {
+                target: eveRoot,
+                ban: true,
+                hide: true,
+                branch: true,
+                spare: [gusRoot],
+            });
+            assert.deepEqual(r.banned.sort(), [eveRoot, fayRoot].sort());
+            assert.ok(members(r).includes(gusRoot), 'spared');
+            assert.ok(!r.invited.includes(halRoot), 'the stockpiled invite opens no door');
+
+            // Gus's node, on a third computer, hears the same.
+            await sync(ada, adaRoot);
+            await sync(gus, gusRoot);
+            const there = await roster(HOST_C, gus, gusRoot);
+            assert.deepEqual(there.banned.sort(), [eveRoot, fayRoot].sort());
+            assert.ok(!(await posts(HOST_C, gus, gusRoot)).includes(said), 'hidden');
+
+            // Lifting fay's ban lifts hers alone, and she's removed, to be invited back.
+            r = await act(ada, adaRoot, 'unban', { target: fayRoot });
+            assert.deepEqual(r.banned, [eveRoot]);
+            assert.ok(r.removed.includes(fayRoot));
+            await invite(ada, adaRoot, fayRoot);
+            r = await roster(HOST, ada, adaRoot);
+            assert.ok(r.invited.includes(fayRoot), 'an invite back readmits the branch ban');
+        });
     },
 );
