@@ -47,8 +47,13 @@ export function useGroupFace(group) {
 /// A group's picture in its own shape (Curtis, 2026-10-16): the mighty triangle, point up, where a
 /// person wears the heptagon - the same ring in the colour its id derives, and its picture, or the
 /// pattern its id makes until an owner chooses one. `size` is mini, band (a public post's band) or
-/// hero.
-const TRI_SIZES = { mini: 'group-tri-mini', band: 'group-tri-band', hero: 'group-tri-hero' };
+/// hero, or small (a chat's row, where a person's small heptagon would be).
+const TRI_SIZES = {
+    mini: 'group-tri-mini',
+    small: 'group-tri-small',
+    band: 'group-tri-band',
+    hero: 'group-tri-hero',
+};
 export const GroupMark = ({ group, picture, size = 'mini' }) => html`<span
     class="person-hex group-tri ${TRI_SIZES[size] || TRI_SIZES.mini}"
     style="background: hsl(${personaHue(group)}, 60%, 55%)"

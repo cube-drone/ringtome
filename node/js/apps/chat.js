@@ -197,6 +197,10 @@ const RoomRow = ({ room, current, selected }) => {
     // if one is set, else the name they answer to now, never the title the post was
     // minted with.
     const person = usePerson(room.im && room.other ? room.other : room.author, { current });
+    // A pinned group chat has left its group's section, so it wears the group's triangle where
+    // the creator's face would be (Curtis, 2026-12-08: one group's #general from another's).
+    const groupMark = room.pinned && room.group;
+    const face = useGroupFace(groupMark ? room.group : null);
     // Every row in this list is a chat, so no row wears a chat icon (Curtis, 2026-09-20):
     // the slot holds the face of whoever opened the room, and the title gets the width.
     // Bold, with a red dot on the face, where something was said since this persona last looked
@@ -210,8 +214,19 @@ const RoomRow = ({ room, current, selected }) => {
         .filter(Boolean)
         .join(' ');
     return html`<li class=${cls} data-settles onClick=${() => loc.route(roomHref(room.author, room.doc_id))}>
-        <span class="chat-row-face" title=${person.primary || speakable(room.author)}>
-            <${PersonHex} person=${person} size="small" />
+        <span
+            class="chat-row-face"
+            title=${groupMark ? (face && face.name) || room.group_name || '' : person.primary || speakable(room.author)}
+        >
+            ${
+                groupMark
+                    ? html`<${GroupMark}
+                          group=${room.group}
+                          picture=${face && face.picture && `${face.picture}/thumb`}
+                          size="small"
+                      />`
+                    : html`<${PersonHex} person=${person} size="small" />`
+            }
             ${
                 /* A red dot on the face where something's new (Curtis, 2026-10-30: the dock's count
                 says how many, this says which). */ ''
@@ -220,6 +235,7 @@ const RoomRow = ({ room, current, selected }) => {
         </span>
         <span class="chat-row-main">
             <span class="chat-row-name">
+                ${room.pinned && html`<${Icons.pin} />`}
                 ${room.closed && html`<${Icons.settled} />`}
                 ${room.trusted_only && html`<${Icons.trustPrivate} />`}
                 ${room.im ? person.primary || speakable(room.other || room.author) : html`<${RoomTitle}>${roomName(words, room)}</${RoomTitle}>`}
@@ -281,11 +297,16 @@ const RoomsColumn = ({ current, rooms, selected, onTuck, onReadAll }) => {
     // Private chats have their own shelf (CHAT.md, ruling 12; Curtis, 2026-09-20): above
     // what was left, below the rooms - they are not rooms one wanders into, and they never
     // close.
-    const active = (rooms || []).filter((r) => !r.left && !r.closed && !r.im && !r.group);
+    // Pinned chats sit at the very top, whatever kind they are (Curtis, 2026-12-08: "even if it's
+    // a group chat, or an IM, it should sit at the very top of the list of chats"), and nowhere
+    // else. A request is not one yet: it stays with the requests until it's answered.
+    const pinned = (rooms || []).filter((r) => r.pinned && !r.request);
+    const unpinned = (rooms || []).filter((r) => !r.pinned || r.request);
+    const active = unpinned.filter((r) => !r.left && !r.closed && !r.im && !r.group);
     // A section for every group you're in (plans/GROUP_ROOMS.md), after the rooms: its #general
     // first, then the rest as the door sorts them, newest word first.
     const ofGroups = [];
-    for (const r of rooms || []) {
+    for (const r of unpinned) {
         if (!r.group || r.left || r.closed) continue;
         let pile = ofGroups.find((p) => p.group === r.group);
         if (!pile) {
@@ -296,12 +317,12 @@ const RoomsColumn = ({ current, rooms, selected, onTuck, onReadAll }) => {
     }
     for (const pile of ofGroups)
         pile.rooms.sort((a, b) => Number(!!b.standing) - Number(!!a.standing));
-    const ims = (rooms || []).filter((r) => r.im && !r.left && !r.request);
+    const ims = unpinned.filter((r) => r.im && !r.left && !r.request);
     // A chat somebody opened with a persona who has no relationship with them (Curtis,
     // 2026-09-20): its own pile, beneath the chats and above what was left, where it can be
     // answered. Nothing about it rings, and nothing of it syncs, until it is accepted.
-    const requests = (rooms || []).filter((r) => r.im && r.request);
-    const left = (rooms || []).filter((r) => !r.im && (r.left || r.closed));
+    const requests = unpinned.filter((r) => r.im && r.request);
+    const left = unpinned.filter((r) => !r.im && (r.left || r.closed));
     const isOpen = (r) => !!selected && selected.author === r.author && selected.doc === r.doc_id;
     const row = (r) => html`<${RoomRow}
         key=${`${r.author}/${r.doc_id}`}
@@ -321,6 +342,7 @@ const RoomsColumn = ({ current, rooms, selected, onTuck, onReadAll }) => {
         <button class="chat-new-btn" data-settles onClick=${() => loc.route(`${appHref('chat')}/new`)}>
             ${t('apps.chat.new-chat', '+ new chat')}
         </button>
+        ${pinned.length > 0 && html`<ul class="chat-list">${pinned.map(row)}</ul>`}
         ${
             rooms && rooms.length === 0
                 ? html`<p class="chat-rooms-empty">${t('apps.chat.no-rooms-yet-column', 'no chats yet')}</p>`
@@ -1072,10 +1094,12 @@ const sameLine = (a, b) => {
 };
 const Line = memo(LineBody, sameLine);
 
-const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
+const Room = ({ current, author, doc, onSeen, onChanged, admin, at, pinned, onPin }) => {
     const root = current && current.root;
     const loc = useLocation();
     const [room, setRoom] = useState(undefined); // undefined loading, null refused, object entered
+    // A group's chat wears the group's triangle left of its title (Curtis, 2026-12-08), pinned or not.
+    const groupFace = useGroupFace(room && room.group);
     const [refusal, setRefusal] = useState('');
     const [history, setHistory] = useState(null); // { items, closed, more }
     // Which history read is newest: an answer that set out before another one already shown is
@@ -1935,6 +1959,24 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
                 </button>`
                 }
                 ${
+                    onPin &&
+                    html`<button
+                    class=${pinned ? 'chip chip-button chip-worded chip-open' : 'chip chip-button chip-worded'}
+                    type="button"
+                    title=${
+                        pinned
+                            ? t(
+                                  'apps.chat.unpin-title',
+                                  'This chat is pinned to the top of your chats. Click to unpin it.',
+                              )
+                            : t('apps.chat.pin-title', 'Keep this chat at the top of your chats.')
+                    }
+                    onClick=${() => onPin(!pinned)}
+                >
+                    <${Icons.pin} /><span class="chip-word">${pinned ? t('chips.unpin', 'unpin') : t('chips.pin', 'pin')}</span>
+                </button>`
+                }
+                ${
                     !room.im &&
                     html`<button
                     class=${hiding ? 'chip chip-button chip-worded chip-open' : 'chip chip-button chip-worded'}
@@ -2056,6 +2098,19 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at }) => {
     `;
     return html`<section class="chat-room">
         <header class="chat-room-head">
+            ${
+                room.group &&
+                html`<a
+                    class="chat-room-group"
+                    href=${groupHref(room.group)}
+                    title=${(groupFace && groupFace.name) || room.group_name || ''}
+                >
+                    <${GroupMark}
+                        group=${room.group}
+                        picture=${groupFace && groupFace.picture && `${groupFace.picture}/thumb`}
+                    />
+                </a>`
+            }
             <h2 class="chat-room-name">${room.im ? name : html`<${RoomTitle}>${name}</${RoomTitle}>`}</h2>
             ${
                 room.trusted_only &&
@@ -2671,6 +2726,25 @@ export const ChatApp = ({ current, author, doc, line, mode, admin, searchQuery, 
             ),
         ).then(load);
     };
+    // A chat pinned to the top, or let go (the `rooms_pinned` register, on every computer this
+    // persona uses): the list moves at once, and the node's answer settles it.
+    const pin = (a, d, on) => {
+        setPage(
+            (p) =>
+                p && {
+                    ...p,
+                    items: p.items.map((r) =>
+                        r.author === a && r.doc_id === d ? { ...r, pinned: on } : r,
+                    ),
+                },
+        );
+        api(`/api/identity/${root}/private/kv/rooms_pinned/${a}:${d}`, {
+            method: 'PUT',
+            body: JSON.stringify({ value: on ? '1' : '0' }),
+        })
+            .catch(() => {})
+            .then(load);
+    };
     if (!root) return null;
     const all = page && page.items;
     // The room open now is read (Curtis, 2026-10-30: "as soon as I click on a chat with a dot, we
@@ -2743,6 +2817,8 @@ export const ChatApp = ({ current, author, doc, line, mode, admin, searchQuery, 
                             author=${author}
                             doc=${doc}
                             admin=${admin}
+                            pinned=${!!(all || []).some((r) => r.author === author && r.doc_id === doc && r.pinned)}
+                            onPin=${ownsChat ? (on) => pin(author, doc, on) : null}
                             onChanged=${load}
                             onSeen=${(a, d, ms) =>
                                 setPage(

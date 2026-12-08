@@ -1000,6 +1000,12 @@ const ROOMS_JOINED: &str = "rooms";
 /// where it is unread and nowhere else.
 const ROOMS_SEEN: &str = "rooms_seen";
 
+/// The private register of the rooms this persona keeps at the top of their chats (Curtis,
+/// 2026-12-08: "keeping it at the top of the list of chats - even if it's a group chat, or an
+/// IM"): key `<author>:<doc>`, value `1` pinned and `0` no longer, on the private chain like
+/// `rooms_seen`, so a pin holds on every computer.
+const ROOMS_PINNED: &str = "rooms_pinned";
+
 #[derive(serde::Serialize)]
 struct RoomItem {
     author: String,
@@ -1043,6 +1049,9 @@ struct RoomItem {
     /// Something was said here since this persona last looked.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unread: bool,
+    /// Kept at the top of this persona's chats (`rooms_pinned`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pinned: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     author_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1314,6 +1323,7 @@ async fn rooms_handler(
             latest_ms: None,
             seen_ms: None,
             unread: false,
+            pinned: false,
             im: false,
             other: None,
             request: false,
@@ -1385,6 +1395,7 @@ async fn rooms_handler(
             latest_ms: None,
             seen_ms: None,
             unread: false,
+            pinned: false,
             im: false,
             other: None,
             request: false,
@@ -1418,6 +1429,7 @@ async fn rooms_handler(
             latest_ms: None,
             seen_ms: None,
             unread: false,
+            pinned: false,
             im: false,
             other: None,
             request: false,
@@ -1461,6 +1473,7 @@ async fn rooms_handler(
             latest_ms: None,
             seen_ms: None,
             unread: false,
+            pinned: false,
             im: false,
             other: None,
             request: false,
@@ -1532,6 +1545,7 @@ async fn rooms_handler(
             latest_ms: None,
             seen_ms: None,
             unread: false,
+            pinned: false,
             im: false,
             other: None,
             request: false,
@@ -1578,9 +1592,13 @@ async fn rooms_handler(
         .into_iter()
         .filter_map(|r| r.value.trim().parse::<i64>().ok().map(|ms| (r.key, ms)))
         .collect();
+    let (pin_rows, _) = data.private_registers(ROOMS_PINNED).all().await?;
+    let pinned: std::collections::HashSet<String> =
+        pin_rows.into_iter().filter(|r| r.value.trim() == "1").map(|r| r.key).collect();
     for item in items.iter_mut() {
         item.latest_ms = latest.get(&(item.author.clone(), item.doc_id.clone())).copied();
         item.seen_ms = seen.get(&format!("{}:{}", item.author, item.doc_id)).copied();
+        item.pinned = pinned.contains(&format!("{}:{}", item.author, item.doc_id));
         // A left room is never bold (Curtis, 2026-09-19): nothing in it is this persona's
         // to catch up on until they rejoin.
         item.unread = !item.left

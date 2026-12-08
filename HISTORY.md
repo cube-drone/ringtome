@@ -30449,3 +30449,17 @@ ignore whether a vouch counts fails three of them, and skipping the refold fails
 four. A three-node acceptance claim drives the whole road, and every groups area
 passes (79 claims). The rulings and what was built are in plans/GROUPS.md, _Open
 to people members trust_.
+
+## Chat: mark all as read, and pinned chats (2026-12-08)
+
+The chats column has a "mark all as read" button above "+ new chat": it writes
+each unread room's newest stamp to `rooms_seen`, as opening the room would, and
+the dots go at once. A room's chips gain "pin": a pinned chat sits at the very
+top of the chats column, whatever kind it is (a room, a group's chat, an IM),
+and nowhere else, with a pin on its row. Pins live in a new private register,
+`rooms_pinned` (`<author>:<doc>` to `1`, or `0` once let go), so they hold on
+every computer, and the room list carries `pinned`. A chat request stays with
+the requests until it is answered. A pinned group chat has left its group's
+section, so its row wears the group's triangle where the creator's heptagon
+would be (`GroupMark` gains a `small` size), and every group chat's header has
+the group's triangle left of its title, linking to the group.

@@ -301,6 +301,13 @@
     font-size: 1.15em;
 }
 
+/* A group's chat: the group's triangle left of the title, to the group's page. Snug to the
+   title, closer than the header's gap. */
+.chat-room-group {
+    display: flex;
+    margin-right: -0.25rem;
+}
+
 /* The people box beside the title: the owner, how many others, and the triangle. */
 .chat-people {
     position: relative;
