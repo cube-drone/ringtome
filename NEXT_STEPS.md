@@ -88,6 +88,11 @@ are driving towards.
   (moved there from under the row, 2026-12-07). A long branch should scroll
   inside the modal with the buttons still in reach.
 
+- **Trust joining wants a look in a browser** (built 2026-12-07,
+  plans/GROUPS.md, _Open to people members trust_): the "who can join" choice in
+  a public group's editor, and "ask to join" on its public page, with each of
+  its three answers (asked, nobody trusts you yet, and an error such as a ban).
+
 - **A group's "new post" may not preselect the group** (seen 2026-10-18 in a
   jsdom drive, on the code before plans/ONE_PUBLISH.md slice 2 as well as
   after): `/ringtome/feed?group=<id>` runs its hand-off (the query is dropped,

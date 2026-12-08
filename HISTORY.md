@@ -30409,3 +30409,43 @@ top level, and a section's own "+" still adds at that section's end. Four pure
 tests pin the helper, and `harness/tree-new-after-probe.mjs` drove it on a
 scratch node: after a note in a section, a second new note after the first, and
 after a note at the top level.
+
+## A branch ban walks a long chain in one pass (2026-12-07)
+
+Curtis asked whether a branch ban takes a daisy chain 10,000 long, each person
+let in by the one before. It did, but slowly: `proto::roster::reach` swept every
+join until a sweep added nobody, and a chain whose joins arrive deepest first
+grows by one person a sweep. A chain of 2,000 took 2.4 seconds in a debug build,
+and the fold runs the walk on every build while the ban stands. It now indexes
+who let in whom and walks outward from the target, one step per join: 30 ms for
+10,000 and 0.2 s for 100,000, both in debug.
+`a_ban_takes_a_daisy_chain_ten_thousand_long` pins the whole chain being taken,
+and that sparing a join halfway down spares everyone below it.
+
+## Public groups open to people members trust (2026-12-07)
+
+Section 13's item 3, as Curtis ruled it: members' trust, any level above none,
+public groups only, and no limit on how far it reaches, because a branch ban
+takes a flood let in through one member whole. An owner sets "who can join" to
+"anyone a member trusts" in the group's editor. Someone outside presses "ask to
+join" on its public page; their node asks the members who publish trust in them,
+a member's node that holds that trust vouches and sends the vouch back as an
+invite, and the asker's node joins on it with nothing more pressed. The roster
+shows them "let in on the trust of" that member.
+
+In the fold, a vouch is a new entry any member writes, counted while they're in,
+and a join cites it. Whether a vouch counts depends on its author's own
+membership, which may rest on another vouch, so the member stratum now folds
+every lane once and refolds a lane each time a vouch it cites comes to count:
+the least answer, the same in every arrival order, so members vouching only for
+each other let nobody in. Closing the setting keeps the joins the owner's node
+saw, up to 256. The notice check also took a group invite only from the
+members-only lane, which would have refused a cross-node invite to a public
+group, whose invites are on its public lane; it takes both now.
+
+Seven roster tests cover a vouch, a chain, a closed ring, the setting and
+closing it, a removed person, a branch ban and a chain of 2,000. Making the fold
+ignore whether a vouch counts fails three of them, and skipping the refold fails
+four. A three-node acceptance claim drives the whole road, and every groups area
+passes (79 claims). The rulings and what was built are in plans/GROUPS.md, _Open
+to people members trust_.

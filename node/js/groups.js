@@ -606,6 +606,10 @@ const GroupFaceEditor = ({ root, group, roster, onRoster, onDone }) => {
     const base = `/api/identity/${root}/groups/${group}`;
     const [name, setName] = useState(roster.name);
     const [about, setAbout] = useState(roster.description || '');
+    // Who may come in (plans/GROUPS.md, section 13, item 3): a public group only.
+    const [joinMode, setJoinMode] = useState(
+        roster.join_mode === 'trusted' ? 'trusted' : 'invite-only',
+    );
     const [choosing, setChoosing] = useState(null); // 'picture' | 'banner' | null
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
@@ -638,6 +642,10 @@ const GroupFaceEditor = ({ root, group, roster, onRoster, onDone }) => {
     const changed = {
         ...(name.trim() !== roster.name ? { name } : {}),
         ...(about.trim() !== (roster.description || '') ? { description: about } : {}),
+        ...(roster.public &&
+        joinMode !== (roster.join_mode === 'trusted' ? 'trusted' : 'invite-only')
+            ? { join_mode: joinMode }
+            : {}),
     };
     const save = async () => {
         const r = await run(() => post(`${base}/settings`, changed));
@@ -682,6 +690,24 @@ const GroupFaceEditor = ({ root, group, roster, onRoster, onDone }) => {
                 onInput=${(e) => setAbout(e.currentTarget.value)}
             ></textarea>
         </label>
+        ${
+            roster.public &&
+            html`<fieldset class="group-ban-choice group-join-mode">
+                <legend>${t('apps.groups.who-can-join', 'who can join')}</legend>
+                <label>
+                    <input
+                        type="radio"
+                        checked=${joinMode === 'invite-only'}
+                        onChange=${() => setJoinMode('invite-only')}
+                    />
+                    ${t('apps.groups.people-an-owner-invites', 'people an owner invites')}
+                </label>
+                <label>
+                    <input type="radio" checked=${joinMode === 'trusted'} onChange=${() => setJoinMode('trusted')} />
+                    ${t('apps.groups.anyone-a-member-trusts', 'anyone a member trusts')}
+                </label>
+            </fieldset>`
+        }
         ${error && html`<p class="groups-error">${error}</p>`}
         <div class="group-face-acts">
             <button class="profile-save group-face-cancel" disabled=${busy} onClick=${onDone}>
@@ -791,7 +817,9 @@ const AdmittedBy = ({ admitted, current }) => {
               ? t('apps.groups.came-by-a-link-from', 'came in by a link from')
               : admitted.how === 'open'
                 ? t('apps.groups.joined-while-open', 'joined while it was open, opened by')
-                : t('apps.groups.invited-by', 'invited by');
+                : admitted.how === 'vouched'
+                  ? t('apps.groups.let-in-by-who-trusts-them', 'let in on the trust of')
+                  : t('apps.groups.invited-by', 'invited by');
     return html`<span class="group-member-admitted">${words} ${who}</span>`;
 };
 

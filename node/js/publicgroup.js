@@ -208,19 +208,65 @@ const FollowGroup = ({ group, page, current }) => {
                     : html`<${Icons.plus} /> ${t('publicgroup.follow', 'follow the group')}`
             }
         </button>
-        <p class="null-sub">
-            ${
-                following
-                    ? t(
-                          'publicgroup.following-explained',
-                          "Its members' public posts as the group come to your feed.",
-                      )
-                    : t(
-                          'publicgroup.follow-explained',
-                          "Follow it to get its members' public posts as the group in your feed, without following each of them.",
-                      )
-            }
-        </p>
+        ${
+            following &&
+            html`<p class="null-sub">
+                ${t('publicgroup.following-explained', "Its members' public posts as the group come to your feed.")}
+            </p>`
+        }
+        ${error && html`<p class="groups-error">${error}</p>`}
+    </div>`;
+};
+
+/// Ask to be let in, for someone signed in, when the group is open to anyone a member trusts
+/// (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07). Their computer asks the members who
+/// publicly trust them; a member's computer that holds that trust lets them in, and theirs joins on
+/// its own. Says whom it asked, or that nobody in the group trusts them yet.
+const AskToJoin = ({ group, page, current }) => {
+    const root = current && current.root;
+    const [asked, setAsked] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    if (!root) return null;
+    const ask = async () => {
+        setBusy(true);
+        setError(null);
+        try {
+            const r = await api(`/api/identity/${root}/groups/${group}/ask`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    via: page.endpoint ? [page.endpoint] : [],
+                    members: [page.founder, ...page.members.map((m) => m.root)],
+                }),
+            });
+            setAsked(r.asked || []);
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return html`<div class="public-group-follow">
+        <button class="group-join jag-line" disabled=${busy || (asked && asked.length > 0)} onClick=${ask}>
+            <${Icons.plus} /> ${t('publicgroup.ask-to-join', 'ask to join')}
+        </button>
+        ${
+            asked !== null &&
+            html`<p class="null-sub">
+                ${
+                    asked.length > 0
+                        ? t(
+                              'publicgroup.asked-members',
+                              'You asked {count} members who trust you. When one of their computers answers, you join the group.',
+                              { count: asked.length },
+                          )
+                        : t(
+                              'publicgroup.nobody-here-trusts-you',
+                              'As far as your computer knows, nobody in this group trusts you yet. A member who trusts you can let you in.',
+                          )
+                }
+            </p>`
+        }
         ${error && html`<p class="groups-error">${error}</p>`}
     </div>`;
 };
@@ -267,7 +313,10 @@ export const PublicGroupPage = ({ group, current, onTitle, searchQuery = '' }) =
         ${
             mine
                 ? html`<a class="group-general" href=${groupHref(group)}>${t('publicgroup.open-your-group', 'open the group')}</a>`
-                : html`<${FollowGroup} group=${group} page=${page} current=${current} />`
+                : html`${
+                      page.join_mode === 'trusted' &&
+                      html`<${AskToJoin} group=${group} page=${page} current=${current} />`
+                  }<${FollowGroup} group=${group} page=${page} current=${current} />`
         }
         <span class="group-members-title">
             ${t('apps.groups.members', 'members')}

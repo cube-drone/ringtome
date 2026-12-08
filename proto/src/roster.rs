@@ -164,12 +164,18 @@ pub enum Grant {
     /// The setting that opened the group (ruling 4). Cited, so closing the group voids only
     /// the joins the closing write didn't accept - never the ones it saw.
     Open(Hash),
+    /// A member's vouch for this persona, under an opening to people members trust
+    /// ([`GroupEntry::Vouch`]; plans/GROUPS.md, section 13, item 3).
+    Vouch(Hash),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum JoinMode {
     InviteOnly,
     Open,
+    /// Open to anyone a member trusts (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07):
+    /// a member's [`GroupEntry::Vouch`] lets them in.
+    Trusted,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,6 +258,21 @@ pub enum GroupEntry {
         by: Hash,
         token: [u8; 16],
     },
+    /// A member lets in someone they trust, while the group is open to people members trust
+    /// (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07). Not an owner's act: any member
+    /// writes it, and it counts while they're in the group, as their posts do. `opening` is the
+    /// setting that opened the group so, which closing it judges the joins under; `founding` is
+    /// carried as an invite's is, so the newcomer's node finds the group from the vouch alone. It
+    /// readmits nobody: someone removed comes back by an owner's invite.
+    Vouch {
+        opening: Hash,
+        invitee: Root,
+        founding: Founding,
+    },
+    /// Asking to be let in (section 13, item 3), written on the asker's own lane for the group
+    /// before they're in it: the evidence a group-ask notice carries to a member who trusts them,
+    /// which ties the ask to this group. The fold reads nothing in it.
+    Ask,
     /// Revoking a link names the joins under it that stand (section 3, rule 6).
     Unlink {
         by: Hash,
@@ -356,6 +377,8 @@ impl GroupEntry {
             | GroupEntry::Label { .. }
             | GroupEntry::Share { .. }
             | GroupEntry::MemberPin { .. }
+            | GroupEntry::Vouch { .. }
+            | GroupEntry::Ask
             | GroupEntry::Public { .. } => None,
         }
     }
@@ -564,6 +587,19 @@ impl GroupEntry {
                 f.push((10, V::B(doc)));
                 16
             }
+            GroupEntry::Vouch { opening, invitee, founding } => {
+                f.push((2, V::B(invitee)));
+                if founding.public {
+                    f.push((8, V::U(1)));
+                }
+                f.push((11, V::B(opening)));
+                f.push((13, V::T(&founding.name)));
+                f.push((14, V::B(&founding.group_key)));
+                f.push((15, V::B(&founding.sig)));
+                f.push((16, V::B(&founding.founder)));
+                17
+            }
+            GroupEntry::Ask => 18,
         };
         f.push((0, V::U(kind)));
         f.sort_by_key(|(k, _)| *k);
@@ -598,6 +634,7 @@ impl GroupEntry {
                         Grant::Link(h) => (3, Some(h)),
                         Grant::Appointment(h) => (4, Some(h)),
                         Grant::Open(h) => (5, Some(h)),
+                        Grant::Vouch(h) => (6, Some(h)),
                     };
                     w.array(if h.is_some() { 2 } else { 1 });
                     w.uint(k);
@@ -621,6 +658,7 @@ impl GroupEntry {
                             w.uint(match m {
                                 JoinMode::InviteOnly => 0,
                                 JoinMode::Open => 1,
+                                JoinMode::Trusted => 2,
                             });
                         }
                         // A document id, or empty bytes for none.
@@ -703,6 +741,7 @@ impl GroupEntry {
                         (3, Some(h)) => Grant::Link(h),
                         (4, Some(h)) => Grant::Appointment(h),
                         (5, Some(h)) => Grant::Open(h),
+                        (6, Some(h)) => Grant::Vouch(h),
                         _ => return Err(bad("unknown join grant")),
                     });
                 }
@@ -718,6 +757,7 @@ impl GroupEntry {
                         2 => Setting::JoinMode(match map.uint()? {
                             0 => JoinMode::InviteOnly,
                             1 => JoinMode::Open,
+                            2 => JoinMode::Trusted,
                             _ => return Err(bad("unknown join mode")),
                         }),
                         k @ (3 | 4) => {
@@ -809,6 +849,18 @@ impl GroupEntry {
                 doc: id16.ok_or(bad("a public post names its document"))?,
                 retract: flag,
             },
+            17 => GroupEntry::Vouch {
+                opening: need(link_ref)?,
+                invitee: need(who)?,
+                founding: Founding {
+                    founder: need(founder)?,
+                    name: name.ok_or(bad("a vouch names its group"))?,
+                    group_key: need(group_key)?,
+                    sig: sig.ok_or(bad("a vouch's founding is signed"))?,
+                    public: flag,
+                },
+            },
+            18 => GroupEntry::Ask,
             _ => return Err(bad("unknown group entry kind")),
         };
         // One accepted byte form: what decodes must encode back to the same bytes.
@@ -860,6 +912,8 @@ pub enum Admission {
     Appointed(Root),
     /// The group was open, opened by this owner.
     Open(Root),
+    /// A member who trusts them let them in (section 13, item 3).
+    Vouched(Root),
 }
 
 /// The fold's verdict.
@@ -877,6 +931,9 @@ pub struct Roster {
     pub name: String,
     pub description: String,
     pub join_mode: JoinMode,
+    /// While the group is open to people members trust, the setting that opened it so: what a
+    /// member's vouch cites (section 13, item 3).
+    pub trusted_opening: Option<Hash>,
     /// A public group (plans/PUBLIC_GROUPS.md): its founding says so.
     pub public: bool,
     /// The group's face (Curtis, 2026-10-16): its picture and banner, media documents on an
@@ -1021,31 +1078,41 @@ fn reach<'a>(
     target: Root,
     banner: &Root,
     accepted: &BTreeSet<Hash>,
-    joins: impl Iterator<Item = (&'a Hash, &'a Root, &'a Grant)> + Clone,
+    joins: impl Iterator<Item = (&'a Hash, &'a Root, &'a Grant)>,
     signer: impl Fn(&Hash) -> Option<Root>,
     senior: impl Fn(&Root) -> bool,
 ) -> BTreeSet<Root> {
-    let mut branch = BTreeSet::from([target]);
-    loop {
-        let before = branch.len();
-        for (h, joiner, grant) in joins.clone() {
-            if branch.contains(joiner) || joiner == banner || accepted.contains(h) {
-                continue;
-            }
-            let from = match grant {
-                Grant::Invite(g) | Grant::Link(g) | Grant::Appointment(g) | Grant::Open(g) => {
-                    signer(g)
-                }
-                Grant::Founder | Grant::Device(_) => None,
-            };
-            if from.is_some_and(|s| branch.contains(&s)) && !senior(joiner) {
-                branch.insert(*joiner);
-            }
+    // Who each persona let in, then a walk outward from the target: one step per join, however
+    // the joins are ordered. (It was a pass over every join until nothing changed, which a chain
+    // listed deepest first made quadratic: 2.4s for a chain of 2,000 in a debug build, on every
+    // fold while the ban stood. Curtis, 2026-12-07: "extending 10,000 users long".)
+    let mut brought: BTreeMap<Root, Vec<Root>> = BTreeMap::new();
+    for (h, joiner, grant) in joins {
+        if joiner == banner || accepted.contains(h) || senior(joiner) {
+            continue;
         }
-        if branch.len() == before {
-            return branch;
+        let from = match grant {
+            Grant::Invite(g)
+            | Grant::Link(g)
+            | Grant::Appointment(g)
+            | Grant::Open(g)
+            | Grant::Vouch(g) => signer(g),
+            Grant::Founder | Grant::Device(_) => None,
+        };
+        if let Some(s) = from {
+            brought.entry(s).or_default().push(*joiner);
         }
     }
+    let mut branch = BTreeSet::from([target]);
+    let mut next = vec![target];
+    while let Some(p) = next.pop() {
+        for joiner in brought.remove(&p).unwrap_or_default() {
+            if branch.insert(joiner) {
+                next.push(joiner);
+            }
+        }
+    }
+    branch
 }
 
 /// The branch a ban of `target` by `banner` would reach, as `roster` and `lanes` stand: whose
@@ -1399,14 +1466,28 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     }
 
     // 3. Members, lane by lane. A grant is judged on its own terms - never on how the lane that
-    // holds it fared - so lanes never wait on one another.
-    fn grant_ok(persona: &Root, join: &Hash, grant: &Grant, ctx: &Ctx, depth: usize) -> bool {
+    // holds it fared - so lanes never wait on one another. A vouch is the one grant whose terms
+    // include another lane: it counts while its author is a member at that point of theirs, so
+    // a lane joining on one is folded again whenever a vouch it cites comes to count (below).
+    fn grant_ok(
+        persona: &Root,
+        join: &Hash,
+        grant: &Grant,
+        ctx: &Ctx,
+        vouched: &BTreeSet<Hash>,
+        depth: usize,
+    ) -> bool {
+        let under = |opening: &Hash, mode: JoinMode| {
+            ctx.opened.get(opening).is_some_and(|(m, closes)| {
+                *m == mode && closes.iter().all(|accepted| accepted.contains(join))
+            })
+        };
         match grant {
             Grant::Founder => *persona == ctx.founder,
             Grant::Device(earlier) => {
                 depth < 64
                     && ctx.joins.get(earlier).is_some_and(|(p, g)| {
-                        *p == persona && grant_ok(persona, earlier, g, ctx, depth + 1)
+                        *p == persona && grant_ok(persona, earlier, g, ctx, vouched, depth + 1)
                     })
             }
             Grant::Invite(h) => ctx.invites.get(h).is_some_and(|(to, _)| *to == persona),
@@ -1418,10 +1499,13 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                         .is_none_or(|all| all.iter().all(|accepted| accepted.contains(join)))
             }
             Grant::Appointment(h) => ctx.appointed.get(h).is_some_and(|p| p == persona),
-            Grant::Open(h) => ctx
-                .opened
-                .get(h)
-                .is_some_and(|closes| closes.iter().all(|accepted| accepted.contains(join))),
+            Grant::Open(h) => under(h, JoinMode::Open),
+            Grant::Vouch(h) => {
+                vouched.contains(h)
+                    && ctx.vouches.get(h).is_some_and(|(to, opening)| {
+                        *to == *persona && under(opening, JoinMode::Trusted)
+                    })
+            }
         }
     }
     struct Ctx<'a> {
@@ -1431,8 +1515,11 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         links: &'a BTreeSet<Hash>,
         unlinks: &'a BTreeMap<Hash, Vec<BTreeSet<Hash>>>,
         appointed: BTreeMap<Hash, Root>,
-        /// Each counted opening of the group, with what every write replacing it accepted.
-        opened: BTreeMap<Hash, Vec<BTreeSet<Hash>>>,
+        /// Each counted opening of the group (open, or open to people members trust), with what
+        /// every write replacing it accepted.
+        opened: BTreeMap<Hash, (JoinMode, Vec<BTreeSet<Hash>>)>,
+        /// Every vouch for this group held, counted or not: whom it names, under which opening.
+        vouches: BTreeMap<Hash, (Root, Hash)>,
     }
     let ctx = Ctx {
         founder: founding.founder,
@@ -1442,17 +1529,15 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         unlinks: &unlinks,
         appointed: appts.iter().map(|(h, a)| (*h, a.persona)).collect(),
         opened: {
-            let mut opened: BTreeMap<Hash, Vec<BTreeSet<Hash>>> = acts
+            let mut opened: BTreeMap<Hash, (JoinMode, Vec<BTreeSet<Hash>>)> = acts
                 .iter()
-                .filter(|(h, _)| {
-                    entry(h).is_some_and(|(_, e)| {
-                        matches!(
-                            e.body,
-                            GroupEntry::Set { setting: Setting::JoinMode(JoinMode::Open), .. }
-                        )
-                    })
+                .filter_map(|(h, _)| match entry(h)?.1.body {
+                    GroupEntry::Set {
+                        setting: Setting::JoinMode(m @ (JoinMode::Open | JoinMode::Trusted)),
+                        ..
+                    } => Some((*h, (m, Vec::new()))),
+                    _ => None,
                 })
-                .map(|(h, _)| (*h, Vec::new()))
                 .collect();
             for (h, _) in &acts {
                 if let Some((_, e)) = entry(h) {
@@ -1464,7 +1549,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                     } = &e.body
                     {
                         for r in replaces {
-                            if let Some(closes) = opened.get_mut(r) {
+                            if let Some((_, closes)) = opened.get_mut(r) {
                                 closes.push(accepted.iter().copied().collect());
                             }
                         }
@@ -1473,17 +1558,32 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             }
             opened
         },
+        vouches: lanes
+            .iter()
+            .flat_map(|l| l.entries.iter())
+            .filter_map(|e| match &e.body {
+                GroupEntry::Vouch { opening, invitee, founding } if founding.id() == group => {
+                    Some((e.hash, (*invitee, *opening)))
+                }
+                _ => None,
+            })
+            .collect(),
     };
 
-    let mut members: BTreeSet<Root> = BTreeSet::new();
-    // Every member pin that counts, settled into the members' layer below.
-    let mut member_pins: Vec<Hash> = Vec::new();
-    let mut posts: BTreeSet<Hash> = BTreeSet::new();
-    let mut claims: Vec<(Root, [u8; 16], bool, Hash)> = Vec::new();
-    let mut admitting: Vec<(Root, Option<&Grant>)> = Vec::new();
-    // What a ban hid (a post's version, or a public claim), and under which bans.
-    let mut ban_hidden: BTreeMap<Hash, Vec<Hash>> = BTreeMap::new();
-    for lane in &lanes {
+    /// What one lane says, folded: whether it ends a member, and what of it counts.
+    #[derive(Default)]
+    struct LaneOut<'g> {
+        member: bool,
+        admitted_by: Option<&'g Grant>,
+        counted: Vec<Hash>,
+        posts: Vec<Hash>,
+        member_pins: Vec<Hash>,
+        claims: Vec<(Root, [u8; 16], bool, Hash)>,
+        ban_hidden: Vec<(Hash, Vec<Hash>)>,
+    }
+    let fold_lane = |l: usize, vouched: &BTreeSet<Hash>| {
+        let lane = lanes[l];
+        let mut out = LaneOut::default();
         // Where removals cut this lane, and the leaves written on the persona's other lanes.
         // `-1` is "before the first entry".
         let mut cuts: Vec<(i128, Option<&Removal>)> = Vec::new();
@@ -1503,7 +1603,6 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         cuts.sort_by_key(|(at, r)| (*at, r.map(|r| r.hash)));
         let mut cuts = cuts.into_iter().peekable();
         let mut member = false;
-        let mut admitted_by: Option<&Grant> = None; // the grant that made it a member, if a join
         let mut pending: BTreeSet<Hash> = BTreeSet::new(); // removals a rejoin must readmit
                                                            // The bans that hide what this lane says, until a join after them lets the persona back.
         let mut hiding: Vec<Hash> = removals
@@ -1521,11 +1620,11 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             match &e.body {
                 GroupEntry::Found(_) if e.hash == found_hash => {
                     member = true;
-                    admitted_by = None;
-                    counted.insert(e.hash);
+                    out.admitted_by = None;
+                    out.counted.push(e.hash);
                 }
                 GroupEntry::Join { .. } if member => {
-                    counted.insert(e.hash);
+                    out.counted.push(e.hash);
                 }
                 GroupEntry::Join { grant } => {
                     let readmits = match grant {
@@ -1540,44 +1639,47 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                                 .find(|r| r.hash == *p && r.target == lane.persona)
                                 .is_none_or(|r| !r.ban || released(r))
                     });
-                    if lifted && grant_ok(&lane.persona, &e.hash, grant, &ctx, 0) {
+                    if lifted && grant_ok(&lane.persona, &e.hash, grant, &ctx, vouched, 0) {
                         // Back after the bans that hid them: what they say now is seen.
                         hiding.retain(|h| !pending.contains(h));
                         member = true;
-                        admitted_by = Some(grant);
+                        out.admitted_by = Some(grant);
                         pending.clear();
-                        counted.insert(e.hash);
+                        out.counted.push(e.hash);
                     }
                 }
                 GroupEntry::Leave { .. } if member => {
                     member = false;
-                    counted.insert(e.hash);
+                    out.counted.push(e.hash);
                 }
                 GroupEntry::Document { retract, .. } if member => {
                     if !retract {
-                        posts.insert(e.hash);
+                        out.posts.push(e.hash);
                         if !hiding.is_empty() {
-                            ban_hidden.insert(e.hash, hiding.clone());
+                            out.ban_hidden.push((e.hash, hiding.clone()));
                         }
                     }
-                    counted.insert(e.hash);
+                    out.counted.push(e.hash);
                 }
                 // A ban that hides takes their labels and shares away outright: neither has a
                 // hide of its own to undo it with.
                 GroupEntry::Label { .. } | GroupEntry::Share { .. } if member => {
                     if hiding.is_empty() {
-                        counted.insert(e.hash);
+                        out.counted.push(e.hash);
                     }
                 }
                 GroupEntry::MemberPin { .. } if member => {
-                    counted.insert(e.hash);
-                    member_pins.push(e.hash);
+                    out.counted.push(e.hash);
+                    out.member_pins.push(e.hash);
+                }
+                GroupEntry::Vouch { .. } if member => {
+                    out.counted.push(e.hash);
                 }
                 GroupEntry::Public { doc, retract } if member => {
-                    counted.insert(e.hash);
-                    claims.push((lane.persona, *doc, *retract, e.hash));
+                    out.counted.push(e.hash);
+                    out.claims.push((lane.persona, *doc, *retract, e.hash));
                     if !hiding.is_empty() {
-                        ban_hidden.insert(e.hash, hiding.clone());
+                        out.ban_hidden.push((e.hash, hiding.clone()));
                     }
                 }
                 _ => {}
@@ -1587,9 +1689,63 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         if cuts.next().is_some() {
             member = false;
         }
-        if member {
+        out.member = member;
+        out
+    };
+
+    // Every lane once with no vouch counting, then again each time a vouch one cites comes to
+    // count, until none does: the least answer, so a ring of members vouching only for each other
+    // lets nobody in, and the same on every node in every arrival order. Counting a vouch only
+    // ever lets more in - a cut is an owner's, judged already - so each lane is folded again at
+    // most once per vouch it cites, and a chain of them however long is walked once.
+    let mut citing: BTreeMap<Hash, Vec<usize>> = BTreeMap::new();
+    for (l, lane) in lanes.iter().enumerate() {
+        for e in &lane.entries {
+            if let GroupEntry::Join { grant: Grant::Vouch(v) } = &e.body {
+                citing.entry(*v).or_default().push(l);
+            }
+        }
+    }
+    let mut vouched: BTreeSet<Hash> = BTreeSet::new();
+    let mut outs: Vec<LaneOut> = Vec::with_capacity(lanes.len());
+    let mut fresh: Vec<Hash> = Vec::new();
+    for l in 0..lanes.len() {
+        let out = fold_lane(l, &vouched);
+        fresh.extend(out.counted.iter().filter(|h| ctx.vouches.contains_key(*h)));
+        outs.push(out);
+    }
+    while let Some(v) = fresh.pop() {
+        if !vouched.insert(v) {
+            continue;
+        }
+        for &l in citing.get(&v).map(Vec::as_slice).unwrap_or_default() {
+            let out = fold_lane(l, &vouched);
+            fresh.extend(
+                out.counted
+                    .iter()
+                    .filter(|h| ctx.vouches.contains_key(*h) && !vouched.contains(*h)),
+            );
+            outs[l] = out;
+        }
+    }
+
+    let mut members: BTreeSet<Root> = BTreeSet::new();
+    // Every member pin that counts, settled into the members' layer below.
+    let mut member_pins: Vec<Hash> = Vec::new();
+    let mut posts: BTreeSet<Hash> = BTreeSet::new();
+    let mut claims: Vec<(Root, [u8; 16], bool, Hash)> = Vec::new();
+    let mut admitting: Vec<(Root, Option<&Grant>)> = Vec::new();
+    // What a ban hid (a post's version, or a public claim), and under which bans.
+    let mut ban_hidden: BTreeMap<Hash, Vec<Hash>> = BTreeMap::new();
+    for (lane, out) in lanes.iter().zip(outs) {
+        counted.extend(out.counted);
+        posts.extend(out.posts);
+        member_pins.extend(out.member_pins);
+        claims.extend(out.claims);
+        ban_hidden.extend(out.ban_hidden);
+        if out.member {
             members.insert(lane.persona);
-            admitting.push((lane.persona, admitted_by));
+            admitting.push((lane.persona, out.admitted_by));
         }
     }
 
@@ -1625,6 +1781,8 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
                     .and_then(holder)
                     .map(Admission::Appointed),
                 Grant::Open(h) => by_of(h).map(Admission::Open),
+                // The member whose lane holds the vouch.
+                Grant::Vouch(h) => entry(h).map(|(lane, _)| Admission::Vouched(lane.persona)),
                 Grant::Device(earlier) => match entry(earlier).map(|(_, e)| &e.body) {
                     Some(GroupEntry::Join { grant: g }) => {
                         grant = g;
@@ -1728,7 +1886,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
         .flat_map(|l| l.entries.iter())
         .filter(|e| counted.contains(&e.hash))
         .filter_map(|e| match &e.body {
-            GroupEntry::Join { grant: Grant::Invite(h) } => Some(*h),
+            GroupEntry::Join { grant: Grant::Invite(h) | Grant::Vouch(h) } => Some(*h),
             _ => None,
         })
         .collect();
@@ -1745,8 +1903,30 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             removals.iter().filter(|r| r.target == **to).all(|r| readmits.contains(&r.hash))
         })
         .map(|(_, (to, _))| **to)
+        // ...and a counted vouch, under an opening no write has closed, for someone never
+        // removed: a vouch readmits nobody.
+        .chain(
+            ctx.vouches
+                .iter()
+                .filter(|(h, _)| vouched.contains(*h) && !spent.contains(*h))
+                .filter(|(h, _)| entry(h).is_none_or(|(lane, _)| !branched.contains(&lane.persona)))
+                .filter(|(_, (_, opening))| {
+                    ctx.opened
+                        .get(opening)
+                        .is_some_and(|(m, closes)| *m == JoinMode::Trusted && closes.is_empty())
+                })
+                .map(|(_, (to, _))| *to)
+                .filter(|to| !removed_by.contains_key(to)),
+        )
         .filter(|to| !members.contains(to) && !banned.contains(to))
         .collect();
+    // The opening a vouch cites now: the join mode's head, when it opens the group to people
+    // members trust.
+    let trusted_opening = settings.get(&2).and_then(|w| head(w)).filter(|h| {
+        entry(h).is_some_and(|(_, e)| {
+            matches!(e.body, GroupEntry::Set { setting: Setting::JoinMode(JoinMode::Trusted), .. })
+        })
+    });
     let appointments: BTreeMap<Hash, Appointment> = appts
         .iter()
         .map(|(h, a)| {
@@ -1792,6 +1972,7 @@ pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
             Some(Setting::JoinMode(m)) => m,
             _ => JoinMode::InviteOnly,
         },
+        trusted_opening,
         picture: match setting(3) {
             Some(Setting::Picture(d)) => d,
             _ => None,
@@ -1976,6 +2157,214 @@ mod tests {
                 .cloned()
                 .collect()
         }
+    }
+
+    /// Open to people members trust (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07).
+    impl World {
+        /// The founder opens the group to people members trust.
+        fn open_to_trust(&mut self) -> Hash {
+            let by = self.found;
+            self.add(
+                F,
+                0,
+                GroupEntry::Set {
+                    by,
+                    setting: Setting::JoinMode(JoinMode::Trusted),
+                    replaces: vec![],
+                    accepted: vec![],
+                },
+            )
+        }
+
+        /// `who` vouches for `to` under `opening`, on their first lane.
+        fn vouch(&mut self, who: Root, opening: Hash, to: Root) -> Hash {
+            let founding = self.founding.clone();
+            self.add(who, 0, GroupEntry::Vouch { opening, invitee: to, founding })
+        }
+    }
+
+    #[test]
+    fn a_member_lets_in_someone_they_trust() {
+        let mut w = World::new();
+        let opening = w.open_to_trust();
+        w.invite(B);
+        let v = w.vouch(B, opening, Z);
+        let r = w.fold();
+        assert_eq!(r.join_mode, JoinMode::Trusted);
+        assert_eq!(r.trusted_opening, Some(opening));
+        assert!(r.invited.contains(&Z), "the door opens to them, to fetch the group");
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(v) });
+        let r = w.fold();
+        assert!(r.members.contains(&Z));
+        assert_eq!(r.admitted.get(&Z), Some(&Admission::Vouched(B)));
+        assert!(!r.invited.contains(&Z), "spent");
+    }
+
+    #[test]
+    fn a_vouch_for_someone_else_or_by_a_non_member_lets_nobody_in() {
+        let mut w = World::new();
+        let opening = w.open_to_trust();
+        w.invite(B);
+        let for_y = w.vouch(B, opening, Y);
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(for_y) }); // not Z's
+        let by_x = w.vouch(X, opening, Q); // X was never in
+        w.add(Q, 0, GroupEntry::Join { grant: Grant::Vouch(by_x) });
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F, B]));
+        assert!(!r.invited.contains(&Q), "a vouch that doesn't count opens no door");
+    }
+
+    #[test]
+    fn trust_runs_down_a_chain_and_a_ring_alone_lets_nobody_in() {
+        let mut w = World::new();
+        let opening = w.open_to_trust();
+        w.invite(B);
+        let vy = w.vouch(B, opening, Y);
+        w.add(Y, 0, GroupEntry::Join { grant: Grant::Vouch(vy) });
+        let vz = w.vouch(Y, opening, Z);
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(vz) });
+        // X and Q vouch only for each other, neither ever let in by anyone who was.
+        let vq = w.vouch(X, opening, Q);
+        let vx = w.vouch(Q, opening, X);
+        w.add(X, 0, GroupEntry::Join { grant: Grant::Vouch(vx) });
+        w.add(Q, 0, GroupEntry::Join { grant: Grant::Vouch(vq) });
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F, B, Y, Z]));
+        assert_eq!(r.admitted.get(&Z), Some(&Admission::Vouched(Y)));
+    }
+
+    #[test]
+    fn a_vouch_needs_the_group_open_to_trust_and_closing_keeps_what_it_saw() {
+        let mut w = World::new();
+        let found = w.found;
+        w.invite(B);
+        // Under no opening, or an opening to everyone, a vouch is nothing.
+        let open = w.add(
+            F,
+            0,
+            GroupEntry::Set {
+                by: found,
+                setting: Setting::JoinMode(JoinMode::Open),
+                replaces: vec![],
+                accepted: vec![],
+            },
+        );
+        let wrong = w.vouch(B, open, Y);
+        w.add(Y, 0, GroupEntry::Join { grant: Grant::Vouch(wrong) });
+        assert!(!w.fold().members.contains(&Y), "an open group's opening is not trust's");
+
+        let trusted = w.add(
+            F,
+            0,
+            GroupEntry::Set {
+                by: found,
+                setting: Setting::JoinMode(JoinMode::Trusted),
+                replaces: vec![open],
+                accepted: vec![],
+            },
+        );
+        let vz = w.vouch(B, trusted, Z);
+        let jz = w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(vz) });
+        let vq = w.vouch(B, trusted, Q);
+        // Closed, keeping Z's join: Q's, after, is void; and the door shuts on Q.
+        w.add(
+            F,
+            0,
+            GroupEntry::Set {
+                by: found,
+                setting: Setting::JoinMode(JoinMode::InviteOnly),
+                replaces: vec![trusted],
+                accepted: vec![jz],
+            },
+        );
+        assert!(!w.fold().invited.contains(&Q));
+        w.add(Q, 0, GroupEntry::Join { grant: Grant::Vouch(vq) });
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F, B, Z]));
+        assert_eq!(r.trusted_opening, None);
+    }
+
+    #[test]
+    fn a_vouch_readmits_nobody_and_a_removed_voucher_vouches_no_more() {
+        let mut w = World::new();
+        let found = w.found;
+        let opening = w.open_to_trust();
+        w.invite(B);
+        w.invite(C);
+        // C removed; B's vouch for C after it doesn't bring C back.
+        let anchors = w.anchors(&[C]);
+        w.add(F, 0, GroupEntry::Remove { by: found, target: C, ends: vec![], anchors, ban: None });
+        let vc = w.vouch(B, opening, C);
+        w.add(C, 0, GroupEntry::Join { grant: Grant::Vouch(vc) });
+        let r = w.fold();
+        assert!(!r.members.contains(&C), "a removed persona comes back by an owner's invite");
+        assert!(!r.invited.contains(&C));
+        // B removed; a vouch B writes after it counts for nothing.
+        let anchors = w.anchors(&[B]);
+        w.add(F, 0, GroupEntry::Remove { by: found, target: B, ends: vec![], anchors, ban: None });
+        let vz = w.vouch(B, opening, Z);
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(vz) });
+        assert_eq!(w.fold().members, set(&[F]));
+    }
+
+    #[test]
+    fn a_branch_ban_takes_everyone_let_in_by_trust() {
+        let mut w = World::new();
+        let found = w.found;
+        let opening = w.open_to_trust();
+        w.invite(B);
+        w.invite(C);
+        let vy = w.vouch(B, opening, Y);
+        w.add(Y, 0, GroupEntry::Join { grant: Grant::Vouch(vy) });
+        let vz = w.vouch(Y, opening, Z);
+        // Y's next vouch, stockpiled and taken up after the ban.
+        let vq = w.vouch(Y, opening, Q);
+        w.add(Z, 0, GroupEntry::Join { grant: Grant::Vouch(vz) });
+        let anchors = w.anchors(&[B, Y, Z]);
+        w.add(
+            F,
+            0,
+            GroupEntry::Remove {
+                by: found,
+                target: B,
+                ends: vec![],
+                anchors,
+                ban: Some(Ban { hide: false, branch: true, accepted: vec![] }),
+            },
+        );
+        w.add(Q, 0, GroupEntry::Join { grant: Grant::Vouch(vq) });
+        let r = w.fold();
+        assert_eq!(r.members, set(&[F, C]));
+        assert_eq!(r.banned, set(&[B, Y, Z, Q]));
+    }
+
+    /// A chain of vouches 2,000 long, the lanes deepest first: folded once each and again once
+    /// when the vouch each cites comes to count, never a pass over everyone per link.
+    #[test]
+    fn a_long_chain_of_vouches_folds_in_one_walk() {
+        let mut w = World::new();
+        let opening = w.open_to_trust();
+        let first = [200u8; 32];
+        w.invite(first);
+        let persona = |i: u32| {
+            let mut r = [0u8; 32];
+            r[0] = 77;
+            r[1..5].copy_from_slice(&i.to_be_bytes());
+            r
+        };
+        let mut by = first;
+        for i in 0..2_000 {
+            let to = persona(i);
+            let v = w.vouch(by, opening, to);
+            w.add(to, 0, GroupEntry::Join { grant: Grant::Vouch(v) });
+            by = to;
+        }
+        let mut lanes: Vec<Lane> = w.lanes.values().cloned().collect();
+        lanes.sort_by_key(|l| std::cmp::Reverse(l.persona));
+        let started = std::time::Instant::now();
+        let r = build(w.group, &lanes).expect("a founded group");
+        assert_eq!(r.members.len(), 2_002);
+        assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
     }
 
     fn permutations(mut v: Vec<Lane>, k: usize, out: &mut Vec<Vec<Lane>>) {
@@ -2556,6 +2945,15 @@ mod tests {
             GroupEntry::Found(founding.clone()),
             GroupEntry::Join { grant: Grant::Founder },
             GroupEntry::Join { grant: Grant::Open(h(1)) },
+            GroupEntry::Join { grant: Grant::Vouch(h(1)) },
+            GroupEntry::Vouch { opening: h(1), invitee: B, founding: founding.clone() },
+            GroupEntry::Ask,
+            GroupEntry::Set {
+                by: h(1),
+                setting: Setting::JoinMode(JoinMode::Trusted),
+                replaces: vec![],
+                accepted: vec![],
+            },
             GroupEntry::Leave { anchors: vec![] },
             GroupEntry::Leave { anchors: vec![a] },
             GroupEntry::Invite {
@@ -3146,5 +3544,52 @@ mod tests {
         let mut stray = World::new_public();
         stray.add_public(C, 0, GroupEntry::Public { doc, retract: false });
         assert!(stray.fold().public_posts.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod long_branches {
+    use super::*;
+
+    /// A daisy chain 10,000 long (Curtis, 2026-12-07): each persona joined on an invite signed by
+    /// the one before, the joins listed deepest first - the order the old walk was slowest in.
+    /// A ban of the first takes every one of them, in one walk.
+    #[test]
+    fn a_ban_takes_a_daisy_chain_ten_thousand_long() {
+        let n: u32 = 10_000;
+        let id = |tag: u8, i: u32| {
+            let mut r = [0u8; 32];
+            r[0] = tag;
+            r[1..5].copy_from_slice(&i.to_be_bytes());
+            r
+        };
+        let personas: Vec<Root> = (0..=n).map(|i| id(1, i)).collect();
+        let invites: Vec<Hash> = (0..=n).map(|i| id(2, i)).collect();
+        let join_hashes: Vec<Hash> = (0..=n).map(|i| id(3, i)).collect();
+        let grants: Vec<Grant> = invites.iter().map(|h| Grant::Invite(*h)).collect();
+        let signer_of: BTreeMap<Hash, Root> =
+            (1..=n as usize).map(|i| (invites[i], personas[i - 1])).collect();
+        let joins: Vec<(&Hash, &Root, &Grant)> =
+            (1..=n as usize).rev().map(|i| (&join_hashes[i], &personas[i], &grants[i])).collect();
+        let walk = |accepted: &BTreeSet<Hash>| {
+            reach(
+                personas[0],
+                &[9u8; 32],
+                accepted,
+                joins.iter().copied(),
+                |g| signer_of.get(g).copied(),
+                |_| false,
+            )
+        };
+        let started = std::time::Instant::now();
+        let all = walk(&BTreeSet::new());
+        assert_eq!(all.len(), n as usize + 1, "everyone down the chain");
+        // Generous, for a loaded CI box: the old walk took about a minute here.
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+
+        // Sparing one join in the middle spares that persona, and everyone they brought in.
+        let spared = walk(&BTreeSet::from([join_hashes[5_000]]));
+        assert_eq!(spared.len(), 5_000);
+        assert!(!spared.contains(&personas[5_000]) && !spared.contains(&personas[n as usize]));
     }
 }

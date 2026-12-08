@@ -609,3 +609,157 @@ const DOC_HEADER = 7;
         });
     },
 );
+
+/*
+    Open to people members trust (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07:
+    "members' trust, any trust level above 0, and public groups only"). Fay founds a public group
+    and opens it to trust; gil, on another node, is in it by her invite. Hal, on a third node, is a
+    stranger: asking to join reaches nobody until gil trusts him, at the lowest level. Then hal's
+    "ask to join" goes to gil, gil's node vouches, and hal's node joins on the vouch with nobody
+    pressing anything else - let in on gil's trust, as every node says. A private group can't be
+    opened to trust. Closing it keeps hal, and a ban of gil's branch takes him.
+*/
+(HOST_B && HOST_C ? describe : describe.skip)(
+    'public groups: open to people members trust',
+    function () {
+        this.timeout(300000);
+
+        let fay, fayRoot, gil, gilRoot, hal, halRoot, group;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const persona = async (prefix, host) => {
+            const who = await makeUserFetch({ prefix, host });
+            const root = (await (await who('api/identity', { method: 'POST' })).json()).root_pubkey;
+            await who(`api/identity/${root}/serve`, { method: 'POST' });
+            return [who, root];
+        };
+        const act = async (who, root, path, body = {}) => {
+            const res = await j(who, `api/identity/${root}/groups/${group}/${path}`, body);
+            const text = await res.text();
+            assert.equal(res.status, 200, `${path}: ${text}`);
+            return JSON.parse(text);
+        };
+        const endpoint = async (who) => {
+            const { toBase58 } = await import('../../js/speakable.js');
+            return toBase58((await (await who('api/node')).json()).endpoint_id);
+        };
+        const ask = async () => {
+            const page = await (await makeFetch(HOST)(`api/groups/${group}/public`)).json();
+            const res = await j(hal, `api/identity/${halRoot}/groups/${group}/ask`, {
+                via: [page.endpoint],
+                members: [page.founder, ...page.members.map((m) => m.root)],
+            });
+            const text = await res.text();
+            assert.equal(res.status, 200, text);
+            return JSON.parse(text);
+        };
+
+        before(async () => {
+            [fay, fayRoot] = await persona('trfay');
+            [gil, gilRoot] = await persona('trgil', HOST_B);
+            [hal, halRoot] = await persona('trhal', HOST_C);
+            const founded = await (
+                await j(fay, `api/identity/${fayRoot}/groups`, {
+                    name: 'Trust Circle',
+                    public: true,
+                })
+            ).json();
+            group = founded.group;
+            const token = await act(fay, fayRoot, 'invites', { invitee: gilRoot });
+            await act(gil, gilRoot, 'join', {
+                invite: token.invite,
+                founder: token.founder,
+                inviter: token.inviter,
+                via: token.via,
+            });
+            await act(gil, gilRoot, 'sync');
+            await act(fay, fayRoot, 'sync');
+        });
+
+        it('anyone a member trusts asks to join, and is let in on that trust alone', async () => {
+            // Private groups stay invite-only.
+            const secret = await (
+                await j(fay, `api/identity/${fayRoot}/groups`, { name: 'Trust Vault' })
+            ).json();
+            const refused = await j(
+                fay,
+                `api/identity/${fayRoot}/groups/${secret.group}/settings`,
+                {
+                    join_mode: 'trusted',
+                },
+            );
+            assert.equal(refused.status, 400, await refused.text());
+
+            let r = await act(fay, fayRoot, 'settings', { join_mode: 'trusted' });
+            assert.equal(r.join_mode, 'trusted');
+            await act(fay, fayRoot, 'sync');
+            await act(gil, gilRoot, 'sync');
+            const page = await (await makeFetch(HOST)(`api/groups/${group}/public`)).json();
+            assert.equal(page.join_mode, 'trusted', 'the page says so, for a join button');
+
+            // A stranger asks: nobody in it trusts him yet, so nobody is asked.
+            assert.deepEqual((await ask()).asked, []);
+
+            // Gil trusts hal, at the lowest level; the trust reaches hal's node with its notice.
+            assert.equal(
+                (await gil(`api/id/${halRoot}/profile?via=${await endpoint(hal)}`)).status,
+                200,
+            );
+            await j(
+                gil,
+                `api/identity/${gilRoot}/private/kv/contact:${halRoot}/trust`,
+                { value: 'low' },
+                'PUT',
+            );
+            await beat(HOST_B, 'mint', gilRoot);
+            let asked = [];
+            for (let i = 0; i < 20 && !asked.length; i++) {
+                asked = (await ask()).asked;
+                if (!asked.length) await wait(300);
+            }
+            assert.deepEqual(asked, [gilRoot], 'asks the member who trusts him');
+
+            // Gil's node vouches; hal's node takes it up and joins, with nobody pressing anything.
+            let mine = null;
+            for (let i = 0; i < 40 && !(mine && mine.you && mine.you.member); i++) {
+                await beat(HOST_C, 'outbox');
+                await beat(HOST_B, 'outbox');
+                const res = await hal(`api/identity/${halRoot}/groups/${group}`);
+                mine = res.status === 200 ? await res.json() : null;
+                if (!(mine && mine.you && mine.you.member)) await wait(300);
+            }
+            assert.ok(mine && mine.you.member, "hal's node joined on the vouch");
+            assert.deepEqual(
+                mine.members.find((m) => m.root === halRoot).admitted,
+                { how: 'vouched', by: gilRoot },
+                "let in on gil's trust",
+            );
+            for (let i = 0; i < 20; i++) {
+                await act(hal, halRoot, 'sync');
+                await act(fay, fayRoot, 'sync');
+                r = await act(fay, fayRoot, 'sync');
+                if (r.members.some((m) => m.root === halRoot)) break;
+                await wait(300);
+            }
+            assert.deepEqual(
+                r.members.find((m) => m.root === halRoot)?.admitted,
+                { how: 'vouched', by: gilRoot },
+                "the founder's node agrees",
+            );
+        });
+
+        it('closing the group keeps who came in, and a branch ban takes them', async () => {
+            let r = await act(fay, fayRoot, 'settings', { join_mode: 'invite-only' });
+            assert.equal(r.join_mode, 'invite-only');
+            assert.ok(
+                r.members.some((m) => m.root === halRoot),
+                'hal stays: the close saw his join',
+            );
+            r = await act(fay, fayRoot, 'remove', { target: gilRoot, ban: true, branch: true });
+            assert.deepEqual(
+                r.banned.sort(),
+                [gilRoot, halRoot].sort(),
+                "gil's branch, hal with him",
+            );
+        });
+    },
+);

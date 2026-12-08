@@ -2929,7 +2929,7 @@ fn roster_json(group: &GroupId, roster: &Roster, me: &Root) -> serde_json::Value
             "author": hex::encode(author),
             "doc_id": hex::encode(doc),
         })),
-        "join_mode": match roster.join_mode { JoinMode::InviteOnly => "invite-only", JoinMode::Open => "open" },
+        "join_mode": join_mode_name(roster.join_mode),
         "founder": hex::encode(roster.founder),
         "members": roster.members.iter().map(|m| serde_json::json!({
             "root": hex::encode(m),
@@ -2948,6 +2948,15 @@ fn roster_json(group: &GroupId, roster: &Roster, me: &Root) -> serde_json::Value
     })
 }
 
+/// A join mode as the app reads it.
+fn join_mode_name(mode: JoinMode) -> &'static str {
+    match mode {
+        JoinMode::InviteOnly => "invite-only",
+        JoinMode::Open => "open",
+        JoinMode::Trusted => "trusted",
+    }
+}
+
 /// A member's admission (`proto::roster::Admission`) as the app reads it.
 fn admission_json(a: &Admission) -> serde_json::Value {
     let (how, by) = match a {
@@ -2956,8 +2965,255 @@ fn admission_json(a: &Admission) -> serde_json::Value {
         Admission::Link(r) => ("link", Some(r)),
         Admission::Appointed(r) => ("appointed", Some(r)),
         Admission::Open(r) => ("open", Some(r)),
+        Admission::Vouched(r) => ("vouched", Some(r)),
     };
     serde_json::json!({ "how": how, "by": by.map(hex::encode) })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Open to people members trust (plans/GROUPS.md, section 13, item 3; Curtis, 2026-12-07): someone
+// asks the members who trust them; a member's node that holds that trust vouches, and the vouch
+// comes back as an invite does; the asker's node takes it up. Nobody presses anything but "join".
+
+/// POST `.../groups/{group}/ask {via, members}` - ask to be let into a public group open to people
+/// members trust. The group's page says where it is, as a follow's does; this node fetches its
+/// public lanes, finds the members who publish trust in this persona, and sends each an ask -
+/// evidence an [`GroupEntry::Ask`] on the persona's own lane for the group. Answers whom it asked,
+/// which is nobody when no member's trust has reached this node.
+async fn ask_handler(
+    session: Session,
+    State(state): State<AppState>,
+    Path((root, group)): Path<(String, String)>,
+    body: Option<Json<FollowRequest>>,
+) -> Answer {
+    let (data, me) = me_of(&state, &session, &root).await?;
+    let group = group_of(&group)?;
+    let req = body.map(|Json(b)| b).unwrap_or_default();
+    for ep in req.via.iter().take(8) {
+        remember_peer(&state, &group, ep, "").await;
+    }
+    let seed: Vec<String> = req.members.into_iter().take(64).collect();
+    public_sync(&state, &group, &seed).await;
+    let missing =
+        || AppError::NotFound(crate::msg!("roster.no-such-group-here", "no such group here"));
+    let (roster, _) =
+        folded(&state, &group).await.map_err(AppError::Internal)?.ok_or_else(missing)?;
+    if !roster.public {
+        return Err(missing());
+    }
+    if roster.members.contains(&me) {
+        return Ok(Json(
+            serde_json::json!({ "group": hex::encode(group), "member": true, "asked": [] }),
+        ));
+    }
+    if roster.banned.contains(&me) {
+        return Err(AppError::Forbidden(crate::msg!(
+            "roster.youre-banned-from-this-group",
+            "you're banned from this group"
+        )));
+    }
+    if roster.removed_by.contains_key(&me) {
+        return Err(AppError::Forbidden(crate::msg!(
+            "roster.removed-come-back-by-invite",
+            "an owner took you out of this group, so only an owner's invite brings you back"
+        )));
+    }
+    if roster.join_mode != JoinMode::Trusted {
+        return Err(AppError::BadRequest(crate::msg!(
+            "roster.this-group-is-invite-only",
+            "this group lets people in by invite"
+        )));
+    }
+    let asked = trusters_in(&state, &data, &root, &roster).await?;
+    if !asked.is_empty() {
+        let signed = write_signed_on(
+            &state,
+            &data,
+            &root,
+            group,
+            GroupEntry::Ask,
+            Some(service::GROUP_PUBLIC),
+        )
+        .await?;
+        crate::outbox::queue_notices(
+            &state,
+            &data,
+            &root,
+            asked.iter().map(|m| (m.clone(), signed.clone())).collect(),
+            ringtome_proto::deliver::notice_kind::GROUP_ASK,
+        )
+        .await;
+    }
+    Ok(Json(serde_json::json!({ "group": hex::encode(group), "member": false, "asked": asked })))
+}
+
+/// The group's members who publish trust in `root`, at any level above none, as far as this node
+/// knows: the chains it holds, and the notices the trust came with. A trust withdrawn since only
+/// costs an ask that member's node declines.
+async fn trusters_in(
+    state: &AppState,
+    data: &Store,
+    root: &str,
+    roster: &Roster,
+) -> Result<Vec<String>, AppError> {
+    let some = |band: Option<&str>| crate::selectivity::band_ordinal(band).is_some_and(|o| o >= 1);
+    let mut trusters: BTreeSet<String> = crate::edgegraph::edges_naming(&state.node_db, root)
+        .await
+        .map_err(AppError::Internal)?
+        .into_iter()
+        .filter(|(_, trust, _)| some(trust.as_deref()))
+        .map(|(author, _, _)| author)
+        .collect();
+    trusters.extend(
+        data.inbox()
+            .page(5000)
+            .await?
+            .into_iter()
+            .filter(|n| {
+                n.kind == crate::notifications::KIND_PUBLIC_EDGE && some(n.trust.as_deref())
+            })
+            .map(|n| n.sender_root),
+    );
+    Ok(trusters
+        .into_iter()
+        .filter(|t| t != root)
+        .filter(|t| root_of(t).is_some_and(|r| roster.members.contains(&r)))
+        .collect())
+}
+
+/// An ask has reached `member`, hosted here, from `asker`, whom `member` trusts at some level
+/// (the inbox read that off their own ledger): vouch for them, and send the vouch back as an invite
+/// is sent. Nothing, quietly, when the group isn't open to trust on this node's fold, `member`
+/// isn't in it, or `asker` is in it, banned or removed. A vouch of theirs for `asker` that's still
+/// waiting is sent again rather than written twice.
+///
+/// Boxed, because answering sends a notice and a notice delivered here comes back through the
+/// inbox: the loop has to be a `dyn` future somewhere for the compiler to see it's `Send`.
+pub fn answer_ask<'a>(
+    state: &'a AppState,
+    member: &'a str,
+    group: &'a GroupId,
+    asker: &'a [u8; 32],
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+    Box::pin(async move {
+        if let Err(e) = vouch_for(state, member, group, asker).await {
+            tracing::debug!(member, group = %hex::encode(group), error = ?e,
+                "could not answer an ask");
+        }
+    })
+}
+
+async fn vouch_for(
+    state: &AppState,
+    member: &str,
+    group: &GroupId,
+    asker: &[u8; 32],
+) -> Result<(), AppError> {
+    let Some(member_root) = root_of(member) else { return Ok(()) };
+    let Some((roster, lanes)) = refold(state, group).await.map_err(AppError::Internal)? else {
+        return Ok(());
+    };
+    let Some(opening) = roster.trusted_opening else { return Ok(()) };
+    if !roster.public
+        || !roster.members.contains(&member_root)
+        || roster.members.contains(asker)
+        || roster.banned.contains(asker)
+        || roster.removed_by.contains_key(asker)
+    {
+        return Ok(());
+    }
+    let data = store::open_agented(state, member).await?;
+    let spent: BTreeSet<Hash> = lanes
+        .iter()
+        .flat_map(|l| l.entries.iter())
+        .filter_map(|e| match &e.body {
+            GroupEntry::Join { grant: Grant::Vouch(h) } => Some(*h),
+            _ => None,
+        })
+        .collect();
+    let waiting =
+        lanes.iter().filter(|l| l.persona == member_root).flat_map(|l| &l.entries).find(|e| {
+            !spent.contains(&e.hash)
+                && matches!(&e.body, GroupEntry::Vouch { invitee, opening: o, .. }
+                    if invitee == asker && *o == opening)
+        });
+    let signed = match waiting {
+        Some(e) => crate::record::imaol::entry_by_hash(data.db(), &e.hash).await?,
+        None => None,
+    };
+    let signed = match signed {
+        Some(signed) => signed,
+        None => {
+            let founding = founding_of(&lanes).ok_or_else(|| {
+                AppError::NotFound(crate::msg!("roster.no-such-group-here", "no such group here"))
+            })?;
+            write_signed(
+                state,
+                &data,
+                member,
+                *group,
+                GroupEntry::Vouch { opening, invitee: *asker, founding },
+            )
+            .await?
+        }
+    };
+    crate::outbox::queue_notices(
+        state,
+        &data,
+        member,
+        vec![(hex::encode(asker), signed)],
+        ringtome_proto::deliver::notice_kind::GROUP_INVITE,
+    )
+    .await;
+    Ok(())
+}
+
+/// A vouch has reached `me`, hosted here, from `voucher`: take it up, if `me` asked to be let into
+/// that group - their own lane for it says so - and isn't in it yet. The group is fetched from the
+/// node that sent the vouch (`from`, remembered by the inbox) and the voucher, then the join goes
+/// on `me`'s lane and out with a sync.
+/// Boxed for the same loop as [`answer_ask`].
+pub fn take_vouch<'a>(
+    state: &'a AppState,
+    me: &'a str,
+    group: &'a GroupId,
+    voucher: &'a str,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+    Box::pin(async move {
+        if let Err(e) = join_on_vouch(state, me, group, voucher).await {
+            tracing::debug!(me, group = %hex::encode(group), error = ?e,
+                "could not take up a vouch");
+        }
+    })
+}
+
+async fn join_on_vouch(
+    state: &AppState,
+    me: &str,
+    group: &GroupId,
+    voucher: &str,
+) -> Result<(), AppError> {
+    let Some(me_root) = root_of(me) else { return Ok(()) };
+    let asked = lanes_of(state, group)
+        .await
+        .map_err(AppError::Internal)?
+        .iter()
+        .any(|l| l.persona == me_root && l.entries.iter().any(|e| e.body == GroupEntry::Ask));
+    if !asked {
+        return Ok(()); // a vouch nobody asked for waits in the bell, as an invite does
+    }
+    sync_group(state, me, group, &[voucher.to_string()]).await;
+    if let Ok(Some((roster, _))) = refold(state, group).await {
+        if roster.members.contains(&me_root) {
+            return Ok(());
+        }
+    }
+    let grant = held_grant(state, group, &me_root).await?;
+    let data = store::open_agented(state, me).await?;
+    write_signed(state, &data, me, *group, GroupEntry::Join { grant }).await?;
+    crate::fold::fold_now(state, me).await;
+    sync_group(state, me, group, &[voucher.to_string()]).await;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2973,6 +3229,7 @@ pub fn router(upload_limit: usize) -> Router<AppState> {
         .route("/api/identity/{root}/groups/{group}/invites", post(invite_handler))
         .route("/api/identity/{root}/groups/{group}/join", post(join_handler))
         .route("/api/identity/{root}/groups/{group}/open", post(open_handler))
+        .route("/api/identity/{root}/groups/{group}/ask", post(ask_handler))
         .route("/api/identity/{root}/groups/{group}/leave", post(leave_handler))
         .route("/api/identity/{root}/groups/{group}/decline", post(decline_handler))
         .route("/api/identity/{root}/groups/{group}/remove", post(remove_handler))
@@ -3479,9 +3736,10 @@ async fn join_handler(
 ) -> Answer {
     let (data, me) = me_of(&state, &session, &root).await?;
     let group = group_of(&group)?;
-    let invite = match &req.invite {
-        Some(invite) => hash_of(invite)?,
-        None => held_invite(&state, &group, &me).await?,
+    let named = req.invite.as_deref().map(hash_of).transpose()?;
+    let held = match named {
+        Some(_) => None,
+        None => Some(held_grant(&state, &group, &me).await?),
     };
     for ep in req.via.iter().take(8) {
         remember_peer(&state, &group, ep, "").await;
@@ -3492,7 +3750,14 @@ async fn join_handler(
     if !matches!(folded(&state, &group).await, Ok(Some(_))) {
         sync_group(&state, &root, &group, &seed).await;
     }
-    let imaol_entry = GroupEntry::Join { grant: Grant::Invite(invite) };
+    // An invite named outright is an owner's invite, or a member's vouch (section 13, item 3) as
+    // the held lanes say.
+    let grant = match (held, named) {
+        (Some(grant), _) => grant,
+        (None, Some(h)) => grant_named(&state, &group, h).await,
+        (None, None) => unreachable!("one or the other"),
+    };
+    let imaol_entry = GroupEntry::Join { grant };
     let lane = lane_service(&imaol_entry, is_public(&state, &group).await);
     let payload = imaol_entry.encode().map_err(|e| AppError::Internal(anyhow!("{e}")))?;
     crate::record::imaol::append_on(
@@ -3510,8 +3775,22 @@ async fn join_handler(
     Ok(Json(roster_json(&group, &roster, &me)))
 }
 
-/// An invite to `me` this node holds that the roster counts and no join has used.
-async fn held_invite(state: &AppState, group: &GroupId, me: &Root) -> Result<Hash, AppError> {
+/// What an invite named outright is, by the held lanes: a member's vouch, or (anything else,
+/// including one not held yet) an owner's invite.
+async fn grant_named(state: &AppState, group: &GroupId, h: Hash) -> Grant {
+    let vouch = lanes_of(state, group).await.unwrap_or_default().iter().any(|l| {
+        l.entries.iter().any(|e| e.hash == h && matches!(e.body, GroupEntry::Vouch { .. }))
+    });
+    if vouch {
+        Grant::Vouch(h)
+    } else {
+        Grant::Invite(h)
+    }
+}
+
+/// An invite to `me` this node holds that the roster counts and no join has used - an owner's, or
+/// a member's vouch (section 13, item 3) - as the grant a join cites.
+async fn held_grant(state: &AppState, group: &GroupId, me: &Root) -> Result<Grant, AppError> {
     let none = || {
         AppError::NotFound(crate::msg!(
             "roster.no-such-invite",
@@ -3528,19 +3807,24 @@ async fn held_invite(state: &AppState, group: &GroupId, me: &Root) -> Result<Has
         .iter()
         .flat_map(|l| l.entries.iter())
         .filter_map(|e| match &e.body {
-            GroupEntry::Join { grant: Grant::Invite(h) } => Some(*h),
+            GroupEntry::Join { grant: Grant::Invite(h) | Grant::Vouch(h) } => Some(*h),
             _ => None,
         })
         .collect();
     lanes
         .iter()
         .flat_map(|l| l.entries.iter())
-        .rfind(|e| {
-            roster.counted.contains(&e.hash)
-                && !spent.contains(&e.hash)
-                && matches!(&e.body, GroupEntry::Invite { invitee, .. } if invitee == me)
+        .filter(|e| roster.counted.contains(&e.hash) && !spent.contains(&e.hash))
+        .rev()
+        .find_map(|e| match &e.body {
+            GroupEntry::Invite { invitee, .. } if invitee == me => Some(Grant::Invite(e.hash)),
+            GroupEntry::Vouch { invitee, opening, .. }
+                if invitee == me && roster.trusted_opening == Some(*opening) =>
+            {
+                Some(Grant::Vouch(e.hash))
+            }
+            _ => None,
         })
-        .map(|e| e.hash)
         .ok_or_else(none)
 }
 
@@ -6116,10 +6400,82 @@ async fn set_setting(
 struct SettingsRequest {
     name: Option<String>,
     description: Option<String>,
+    /// "trusted" opens a public group to anyone a member trusts; "invite-only" closes it again
+    /// (plans/GROUPS.md, section 13, item 3).
+    join_mode: Option<String>,
 }
 
-/// POST `.../groups/{group}/settings {name?, description?}` - an owner renames the group or
-/// rewrites its description.
+/// An owner opens a public group to people members trust, or closes it (section 13, item 3;
+/// Curtis, 2026-12-07: "members' trust, any trust level above 0, and public groups only"). Closing
+/// keeps every join under the openings it replaces that this node counts - the joins it saw, as
+/// closing an open group does (section 3, rule 6) - and voids the rest.
+async fn set_join_mode(
+    state: &AppState,
+    data: &Store,
+    root: &str,
+    group: GroupId,
+    me: &Root,
+    mode: JoinMode,
+) -> Result<(), AppError> {
+    let (roster, lanes) = current(state, &group, me).await?;
+    if mode == JoinMode::Trusted && !roster.public {
+        return Err(AppError::BadRequest(crate::msg!(
+            "roster.only-a-public-group-opens-to-trust",
+            "only a public group can let in people its members trust"
+        )));
+    }
+    if roster.join_mode == mode {
+        return Ok(());
+    }
+    let by = acting(&roster, me)?;
+    let replaces: Vec<Hash> = lanes
+        .iter()
+        .flat_map(|l| l.entries.iter())
+        .filter(|e| roster.counted.contains(&e.hash))
+        .filter(|e| matches!(&e.body, GroupEntry::Set { setting: Setting::JoinMode(_), .. }))
+        .map(|e| e.hash)
+        .collect();
+    let opening_of = |h: &Hash| {
+        lanes.iter().flat_map(|l| l.entries.iter()).find(|e| e.hash == *h).and_then(|e| {
+            match &e.body {
+                GroupEntry::Vouch { opening, .. } => Some(*opening),
+                _ => None,
+            }
+        })
+    };
+    let accepted: Vec<Hash> = lanes
+        .iter()
+        .flat_map(|l| l.entries.iter())
+        .filter(|e| roster.counted.contains(&e.hash))
+        .filter(|e| match &e.body {
+            GroupEntry::Join { grant: Grant::Open(o) } => replaces.contains(o),
+            GroupEntry::Join { grant: Grant::Vouch(v) } => {
+                opening_of(v).is_some_and(|o| replaces.contains(&o))
+            }
+            _ => false,
+        })
+        .map(|e| e.hash)
+        .collect();
+    if accepted.len() > GroupEntry::MAX_HASHES {
+        return Err(AppError::BadRequest(crate::msg!(
+            "roster.too-many-came-in-to-close",
+            "more than {max} people came in while the group was open, which is more than closing it can keep",
+            max = GroupEntry::MAX_HASHES
+        )));
+    }
+    write(
+        state,
+        data,
+        root,
+        group,
+        GroupEntry::Set { by, setting: Setting::JoinMode(mode), replaces, accepted },
+    )
+    .await?;
+    Ok(())
+}
+
+/// POST `.../groups/{group}/settings {name?, description?, join_mode?}` - an owner renames the
+/// group, rewrites its description, or says who may come in.
 async fn settings_handler(
     session: Session,
     State(state): State<AppState>,
@@ -6152,6 +6508,19 @@ async fn settings_handler(
     if let Some(d) = req.description {
         set_setting(&state, &data, &root, group, &me, Setting::Description(d.trim().to_string()))
             .await?;
+    }
+    if let Some(mode) = req.join_mode.as_deref() {
+        let mode = match mode {
+            "trusted" => JoinMode::Trusted,
+            "invite-only" => JoinMode::InviteOnly,
+            _ => {
+                return Err(AppError::BadRequest(crate::msg!(
+                    "roster.no-such-join-mode",
+                    "a group lets people in by invite, or anyone a member trusts"
+                )))
+            }
+        };
+        set_join_mode(&state, &data, &root, group, &me, mode).await?;
     }
     let (roster, _) = current(&state, &group, &me).await?;
     Ok(Json(roster_json(&group, &roster, &me)))
@@ -6343,6 +6712,9 @@ async fn public_page_handler(State(state): State<AppState>, Path(group): Path<St
         "picture": roster.picture.map(|d| face_url(&group, &d)),
         "banner": roster.banner.map(|d| face_url(&group, &d)),
         "founder": hex::encode(roster.founder),
+        // Who may come in (plans/GROUPS.md, section 13, item 3): "trusted" puts a join button
+        // on the page for anyone a member trusts.
+        "join_mode": join_mode_name(roster.join_mode),
         "members": members,
         "posts": posts.into_iter().map(|(author, doc, at)| serde_json::json!({
             "author": author,

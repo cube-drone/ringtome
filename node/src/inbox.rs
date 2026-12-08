@@ -175,11 +175,13 @@ pub async fn accept(
     // (2) The follow-edge rule, enforced HERE because only the recipient can know it: an
     // envelope from someone whose chains we already sync would be a second surface for a fact
     // the pull path owns. The sender cannot check this and should not try. The one
-    // exceptions are a room mention (CHAT.md, slice 6) and a group invite (plans/GROUPS.md,
-    // section 5): no fold reads a room chain or a group's lanes for someone not yet in it, so
-    // the envelope is the only road, follow or no follow.
+    // exceptions are a room mention (CHAT.md, slice 6), a group invite (plans/GROUPS.md,
+    // section 5) and an ask to be let into a group (section 13, item 3): no fold reads a room
+    // chain or a group's lanes for someone not yet in it, so the envelope is the only road,
+    // follow or no follow.
     if claim.kind != notice_kind::ROOM_MENTION
         && claim.kind != notice_kind::GROUP_INVITE
+        && claim.kind != notice_kind::GROUP_ASK
         && crate::net::subscriptions::follows(&state.node_db, recipient_root, &sender_hex).await?
     {
         return Ok(Verdict::AlreadyPulled);
@@ -208,6 +210,20 @@ pub async fn accept(
     if facts_say_blocked(&facts) {
         return Ok(Verdict::Blocked);
     }
+    // An ask to be let into a group (plans/GROUPS.md, section 13, item 3) is answered, never
+    // kept: when the recipient trusts the sender at any level above none, their node vouches for
+    // them. No bell rings for it.
+    if claim.kind == notice_kind::GROUP_ASK {
+        let trusted = crate::selectivity::band_ordinal(facts.get("trust").map(String::as_str))
+            .is_some_and(|o| o >= 1);
+        if let (true, Some(group)) = (trusted, claim.doc_id) {
+            if let Some(from) = from {
+                crate::roster::remember_peer(state, &group, from, "").await;
+            }
+            crate::roster::answer_ask(state, recipient_root, &group, &claim.sender_root).await;
+        }
+        return Ok(Verdict::Transcribed);
+    }
     let tier = classify(claim.kind, &facts);
 
     // Idempotence: the same envelope delivered twice - or to a sibling node, then synced here -
@@ -229,6 +245,17 @@ pub async fn accept(
     if claim.kind == notice_kind::GROUP_INVITE {
         if let (Some(group), Some(from)) = (claim.doc_id, from) {
             crate::roster::remember_peer(state, &group, from, "").await;
+        }
+    }
+    // A member's vouch, for a group the recipient asked to be let into (section 13, item 3), is
+    // taken up at once, in the background: asking was the recipient's own "join".
+    if claim.kind == notice_kind::GROUP_INVITE && is_vouch(signed) {
+        if let Some(group) = claim.doc_id {
+            let (state, me, voucher) =
+                (state.clone(), recipient_root.to_string(), sender_hex.clone());
+            tokio::spawn(async move {
+                crate::roster::take_vouch(&state, &me, &group, &voucher).await;
+            });
         }
     }
     let kind = notice_kind::name(claim.kind).to_string();
@@ -286,6 +313,18 @@ pub async fn accept(
         }
     }
     Ok(Verdict::Transcribed)
+}
+
+/// Whether a group invite notice carries a member's vouch (plans/GROUPS.md, section 13, item 3)
+/// rather than an owner's invite. The claim was verified already, so this only reads it.
+fn is_vouch(signed: &SignedEnvelope) -> bool {
+    let Some(bytes) = &signed.envelope().evidence else { return false };
+    let Ok(entry) = ringtome_proto::SignedEntry::decode(bytes) else { return false };
+    let ringtome_proto::Payload::Inline(payload) = &entry.entry().payload else { return false };
+    matches!(
+        ringtome_proto::roster::GroupEntry::decode(payload),
+        Ok(ringtome_proto::roster::GroupEntry::Vouch { .. })
+    )
 }
 
 /// One contact's ledger facts, read straight from the encrypted registers. This is what

@@ -813,7 +813,8 @@ at once. Raising the price taxes newcomers on slow phones as much as sybils.
    someone they trust asks to join, in effect an automatic invite. It keeps the
    fold to the lanes, but it works only while a member who trusts them has a
    computer on. The alternative, a grant citing a trust entry, makes every node
-   fetch and check the truster's chain.
+   fetch and check the truster's chain. _Members' trust built 2026-12-07; see
+   Open to people members trust below._
 4. **Request to join, routed to owners**: an approval is an invite, and the
    requests are handled as above.
 5. **Members invite and approve**, with budgets flowing down from owners.
@@ -887,7 +888,8 @@ unban of one, keep their old bytes.
   spare). Every persona it reaches is removed under the ban's hash: their lanes
   stand through the ban's anchors, and at nothing where it names none. The
   roster's `removed_by` lists every removal naming each persona, which an invite
-  back readmits.
+  back readmits. The walk is one step per join, so a daisy chain 10,000 long is
+  taken whole in milliseconds (2026-12-07).
 - **Stockpiled invites** need no rule of their own. A taker is in the branch the
   moment their join arrives, so they're removed under the ban before their first
   entry; the stockpiled invite doesn't readmit the ban, so it never lets them
@@ -905,6 +907,64 @@ unban of one, keep their old bytes.
   added since ship day. Until it updates, a branch ban, a hide or an unban of
   one persona doesn't exist there, and the people banned still look like members
   on it. Once it updates, the entry it kept applies.
+
+#### Open to people members trust (rulings, Curtis, 2026-12-07)
+
+Curtis: "members' trust, any trust level above 0, and public groups only".
+
+1. **Members' trust.** Any member can let in someone they trust, and so can the
+   people they let in, however far down. There is no separate setting for
+   owners' trust.
+2. **Any trust level above none** counts.
+3. **Public groups only.** A private group stays invite-only for now.
+
+**No limit on how far it reaches.** A one-step limit was proposed and dropped:
+Curtis, "Wasn't the whole point of the feature we just created - pruning a user,
+and then all users derived from that user - to resolve this issue?" A flood let
+in through one member is one branch, and one branch ban takes it whole.
+
+**As built (2026-12-07).**
+
+- **The setting** is the join mode `Trusted`, an owner's `Set` on their lane, as
+  opening a group is. Closing it is a `Set` back to invite-only whose `accepted`
+  lists the joins under it the owner's node counted, as closing an open group
+  does; every other join under that opening is void. The list holds at most 256,
+  so a group that let more than 256 people in by trust can't be closed yet: the
+  node says so.
+- **A vouch** is a new entry kind, `Vouch { opening, invitee, founding }`, that
+  any member writes on their own lane. It counts while they're a member at that
+  point of their lane, as a post does. A join cites it as `Grant::Vouch`, and is
+  valid while the vouch counts and names the joiner and the opening is still
+  open. A vouch readmits nobody: someone removed comes back by an owner's
+  invite. A branch ban follows vouches as it follows invites, so it takes
+  everyone let in through the banned member.
+- **The fold** decides a vouch's author's membership from their own lane, which
+  may itself rest on a vouch. Every lane is folded with no vouch counting, then
+  folded again each time a vouch it cites comes to count, until none does. That
+  is the least answer, the same in every arrival order: members vouching only
+  for each other let nobody in. Each lane is refolded at most once per vouch it
+  cites, so a chain of 2,000 folds in one walk.
+- **Asking** is the joiner's "ask to join" on the group's public page. Their
+  node fetches the group's public lanes, finds the members who publish trust in
+  them (the chains it holds, and the notices trust came with), writes an `Ask`
+  entry on its own lane for the group, and sends it to each as a `group-ask`
+  notice. No bell rings for an ask.
+- **Answering** is automatic. A member's node that receives an ask reads its
+  persona's own trust in the asker; at any level above none, and with the group
+  open to trust on its fold, it writes a vouch and sends it back as a
+  `group-invite` notice. One still waiting is sent again rather than written
+  twice.
+- **Joining** is automatic too. A vouch reaching a node whose persona asked for
+  that group (their lane holds the `Ask`) is taken up at once: the group is
+  fetched from the voucher, the join written, the group synced. A vouch nobody
+  asked for waits in the bell as an invite does.
+- **What it costs:** an ask reaches only members whose trust the asker's node
+  has seen. A member who withholds their trust edges (`edges_public: no`) can
+  still vouch when asked, but nobody knows to ask them. And it works only while
+  a trusting member's node is up.
+- **The notice check** now takes a group invite from a public group's public
+  lane, where its invites are written; it took only the members-only lane, which
+  would have refused a cross-node invite to a public group.
 
 ## What it replaces
 

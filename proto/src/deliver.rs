@@ -132,6 +132,11 @@ pub mod notice_kind {
     /// [`crate::report::verify_report`], never by [`super::verify_claim`], and never transcribed -
     /// a report is kept in a table on the node that takes it, off every chain.
     pub const REPORT: u32 = 8;
+    /// "Let me into this group" (plans/GROUPS.md, section 13, item 3) - evidence is the sender's
+    /// own [`crate::roster::GroupEntry::Ask`] on their lane for the group, sent to members of a
+    /// group open to people members trust. The member's node answers with a vouch, sent back as a
+    /// [`GROUP_INVITE`], when its persona trusts the sender. The claim's `doc_id` is the GROUP.
+    pub const GROUP_ASK: u32 = 9;
 
     pub fn name(id: u32) -> &'static str {
         match id {
@@ -143,6 +148,7 @@ pub mod notice_kind {
             ROOM_MENTION => "room-mention",
             GROUP_INVITE => "group-invite",
             REPORT => "report",
+            GROUP_ASK => "group-ask",
             _ => "unknown-kind",
         }
     }
@@ -719,24 +725,43 @@ pub fn verify_claim(signed: &SignedEnvelope) -> Result<VerifiedClaim, ProtoError
             }
             (None, None, Some(a.target_doc), None)
         }
-        notice_kind::GROUP_INVITE => {
-            if evidence.entry().chain.service != crate::registry::service::GROUP
-                || evidence.entry().entry_type != crate::registry::entry_type::GROUP_ENTRY
-            {
-                return Err(ProtoError::ChainViolation(
-                    "a group invite needs the sender's own invite entry",
-                ));
-            }
+        // A group's roster entries are on its members-only lane, or a public group's public lane
+        // (plans/PUBLIC_GROUPS.md) - where a public group's invites are written.
+        notice_kind::GROUP_INVITE | notice_kind::GROUP_ASK
+            if !matches!(
+                evidence.entry().chain.service,
+                crate::registry::service::GROUP | crate::registry::service::GROUP_PUBLIC
+            ) || evidence.entry().entry_type != crate::registry::entry_type::GROUP_ENTRY =>
+        {
+            return Err(ProtoError::ChainViolation(
+                "a group notice needs the sender's own group entry",
+            ));
+        }
+        notice_kind::GROUP_ASK => {
             let Some(group) = evidence.entry().chain.instance else {
                 return Err(ProtoError::ChainViolation("a group entry names its group"));
             };
             let crate::Payload::Inline(payload) = &evidence.entry().payload else {
                 return Err(ProtoError::BadEntry("group entry payload must be inline"));
             };
-            let crate::roster::GroupEntry::Invite { invitee, founding, .. } =
-                crate::roster::GroupEntry::decode(payload)?
-            else {
-                return Err(ProtoError::ChainViolation("the group entry isn't an invite"));
+            if crate::roster::GroupEntry::decode(payload)? != crate::roster::GroupEntry::Ask {
+                return Err(ProtoError::ChainViolation("the group entry isn't an ask"));
+            }
+            (None, None, Some(group), None)
+        }
+        notice_kind::GROUP_INVITE => {
+            let Some(group) = evidence.entry().chain.instance else {
+                return Err(ProtoError::ChainViolation("a group entry names its group"));
+            };
+            let crate::Payload::Inline(payload) = &evidence.entry().payload else {
+                return Err(ProtoError::BadEntry("group entry payload must be inline"));
+            };
+            // An owner's invite, or a member's vouch (section 13, item 3): each names whom it lets
+            // in and carries the group's founding.
+            let (invitee, founding) = match crate::roster::GroupEntry::decode(payload)? {
+                crate::roster::GroupEntry::Invite { invitee, founding, .. }
+                | crate::roster::GroupEntry::Vouch { invitee, founding, .. } => (invitee, founding),
+                _ => return Err(ProtoError::ChainViolation("the group entry isn't an invite")),
             };
             if invitee != envelope.recipient_root {
                 return Err(ProtoError::ChainViolation("the invite is for somebody else"));

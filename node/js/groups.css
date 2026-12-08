@@ -291,6 +291,7 @@
 }
 
 .group-ban label,
+.group-join-mode label,
 .group-ban-person {
     display: flex;
     align-items: center;
