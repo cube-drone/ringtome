@@ -335,6 +335,7 @@ export default {
     'apps.chat.fold-this-groups-chats': "fold this group's chats away",
     'apps.chat.new-chat': '+ new chat',
     'apps.chat.chats': 'chats',
+    'apps.chat.mark-all-as-read': 'mark all as read',
     'apps.chat.no-rooms-yet-column': 'no chats yet',
     'apps.chat.groups': 'groups',
     'apps.chat.ims': 'IMs',

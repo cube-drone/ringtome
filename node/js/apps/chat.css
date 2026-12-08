@@ -47,6 +47,12 @@
     border-color: var(--sea);
 }
 
+.chat-read-all-btn:disabled {
+    color: var(--muted);
+    border-color: var(--border);
+    cursor: default;
+}
+
 .chat-rooms-empty {
     color: var(--muted);
     font-size: 0.85em;

@@ -269,7 +269,7 @@ const GroupPile = ({ pile, row, folded, onFold, isOpen }) => {
     </div>`;
 };
 
-const RoomsColumn = ({ current, rooms, selected, onTuck }) => {
+const RoomsColumn = ({ current, rooms, selected, onTuck, onReadAll }) => {
     const loc = useLocation();
     const root = current && current.root;
     // Starting a chat for two is bought (plans/UNLOCKS.md, "Chats for two"), as on a person's page.
@@ -311,6 +311,13 @@ const RoomsColumn = ({ current, rooms, selected, onTuck }) => {
     />`;
     return html`<aside class="chat-rooms">
         <${PaneHead} icon=${Icons.chat} label=${t('apps.chat.chats', 'chats')} onTuck=${onTuck} />
+        <button
+            class="chat-new-btn chat-read-all-btn"
+            disabled=${!(rooms || []).some((r) => r.unread)}
+            onClick=${onReadAll}
+        >
+            ${t('apps.chat.mark-all-as-read', 'mark all as read')}
+        </button>
         <button class="chat-new-btn" data-settles onClick=${() => loc.route(`${appHref('chat')}/new`)}>
             ${t('apps.chat.new-chat', '+ new chat')}
         </button>
@@ -2634,6 +2641,36 @@ export const ChatApp = ({ current, author, doc, line, mode, admin, searchQuery, 
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [root]);
+    // Every chat read at once (Curtis, 2026-12-08): each unread room's seen stamp goes forward to
+    // its newest word, as opening it would write, and its dot goes at once.
+    const readAll = () => {
+        const unread = ((page && page.items) || []).filter((r) => r.unread && r.latest_ms);
+        if (!unread.length) return;
+        const read = new Set(unread.map((r) => `${r.author}/${r.doc_id}`));
+        setPage(
+            (p) =>
+                p && {
+                    ...p,
+                    items: p.items.map((r) =>
+                        read.has(`${r.author}/${r.doc_id}`)
+                            ? {
+                                  ...r,
+                                  unread: false,
+                                  seen_ms: Math.max(r.latest_ms, r.seen_ms || 0),
+                              }
+                            : r,
+                    ),
+                },
+        );
+        Promise.all(
+            unread.map((r) =>
+                api(`/api/identity/${root}/private/kv/rooms_seen/${r.author}:${r.doc_id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ value: String(r.latest_ms) }),
+                }).catch(() => {}),
+            ),
+        ).then(load);
+    };
     if (!root) return null;
     const all = page && page.items;
     // The room open now is read (Curtis, 2026-10-30: "as soon as I click on a chat with a dot, we
@@ -2664,6 +2701,7 @@ export const ChatApp = ({ current, author, doc, line, mode, admin, searchQuery, 
                       rooms=${rooms}
                       selected=${selected}
                       onTuck=${() => toggleTuck('rooms')}
+                      onReadAll=${readAll}
                   />${resizer('rooms')}`)
             }
             <section class="chat-main">
