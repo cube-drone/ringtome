@@ -42,7 +42,7 @@ const hint = (kind) =>
 /// scrolling out from under it, closes it. It lives at the page's top (a portal, as a modal does),
 /// placed by its button, so no column it opens from can clip it - and opens leftward where
 /// rightward would leave the window.
-const Menu = ({ anchor, onPick, onClose }) => {
+const Menu = ({ anchor, onPick, onClose, note = null }) => {
     const ref = useRef(null);
     const [at, setAt] = useState(null);
     useLayoutEffect(() => {
@@ -76,6 +76,7 @@ const Menu = ({ anchor, onPick, onClose }) => {
         role="menu"
         style=${at ? `top: ${at.top}px; left: ${at.left}px` : 'visibility: hidden'}
     >
+        ${note && html`<p class="download-menu-note" role="note">${note}</p>`}
         ${KINDS.map(
             (
                 k,
@@ -90,8 +91,9 @@ const Menu = ({ anchor, onPick, onClose }) => {
 
 /// The download itself, and how far the node has got making it: `base` is the node's download door
 /// for this notebook or book (`…/download`), `query` anything it asks after the kind (a notebook's
-/// order), `stem` the file's name should the node not give one.
-const useDownload = (base, query, stem) => {
+/// order), `stem` the file's name should the node not give one, and `only` the documents to hold
+/// when it is to hold fewer than all (hex ids, posted: Writer narrowed by a tag or a search).
+const useDownload = (base, query, stem, only = null) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     // A large one is made in the background (epub.rs): how far it has got, while it is.
@@ -101,7 +103,12 @@ const useDownload = (base, query, stem) => {
         setError(null);
         setMade(null);
         try {
-            await downloadFile(`${base}/${kind}${query}`, `${stem}.${ending}`, setMade);
+            await downloadFile(
+                `${base}/${kind}${query}`,
+                `${stem}.${ending}`,
+                setMade,
+                only ? { only } : null,
+            );
         } catch (e) {
             setError(e.message);
         } finally {
@@ -118,10 +125,12 @@ export const DownloadButton = ({
     stem,
     className = 'tree-tool jag-line',
     iconOnly = false,
+    only = null,
+    note = null,
 }) => {
     const [open, setOpen] = useState(false);
     const anchor = useRef(null);
-    const { busy, error, made, go } = useDownload(base, query, stem);
+    const { busy, error, made, go } = useDownload(base, query, stem, only);
     return html`<span class="download-anchor" ref=${anchor}>
             <button
                 class=${className}
@@ -139,6 +148,7 @@ export const DownloadButton = ({
                 open &&
                 html`<${Menu}
                     anchor=${anchor}
+                    note=${note}
                     onClose=${() => setOpen(false)}
                     onPick=${(k) => {
                         setOpen(false);

@@ -244,10 +244,11 @@ async fn notebook(
     root: &str,
     bucket: &str,
     tz_offset_min: i32,
+    only: Option<&BTreeSet<[u8; 16]>>,
 ) -> Result<Book> {
     let ae = |e: AppError| anyhow::anyhow!("{e}");
     let deleted = data.documents().deleted().await.map_err(ae)?;
-    let in_bucket = notebook_pages(data, bucket, &deleted).await?;
+    let in_bucket = notebook_pages(data, bucket, &deleted, only).await?;
     let tree_title = format!("wiki:{bucket}");
     let tree_id = data
         .taxonomies()
@@ -261,7 +262,7 @@ async fn notebook(
     let mut book = Book {
         title: bucket.to_string(),
         author: author_name(state, root).await,
-        identity: format!("urn:hdt2:{root}:notebook:{bucket}"),
+        identity: format!("urn:hdt2:{root}:notebook:{bucket}{}", part_of(only)),
         chapters: Vec::new(),
         contents: Vec::new(),
         pictures: Vec::new(),
@@ -278,9 +279,16 @@ async fn notebook(
     if let Some(id) = tree_id {
         let tree = data.taxonomies().tree(&id).await.map_err(ae)?;
         let mut seen = BTreeSet::new();
-        book.contents =
-            walk_notebook(data, &tree, &root_bytes, &mut seen, &mut placed, &mut book.chapters)
-                .await?;
+        book.contents = walk_notebook(
+            data,
+            &tree,
+            &root_bytes,
+            only,
+            &mut seen,
+            &mut placed,
+            &mut book.chapters,
+        )
+        .await?;
     }
     let unplaced: Vec<[u8; 16]> =
         in_bucket.iter().filter(|id| !placed.contains(*id)).copied().collect();
@@ -304,6 +312,7 @@ async fn notebook_pages(
     data: &crate::record::store::Store,
     bucket: &str,
     deleted: &BTreeSet<[u8; 16]>,
+    only: Option<&BTreeSet<[u8; 16]>>,
 ) -> Result<BTreeSet<[u8; 16]>> {
     let ae = |e: AppError| anyhow::anyhow!("{e}");
     Ok(data
@@ -312,7 +321,11 @@ async fn notebook_pages(
         .await
         .map_err(ae)?
         .into_iter()
-        .filter(|(id, names)| !deleted.contains(id) && names.iter().any(|n| n == bucket))
+        .filter(|(id, names)| {
+            !deleted.contains(id)
+                && names.iter().any(|n| n == bucket)
+                && only.is_none_or(|o| o.contains(id))
+        })
         .map(|(id, _)| id)
         .collect())
 }
@@ -350,15 +363,16 @@ async fn notebook_by_time(
     root: &str,
     bucket: &str,
     tz_offset_min: i32,
+    only: Option<&BTreeSet<[u8; 16]>>,
 ) -> Result<Book> {
     let ae = |e: AppError| anyhow::anyhow!("{e}");
     let deleted = data.documents().deleted().await.map_err(ae)?;
-    let in_bucket = notebook_pages(data, bucket, &deleted).await?;
+    let in_bucket = notebook_pages(data, bucket, &deleted, only).await?;
     let ordered = newest_first(data, in_bucket, tz_offset_min).await?;
     let mut book = Book {
         title: bucket.to_string(),
         author: author_name(state, root).await,
-        identity: format!("urn:hdt2:{root}:notebook:{bucket}:chronological"),
+        identity: format!("urn:hdt2:{root}:notebook:{bucket}:chronological{}", part_of(only)),
         chapters: Vec::new(),
         contents: Vec::new(),
         pictures: Vec::new(),
@@ -380,10 +394,12 @@ async fn notebook_by_time(
     Ok(book)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn walk_notebook<'a>(
     data: &'a crate::record::store::Store,
     node: &'a crate::record::store::TaxonomyNode,
     root: &'a [u8; 32],
+    only: Option<&'a BTreeSet<[u8; 16]>>,
     seen: &'a mut BTreeSet<[u8; 16]>,
     placed: &'a mut BTreeSet<[u8; 16]>,
     chapters: &'a mut Vec<Chapter>,
@@ -395,11 +411,15 @@ fn walk_notebook<'a>(
         }
         for m in node.members.as_deref().unwrap_or(&[]) {
             if let Some(section) = &m.taxonomy {
-                let inner = walk_notebook(data, section, root, seen, placed, chapters).await?;
+                let inner =
+                    walk_notebook(data, section, root, only, seen, placed, chapters).await?;
                 if !inner.is_empty() {
                     entries.push(Entry::Section { title: section.title.clone(), entries: inner });
                 }
-            } else if &m.root == root && placed.insert(m.doc_id) {
+            } else if &m.root == root
+                && only.is_none_or(|o| o.contains(&m.doc_id))
+                && placed.insert(m.doc_id)
+            {
                 if let Some(chapter) = private_chapter(data, &m.doc_id).await? {
                     entries.push(Entry::Page(chapters.len()));
                     chapters.push(chapter);
@@ -1491,6 +1511,31 @@ async fn answer(
     Ok(polled(&job).unwrap_or_else(|| axum::http::StatusCode::ACCEPTED.into_response()))
 }
 
+/// A notebook narrowed to the pages Writer shows (Curtis, 2026-12-08: "when I have a tag selected
+/// in hrseWriter or search results filtering what's visible in hrseWriter, I'd like for the
+/// epub/markdown/et-al exporters to ONLY EXPORT the content that's currently visible"): its own
+/// identity, named by the pages it holds, so an e-reader keeps it apart from the whole book and
+/// from any other part of it.
+fn part_of(only: Option<&BTreeSet<[u8; 16]>>) -> String {
+    match only {
+        None => String::new(),
+        Some(o) => {
+            let mut h = blake3::Hasher::new();
+            for id in o {
+                h.update(id);
+            }
+            format!(":part:{}", &h.finalize().to_hex()[..16])
+        }
+    }
+}
+
+/// The pages a narrowed download holds, as Writer sends them: hex document ids.
+#[derive(serde::Deserialize, Default)]
+pub struct NotebookPart {
+    #[serde(default)]
+    only: Vec<String>,
+}
+
 /// How a notebook's ePub is ordered: as its tree is (the default), or as the Writer's
 /// chronological tab lists it (Curtis, 2026-10-22) - `?order=chronological`, with `tz` the
 /// browser's `getTimezoneOffset()` so a claimed date sorts where the list sorts it.
@@ -1509,7 +1554,7 @@ pub async fn notebook_handler(
     UrlPath((root, bucket)): UrlPath<(String, String)>,
     order: axum::extract::Query<NotebookOrder>,
 ) -> Result<axum::response::Response, AppError> {
-    notebook_download(session, state, root, bucket, Kind::Epub, order).await
+    notebook_download(session, state, root, bucket, Kind::Epub, order, None).await
 }
 
 /// GET `/api/identity/{root}/buckets/{bucket}/download/{kind}` - a notebook as any of the
@@ -1523,7 +1568,28 @@ pub async fn notebook_download_handler(
     let kind = Kind::parse(&kind).ok_or_else(|| {
         AppError::NotFound(crate::msg!("epub.no-such-download", "no such download"))
     })?;
-    notebook_download(session, state, root, bucket, kind, order).await
+    notebook_download(session, state, root, bucket, kind, order, None).await
+}
+
+/// POST `/api/identity/{root}/buckets/{bucket}/download/{kind}` - the same, narrowed to the pages
+/// the body names (`only`), as Writer shows them under a tag or a search. A POST because a
+/// notebook's ids run past what an address holds; the asker polls by posting the same again.
+pub async fn notebook_part_handler(
+    session: Session,
+    state: State<AppState>,
+    UrlPath((root, bucket, kind)): UrlPath<(String, String, String)>,
+    order: axum::extract::Query<NotebookOrder>,
+    axum::Json(part): axum::Json<NotebookPart>,
+) -> Result<axum::response::Response, AppError> {
+    let kind = Kind::parse(&kind).ok_or_else(|| {
+        AppError::NotFound(crate::msg!("epub.no-such-download", "no such download"))
+    })?;
+    let only: BTreeSet<[u8; 16]> = part
+        .only
+        .iter()
+        .filter_map(|h| hex::decode(h).ok().and_then(|b| b.try_into().ok()))
+        .collect();
+    notebook_download(session, state, root, bucket, kind, order, Some(only)).await
 }
 
 async fn notebook_download(
@@ -1533,21 +1599,23 @@ async fn notebook_download(
     bucket: String,
     kind: Kind,
     axum::extract::Query(order): axum::extract::Query<NotebookOrder>,
+    only: Option<BTreeSet<[u8; 16]>>,
 ) -> Result<axum::response::Response, AppError> {
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
     let chronological = order.order.as_deref() == Some("chronological");
     let job = format!(
-        "notebook:{root}:{bucket}:{}{}",
+        "notebook:{root}:{bucket}:{}{}{}",
         kind.ending(),
-        if chronological { ":chronological" } else { "" }
+        if chronological { ":chronological" } else { "" },
+        part_of(only.as_ref())
     );
     if let Some(r) = polled(&job) {
         return Ok(r);
     }
     let book = if chronological {
-        notebook_by_time(&state, &data, &root, &bucket, order.tz).await
+        notebook_by_time(&state, &data, &root, &bucket, order.tz, only.as_ref()).await
     } else {
-        notebook(&state, &data, &root, &bucket, order.tz).await
+        notebook(&state, &data, &root, &bucket, order.tz, only.as_ref()).await
     }
     .map_err(AppError::Internal)?;
     if book.chapters.is_empty() {

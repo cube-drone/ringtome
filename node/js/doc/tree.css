@@ -85,9 +85,17 @@
 }
 
 /* The ePub, a book, set off from the zips of files below it. */
-.download-menu-item:first-child {
+.download-menu-item:first-of-type {
     margin-bottom: 0.3rem;
     border-bottom: 1px solid var(--border);
+}
+
+/* Writer narrowed by a tag or a search: what the download holds, above the kinds. */
+.download-menu-note {
+    margin: 0 0 0.3rem;
+    padding: 0.3rem 0.55rem;
+    color: var(--muted);
+    font-size: 0.85em;
 }
 
 .download-menu-name {

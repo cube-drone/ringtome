@@ -180,6 +180,7 @@ import {
     Pause,
     Play,
     Stop,
+    ClockClockwise,
     Shuffle,
     SpeakerHigh,
     SpeakerX,
@@ -206,6 +207,8 @@ export const Icons = {
     pause: Pause,
     play: Play,
     stop: Stop,
+    // The editor's read-only mode, scrolling itself (doc/teleprompter.js).
+    teleprompter: ClockClockwise,
     shuffle: Shuffle,
     speaker: SpeakerHigh,
     speakerOff: SpeakerX,

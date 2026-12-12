@@ -30463,3 +30463,33 @@ the requests until it is answered. A pinned group chat has left its group's
 section, so its row wears the group's triangle where the creator's heptagon
 would be (`GroupMark` gains a `small` size), and every group chat's header has
 the group's triangle left of its title, linking to the group.
+
+## Writer: a narrowed notebook downloads only what it shows (2026-12-11)
+
+Under a tag or a search, Writer's download holds only the notes the list shows
+(Curtis, 2026-12-08: proofreading, passing along "visible prose" without
+"notes"), and its menu says so above the kinds: "only exporting 6/38 visible
+files". Every kind obeys it - the ePub and each zip. Writer posts the shown ids
+to the download door (`POST …/buckets/{bucket}/download/{kind}`,
+`{only: [...]}`, epub.rs `notebook_part_handler`), since a notebook's ids run
+past what an address holds; the tree's sections keep only what's left in them,
+and an emptied section goes. The part is a book of its own: its identity and its
+build job carry a hash of the ids, so an e-reader keeps it apart from the whole
+book, and the cache never mixes them. An acceptance claim in
+`integration/test/epub.cjs` covers the tree and chronological orders and the
+persona's own door.
+
+## Writer: a teleprompter in read-only mode (2026-12-11)
+
+Read-only mode has one tool where the writing tools sit in the other modes:
+"teleprompter" (Phosphor's clock-clockwise). It opens a play/pause button and a
+speed slider beside it, from 5 to 100 pixels a second (40 to begin with),
+remembered in this browser (`editor:teleprompter-speed`). Playing scrolls
+whatever is scrolling the document (edgescroll.js `scrollerOf`), so a wheel
+still moves the text while it plays; it stops by itself at the end, and closing
+the chip stops it too. `doc/teleprompter.js`.
+
+Its top speed was 200, then halved (Curtis: even half of it was "faster than I
+can follow"). And since the chip scrolls away with the page, a fast page could
+leave nothing to click (Curtis: "stuck scrollin' forever"): while it plays, a
+press anywhere but its own controls, Escape or the space bar pauses it.

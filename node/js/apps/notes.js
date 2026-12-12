@@ -623,6 +623,9 @@ export const DocsApp = ({
             : undefined,
     );
     const list = browse ? browse.files : ordered;
+    // A tag or a search narrows what the notebook downloads to what the list shows (Curtis,
+    // 2026-12-08: "ONLY EXPORT the content that's currently visible"), and the download says so.
+    const narrowed = !app.everything && !!docs && list.length < holding;
     // What leaves the list leaves the selection: deleted, moved out of the notebook in view, or
     // narrowed away by a search or a tag (pure/bulk.js `pruneSelection`).
     const listIds = list.map((d) => d.doc_id).join(' ');
@@ -938,6 +941,18 @@ export const DocsApp = ({
                             base=${`/api/identity/${root}/buckets/${encodeURIComponent(bucket)}/download`}
                             query=${`?${treeTab ? '' : 'order=chronological&'}tz=${new Date().getTimezoneOffset()}`}
                             stem=${bucket}
+                            only=${narrowed ? list.map((d) => d.doc_id) : null}
+                            note=${
+                                narrowed &&
+                                t(
+                                    'apps.notes.only-exporting-visible',
+                                    'only exporting {shown}/{n} visible files',
+                                    {
+                                        shown: list.length,
+                                        n: holding,
+                                    },
+                                )
+                            }
                         />`
                         }
                     </div>

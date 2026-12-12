@@ -386,10 +386,10 @@ for n in z.namelist():
         out["text"][n] = z.read(n).decode()
 print(json.dumps(out))
 `;
-    const fetchZip = async (who, p, named) => {
+    const fetchZip = async (who, p, named, body = null) => {
         let res;
         for (let i = 0; i < 120; i++) {
-            res = await who(p);
+            res = await (body ? j(who, p, body) : who(p));
             if (res.status !== 202) break;
             const made = await res.json();
             assert.notEqual(made.status, 'failed', made.error);
@@ -442,6 +442,36 @@ print(json.dumps(out))
         assert.equal((await ada(`${door}/docx`)).status, 404, 'no such download');
         const eve = await makeUserFetch({ prefix: 'epubeve2' });
         assert.notEqual((await eve(`${door}/markdown`)).status, 200, "the persona's alone");
+    });
+
+    it('a notebook narrowed in Writer downloads only the pages it shows', async () => {
+        // Curtis, 2026-12-08: under a tag or a search, the download holds what is visible - the
+        // ids posted, the section kept around what's left of it, and the whole book unchanged.
+        const door = `api/identity/${adaRoot}/buckets/${bucket}/download`;
+        const part = await fetchZip(ada, `${door}/markdown`, 'stable.markdown.zip', {
+            only: [two],
+        });
+        const pages = part.names.filter((n) => n.endsWith('.md'));
+        assert.deepEqual(pages, ['stable/Part one/The second page.md'], pages.join(', '));
+        const byTime = await fetchZip(
+            ada,
+            `${door}/markdown?order=chronological`,
+            'stable.markdown.zip',
+            { only: [one] },
+        );
+        assert.deepEqual(
+            byTime.names.filter((n) => n.endsWith('.md')),
+            ['stable/The first page.md'],
+        );
+        const whole = await fetchZip(ada, `${door}/markdown`, 'stable.markdown.zip');
+        assert.ok(whole.text['stable/The first page.md'], 'the whole notebook is still whole');
+        assert.ok(whole.text['stable/Part one/The second page.md']);
+        const eve = await makeUserFetch({ prefix: 'epubeve3' });
+        assert.notEqual(
+            (await j(eve, `${door}/markdown`, { only: [two] })).status,
+            200,
+            "the persona's alone",
+        );
     });
 
     it('a public book downloads as files too, for anyone', async () => {

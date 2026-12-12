@@ -139,7 +139,7 @@ pub fn router(limits: BodyLimits) -> Router<AppState> {
         // ...or as any of the downloads, the ePub among them (epub.rs `Kind`).
         .route(
             "/api/identity/{root}/buckets/{bucket}/download/{kind}",
-            get(crate::epub::notebook_download_handler),
+            get(crate::epub::notebook_download_handler).post(crate::epub::notebook_part_handler),
         )
         .route("/api/identity/{root}/export/reveal", post(crate::export::reveal_handler))
         // Imports (import.rs): a zip streamed to disk under the node's own upload cap, so the

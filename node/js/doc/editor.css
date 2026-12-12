@@ -70,6 +70,18 @@
     padding: 0 0.6rem calc(0.6rem + 2 * var(--lw)) 0;
 }
 
+/* Read-only's one tool (doc/teleprompter.js): its chip, then play/pause and the speed. */
+.teleprompter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.teleprompter-speed {
+    width: 7rem;
+    accent-color: var(--sea);
+}
+
 .editor-tabs .tab.active {
     background: var(--paper);
     --line: var(--border);

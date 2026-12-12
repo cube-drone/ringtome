@@ -644,6 +644,7 @@ export default {
     'apps.notes.view-recent': 'recently opened',
     'apps.notes.new-thing': '+ {thing}',
     'apps.notes.new-section': '+ section',
+    'apps.notes.only-exporting-visible': 'only exporting {shown}/{n} visible files',
     'apps.notes.count': '{n} {things}',
     'apps.notes.count-of': '{shown} of {n} {things}',
     'apps.notes.remove-filter': 'remove filter',
@@ -1498,6 +1499,12 @@ export default {
     'amp.mixtape-empty-publish': 'put a song on this mixtape to publish it',
     'amp.mixtape-private': 'private',
     'amp.mixtape-publish': 'publish…',
+
+    // --- node/js/doc/teleprompter.js ---
+    'doc.teleprompter.teleprompter': 'teleprompter',
+    'doc.teleprompter.pause-anywhere': 'Pause. Clicking anywhere on the page, Escape or the space bar pauses it too.',
+    'doc.teleprompter.play': 'play',
+    'doc.teleprompter.speed': 'speed',
 
     // --- node/js/doc/texthelpers.js ---
     'texthelpers.rainbow': 'a rainbow running through it',

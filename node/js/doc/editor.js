@@ -23,6 +23,7 @@ import htm from 'htm';
 
 import { readPref, setPref, viewModeKey, usePrefValue, VIM_KEY } from '../mirror/prefs.js';
 import { Chip, NavChips, PublishChip, useChipMenu } from './chips.js';
+import { Teleprompter } from './teleprompter.js';
 import { t } from '../i18n.js';
 import { PublishBar } from './publishbar.js';
 import { FrontMatterBar, frontMatterOf } from '../frontmatter.js';
@@ -642,7 +643,7 @@ export const Editor = ({
         />`;
     const tools =
         mode === 'read'
-            ? null
+            ? html`<${Teleprompter} key=${docId} root=${root} />`
             : !marquee
               ? formatChip
               : html`

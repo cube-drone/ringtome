@@ -64,6 +64,10 @@ export const TOOLTIPS_KEY = 'tooltips';
 /// interactive surface only (doc/livemarquee.js). Domain: 'on' | 'off'; absent is off.
 export const VIM_KEY = 'editor:vim';
 
+/// How fast the teleprompter scrolls a read-only document (doc/teleprompter.js; Curtis,
+/// 2026-12-11). Domain: pixels a second, as a decimal string; absent is its default.
+export const TELEPROMPTER_SPEED_KEY = 'editor:teleprompter-speed';
+
 /// Whether "your settings", the disclosure on your own page (persona.js PersonaMenu), was left open
 /// (Curtis, 2026-09-27). Domain: 'open' | 'closed'; absent is closed.
 export const SETTINGS_MENU_KEY = 'persona:settings-menu';

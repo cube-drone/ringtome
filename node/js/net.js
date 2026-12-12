@@ -74,11 +74,22 @@ export async function saveFile(name, blob) {
 /// A file the node makes on request - an ePub (epub.rs) - fetched and saved as the page's own files
 /// are (`saveFile`): under the name the node gives it, else `fallback`. A refusal throws with the
 /// node's words, as `api` does. While the node is still making it (`202`), `onPending` hears how
-/// far it has got ({ done, total }) and the file is asked for again shortly.
-export async function downloadFile(path, fallback, onPending = () => {}) {
+/// far it has got ({ done, total }) and the file is asked for again shortly. With `body`, it is
+/// POSTed as JSON, and posted again on each ask - the node knows the file by what was asked.
+export async function downloadFile(path, fallback, onPending = () => {}, body = null) {
     let res;
     for (;;) {
-        res = await fetch(path, { credentials: 'same-origin', headers: authHeaders() });
+        res = await fetch(
+            path,
+            body
+                ? {
+                      method: 'POST',
+                      credentials: 'same-origin',
+                      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                      body: JSON.stringify(body),
+                  }
+                : { credentials: 'same-origin', headers: authHeaders() },
+        );
         if (res.status !== 202) break;
         const made = await res.json().catch(() => ({}));
         if (made.status === 'failed')
