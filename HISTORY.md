@@ -30493,3 +30493,36 @@ Its top speed was 200, then halved (Curtis: even half of it was "faster than I
 can follow"). And since the chip scrolls away with the page, a fast page could
 leave nothing to click (Curtis: "stuck scrollin' forever"): while it plays, a
 press anywhere but its own controls, Escape or the space bar pauses it.
+
+## Downloads: a notebook as one Markdown file, or one Marquee file (2026-12-12)
+
+Two more downloads beside the zips (Curtis: "the entire document as an unbroken,
+single markdown document (or single marquee document)"): `markdown-one` (`.md`)
+and `marquee-one` (`.mq`), every page in one file, in the order of the tab it's
+asked from - the tree's, each section a heading and its pages a heading one
+deeper, or the chronological tab's, every page at the top. Each page opens on
+its title as a heading; a plain-text page's words go in as they are. A drawing
+or a picture page has no words to give and is left out, and links and pictures
+inside a page stay as written - one file has no folder for pictures to sit in.
+They obey a narrowed Writer list as every download does, and a public book's
+card offers them too. epub/zips.rs `single`; a unit test there and an acceptance
+claim in `integration/test/epub.cjs`.
+
+The pictures then went inside (Curtis: "Encoded data, I think, is the best
+choice here, even if it could make for ginormous md files"): every picture a
+page shows is a base64 `data:` address in the file, Markdown and Marquee alike,
+and a drawing or picture page is its own picture under its heading (a drawing
+painted, as the zips paint it). epub/zips.rs `single_file` reads them, sharing
+`read_pictures` and `page_picture` with the zips.
+
+## The iOS app wears the logo, on beige (2026-12-12)
+
+Curtis, looking at the App Store build: "The build appears to use the Tauri logo
+as the app icon". It did: the committed Xcode project (`desktop/gen/apple`,
+2026-11-22) carried the template's icons, as the Android project did until
+2026-10-08, and `desktop/icons/` never reaches either. Its `AppIcon.appiconset`
+is now made from Android's square master - the logo at 72% on the house beige
+(`#f6efe0`) - by `tauri icon`, each PNG saved again without an alpha channel,
+which the App Store refuses in an icon even when every pixel is opaque. Same 18
+files, same `Contents.json`; branding/README.md's recipe now remakes iOS's set
+with the rest.

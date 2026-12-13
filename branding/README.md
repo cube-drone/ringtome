@@ -10,7 +10,7 @@ Drawing Tycoon 2, the protocol under it Ringtome).
 | `hdt_logo_1024.png`                    | the SVG rendered at 1024, margins as drawn: the source for Windows, Linux and web icons                                                                                                     |
 | `hdt_logo_1024_macos.png`              | the SVG at 824 on a transparent 1024 canvas - Apple's icon grid, so it sits at the same size as its neighbours in the Dock: the source for `icon.icns` only                                 |
 | `hdt_logo_1024_android_fg.png`         | the SVG at 614 (60%) on a transparent 1024 canvas - the foreground of Android's adaptive icon, which a phone crops to its own shape and shows only the middle two-thirds of                 |
-| `hdt_logo_1024_android.png`            | the SVG at 737 (72%) on the house beige (`#f6efe0`, `--surface`) - Android's square and round icons, for the phones (Android 7) that predate adaptive ones                                  |
+| `hdt_logo_1024_android.png`            | the SVG at 737 (72%) on the house beige (`#f6efe0`, `--surface`) - Android's square and round icons, for the phones (Android 7) that predate adaptive ones, and every iOS icon              |
 | `hdt_logo.kra`, `hdt_logo.png`         | the first logo, the horse in its purple ring - kept, no longer used                                                                                                                         |
 | `hdt_2_banner.kra`, `hdt_2_banner.png` | the banner, 1024×768: a README / website / release-page picture, not an icon                                                                                                                |
 
@@ -89,6 +89,13 @@ echo '{"default": "branding/hdt_logo_1024_android.png", "bg_color": "#f6efe0",
        "android_fg": "branding/hdt_logo_1024_android_fg.png"}' > /tmp/hdt-android.json
 npx @tauri-apps/cli@2 icon /tmp/hdt-android.json -o /tmp/hdt-icons-android
 cp -R /tmp/hdt-icons-android/android/. desktop/gen/android/app/src/main/res/
+# iOS's (2026-12-12), from the same beige master, into the committed Xcode project - whose template
+# icons were Tauri's until then. The App Store refuses an icon with an alpha channel, even an opaque
+# one, so each is saved again as plain RGB.
+npx @tauri-apps/cli@2 icon branding/hdt_logo_1024_android.png --ios-color '#f6efe0' -o /tmp/hdt-icons-ios
+/tmp/pv/bin/python -c "import sys; from PIL import Image
+for p in sys.argv[1:]: Image.open(p).convert('RGB').save(p, optimize=True)" /tmp/hdt-icons-ios/ios/*.png
+cp /tmp/hdt-icons-ios/ios/*.png desktop/gen/apple/Assets.xcassets/AppIcon.appiconset/
 ```
 
 The web icons are baked into the node binary (`node/src/ui.rs`), so a rebuild

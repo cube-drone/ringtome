@@ -72,6 +72,11 @@ pub enum Kind {
     Html,
     /// `.mq` pages, each opening on its `:::meta`.
     Marquee,
+    /// Every page in one `.md` file, in the book's order (Curtis, 2026-12-12: "the entire
+    /// document as an unbroken, single markdown document").
+    MarkdownOne,
+    /// Every page in one `.mq` file, the same way.
+    MarqueeOne,
 }
 
 impl Kind {
@@ -83,6 +88,8 @@ impl Kind {
             "markdown-yaml" => Kind::MarkdownYaml,
             "html" => Kind::Html,
             "marquee" => Kind::Marquee,
+            "markdown-one" => Kind::MarkdownOne,
+            "marquee-one" => Kind::MarqueeOne,
             _ => return None,
         })
     }
@@ -95,12 +102,16 @@ impl Kind {
             Kind::MarkdownYaml => "markdown.yaml.zip",
             Kind::Html => "html.zip",
             Kind::Marquee => "marquee.zip",
+            Kind::MarkdownOne => "md",
+            Kind::MarqueeOne => "mq",
         }
     }
 
     fn content_type(self) -> &'static str {
         match self {
             Kind::Epub => "application/epub+zip",
+            Kind::MarkdownOne => "text/markdown; charset=utf-8",
+            Kind::MarqueeOne => "text/plain; charset=utf-8",
             _ => "application/zip",
         }
     }
@@ -1318,6 +1329,9 @@ async fn file_for(
         tokio::task::spawn_blocking(move || zip_book(&book_shape.0, &files, cover.as_deref(), &to))
             .await
             .context("the ePub's thread")??;
+    } else if matches!(kind, Kind::MarkdownOne | Kind::MarqueeOne) {
+        let words = zips::single_file(state, data, book, kind, progress).await?;
+        tokio::fs::write(&to, words).await.context("writing the single file")?;
     } else {
         let files = zips::make(state, data, book, kind, progress).await?;
         tokio::task::spawn_blocking(move || zips::write(&files, &to))

@@ -259,31 +259,16 @@ pub(super) async fn make(
     let places = places(book, kind);
     let mut files: Files = Vec::new();
     // The pictures first, so every page knows where its pictures are.
+    let (pictures, of_target) = read_pictures(state, data, book, &mut step).await?;
     let mut picture_at: HashMap<String, String> = HashMap::new();
-    let mut made: HashMap<String, String> = HashMap::new();
-    for p in &book.pictures {
-        step();
-        if let Some(path) = made.get(&p.doc) {
-            picture_at.insert(p.target.clone(), path.clone());
-            continue;
-        }
-        let Some(bytes) = picture_bytes(state, data, book, p.file_hash, p.key).await? else {
-            continue;
-        };
-        let (bytes, end) = if p.format == Format::Drawing {
-            let Some(data) = data else { continue };
-            let width = crate::drawing_paint::twice_its_width(&crate::drawing::read(&bytes));
-            match crate::drawing_paint::png(data, &bytes, Some(width)).await {
-                Some(png) => (png, "png"),
-                None => continue,
+    for (doc, (bytes, end)) in pictures {
+        let path = format!("pictures/{doc}.{end}");
+        for (target, d) in &of_target {
+            if *d == doc {
+                picture_at.insert(target.clone(), path.clone());
             }
-        } else {
-            (bytes, picture_ending(p.format))
-        };
-        let path = format!("pictures/{}.{end}", p.doc);
-        files.push((path.clone(), bytes));
-        made.insert(p.doc.clone(), path.clone());
-        picture_at.insert(p.target.clone(), path);
+        }
+        files.push((path, bytes));
     }
     let mut fonts: BTreeSet<String> = BTreeSet::new();
     for (i, c) in book.chapters.iter().enumerate() {
@@ -334,19 +319,7 @@ pub(super) async fn make(
             }
             (Words::Plain(text), _) => text.clone().into_bytes(),
             (Words::Drawing(_) | Words::Picture(_), _) => {
-                let picture = match &c.words {
-                    Words::Drawing(body) => {
-                        let Some(data) = data else { continue };
-                        let width =
-                            crate::drawing_paint::twice_its_width(&crate::drawing::read(body));
-                        match crate::drawing_paint::png(data, body, Some(width)).await {
-                            Some(png) => png,
-                            None => continue,
-                        }
-                    }
-                    Words::Picture(bytes) => bytes.clone(),
-                    _ => continue,
-                };
+                let Some((picture, _)) = page_picture(data, c).await else { continue };
                 if kind != Kind::Html {
                     picture
                 } else {
@@ -382,6 +355,159 @@ pub(super) async fn make(
     // Everything inside the book's own folder, so the zip opens to one.
     let folder = file_name(&display(&book.title));
     Ok(files.into_iter().map(|(path, bytes)| (format!("{folder}/{path}"), bytes)).collect())
+}
+
+/// Every picture the book's pages show, read once each: by document, its bytes as stored (a
+/// drawing painted) and their ending; and which document each embed target names.
+#[allow(clippy::type_complexity)]
+async fn read_pictures(
+    state: &AppState,
+    data: Option<&crate::record::store::Store>,
+    book: &Book,
+    step: &mut impl FnMut(),
+) -> Result<(Vec<(String, (Vec<u8>, &'static str))>, HashMap<String, String>)> {
+    let mut read: Vec<(String, (Vec<u8>, &'static str))> = Vec::new();
+    let mut of_target: HashMap<String, String> = HashMap::new();
+    for p in &book.pictures {
+        step();
+        if read.iter().any(|(doc, _)| *doc == p.doc) {
+            of_target.insert(p.target.clone(), p.doc.clone());
+            continue;
+        }
+        let Some(bytes) = picture_bytes(state, data, book, p.file_hash, p.key).await? else {
+            continue;
+        };
+        let (bytes, end) = if p.format == Format::Drawing {
+            let Some(data) = data else { continue };
+            let width = crate::drawing_paint::twice_its_width(&crate::drawing::read(&bytes));
+            match crate::drawing_paint::png(data, &bytes, Some(width)).await {
+                Some(png) => (png, "png"),
+                None => continue,
+            }
+        } else {
+            (bytes, picture_ending(p.format))
+        };
+        read.push((p.doc.clone(), (bytes, end)));
+        of_target.insert(p.target.clone(), p.doc.clone());
+    }
+    Ok((read, of_target))
+}
+
+/// A drawing or a picture page as a picture: a drawing painted, a picture as stored - with its
+/// ending. None for a page of words, or a drawing that can't be painted here.
+async fn page_picture(
+    data: Option<&crate::record::store::Store>,
+    c: &Chapter,
+) -> Option<(Vec<u8>, &'static str)> {
+    match &c.words {
+        Words::Drawing(body) => {
+            let data = data?;
+            let width = crate::drawing_paint::twice_its_width(&crate::drawing::read(body));
+            crate::drawing_paint::png(data, body, Some(width)).await.map(|png| (png, "png"))
+        }
+        Words::Picture(bytes) => Some((bytes.clone(), picture_ending(c.format))),
+        _ => None,
+    }
+}
+
+/// A picture as a `data:` address, to sit inside a single file whole.
+fn data_uri(bytes: &[u8], end: &str) -> String {
+    use base64::Engine as _;
+    let mime = if end == "avif" { "image/avif" } else { "image/png" };
+    format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+/// The whole book as one file, read and made: every picture its pages show, and every drawing or
+/// picture page, encoded into it (Curtis, 2026-12-12: "Encoded data, I think, is the best choice
+/// here, even if it could make for ginormous md files").
+pub(super) async fn single_file(
+    state: &AppState,
+    data: Option<&crate::record::store::Store>,
+    book: &Book,
+    kind: Kind,
+    progress: &(dyn Fn(usize) + Sync),
+) -> Result<String> {
+    let mut steps = 0usize;
+    let mut step = || {
+        steps += 1;
+        progress(steps);
+    };
+    let (pictures, of_target) = read_pictures(state, data, book, &mut step).await?;
+    let encoded: HashMap<String, String> =
+        pictures.iter().map(|(doc, (bytes, end))| (doc.clone(), data_uri(bytes, end))).collect();
+    let by_target: HashMap<String, String> = of_target
+        .into_iter()
+        .filter_map(|(target, doc)| encoded.get(&doc).map(|uri| (target, uri.clone())))
+        .collect();
+    let mut pages: HashMap<usize, String> = HashMap::new();
+    for (i, c) in book.chapters.iter().enumerate() {
+        step();
+        if let Some((bytes, end)) = page_picture(data, c).await {
+            pages.insert(i, data_uri(&bytes, end));
+        }
+    }
+    Ok(single(book, kind, &by_target, &pages))
+}
+
+/// The whole book as one file (Curtis, 2026-12-12: "the entire document as an unbroken, single
+/// markdown document (or single marquee document)"), in the book's order - the tree's, or the
+/// chronological tab's. Each section is a heading, and each page a heading one deeper, its title,
+/// then its words; a plain-text page's words as they are. A picture a page shows is the `data:`
+/// address `pictures` holds for its target, and a drawing or picture page is itself, from `pages`
+/// by its chapter; one `pages` has nothing for is left out. A link stays as it was written.
+pub(super) fn single(
+    book: &Book,
+    kind: Kind,
+    pictures: &HashMap<String, String>,
+    pages: &HashMap<usize, String>,
+) -> String {
+    struct Given<'a> {
+        kind: Kind,
+        pictures: &'a HashMap<String, String>,
+        pages: &'a HashMap<usize, String>,
+    }
+    let given = Given { kind, pictures, pages };
+    fn walk(book: &Book, g: &Given, entries: &[Entry], depth: usize, out: &mut Vec<String>) {
+        // Markdown stops at six levels, and so does Marquee: a deeper section heads at six.
+        let heading = |level: usize, title: &str| format!("{} {}", "#".repeat(level.min(6)), title);
+        for e in entries {
+            match e {
+                Entry::Page(i) => {
+                    let Some(c) = book.chapters.get(*i) else { continue };
+                    let words = match &c.words {
+                        Words::Marquee(source) => {
+                            let source = retarget(source, &|t: &str| g.pictures.get(t).cloned());
+                            if g.kind == Kind::MarkdownOne {
+                                marquee_markdown::to_markdown(&source)
+                                    .unwrap_or_else(|_| source.clone())
+                            } else {
+                                source
+                            }
+                        }
+                        Words::Plain(text) => text.clone(),
+                        Words::Drawing(_) | Words::Picture(_) => {
+                            let Some(uri) = g.pages.get(i) else { continue };
+                            format!("![{}]({uri})", display(&c.title))
+                        }
+                    };
+                    out.push(heading(depth + 1, &display(&c.title)));
+                    let words = words.trim();
+                    if !words.is_empty() {
+                        out.push(words.to_string());
+                    }
+                }
+                Entry::Section { title, entries } => {
+                    out.push(heading(depth + 1, &display(title)));
+                    walk(book, g, entries, depth + 1, out);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(book, &given, &book.contents, 0, &mut out);
+    let mut text = out.join("\n\n");
+    text.push('\n');
+    text
 }
 
 /// Write the zip: pictures and fonts as they are (compressing them again gains nothing), the
@@ -487,6 +613,57 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("![p](pictures/p.avif)"), "{out}");
+    }
+
+    #[test]
+    fn one_file_holds_every_page_in_order_under_its_sections_headings() {
+        let b = book(
+            vec![
+                chapter("01", "Mesa", Words::Marquee("A **flat** top.".into())),
+                chapter("02", "Butte", Words::Plain("Taller than wide.".into())),
+                chapter("03", "A doodle", Words::Drawing(Vec::new())),
+                chapter("04", "Lake", Words::Marquee("".into())),
+            ],
+            vec![
+                Entry::Section {
+                    title: "Landscapes".into(),
+                    entries: vec![Entry::Page(0), Entry::Page(1), Entry::Page(2)],
+                },
+                Entry::Page(3),
+            ],
+        );
+        let (none, no_pages) = (HashMap::new(), HashMap::new());
+        assert_eq!(
+            single(&b, Kind::MarqueeOne, &none, &no_pages),
+            "# Landscapes\n\n## Mesa\n\nA **flat** top.\n\n## Butte\n\nTaller than wide.\n\n# Lake\n",
+            "a drawing that couldn't be painted is left out, and an empty page is its heading alone"
+        );
+        let md = single(&b, Kind::MarkdownOne, &none, &no_pages);
+        assert!(md.starts_with("# Landscapes\n\n## Mesa\n\n"), "{md}");
+        assert!(md.contains("## Butte\n\nTaller than wide."), "{md}");
+        assert!(!md.contains("doodle"), "{md}");
+        // Painted, the drawing is a picture of itself, inside the file.
+        let pages = HashMap::from([(2, data_uri(b"png", "png"))]);
+        let md = single(&b, Kind::MarkdownOne, &none, &pages);
+        assert!(md.contains("## A doodle\n\n![A doodle](data:image/png;base64,cG5n)"), "{md}");
+    }
+
+    #[test]
+    fn a_picture_a_page_shows_is_inside_the_single_file() {
+        let b = book(
+            vec![chapter(
+                "01",
+                "Mesa",
+                Words::Marquee("Look: ![a plate](/pic/1) [out](/x)".into()),
+            )],
+            vec![Entry::Page(0)],
+        );
+        let pictures = HashMap::from([("/pic/1".to_string(), data_uri(b"avif", "avif"))]);
+        for kind in [Kind::MarkdownOne, Kind::MarqueeOne] {
+            let one = single(&b, kind, &pictures, &HashMap::new());
+            assert!(one.contains("![a plate](data:image/avif;base64,YXZpZg==)"), "{one}");
+            assert!(one.contains("[out](/x)"), "a link stays as written: {one}");
+        }
     }
 
     #[test]

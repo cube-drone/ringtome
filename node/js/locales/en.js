@@ -1239,6 +1239,8 @@ export default {
     'doc.download.markdown-yaml-hint': 'Markdown, each page opening on its details',
     'doc.download.html-hint': 'web pages, to open in any browser',
     'doc.download.marquee-hint': 'every page as it is written',
+    'doc.download.markdown-one-hint': 'every page in one Markdown file',
+    'doc.download.marquee-one-hint': 'every page in one Marquee file',
     'doc.download.title': 'download it as a book, or as files',
     'doc.download.download': 'download',
     'doc.download.making-it': 'making it…',

@@ -22,8 +22,11 @@ const KINDS = [
     { kind: 'epub', ending: 'epub', name: 'ePub' },
     { kind: 'markdown', ending: 'markdown.zip' },
     { kind: 'markdown-yaml', ending: 'markdown.yaml.zip' },
+    // Every page in one file, in the order of the tab it's asked from (Curtis, 2026-12-12).
+    { kind: 'markdown-one', ending: 'md' },
     { kind: 'html', ending: 'html.zip' },
     { kind: 'marquee', ending: 'marquee.zip' },
+    { kind: 'marquee-one', ending: 'mq' },
 ];
 
 const hint = (kind) =>
@@ -36,6 +39,8 @@ const hint = (kind) =>
         ),
         html: t('doc.download.html-hint', 'web pages, to open in any browser'),
         marquee: t('doc.download.marquee-hint', 'every page as it is written'),
+        'markdown-one': t('doc.download.markdown-one-hint', 'every page in one Markdown file'),
+        'marquee-one': t('doc.download.marquee-one-hint', 'every page in one Marquee file'),
     })[kind];
 
 /// The list, hung under its button: picking one starts it; a press anywhere else, or the page

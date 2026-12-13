@@ -474,6 +474,46 @@ print(json.dumps(out))
         );
     });
 
+    it('a notebook downloads as one Markdown file, or one Marquee file, in either order', async () => {
+        // Curtis, 2026-12-12: "the entire document as an unbroken, single markdown document".
+        const door = `api/identity/${adaRoot}/buckets/${bucket}/download`;
+        const one = async (p, type) => {
+            let res;
+            for (let i = 0; i < 120; i++) {
+                res = await ada(p);
+                if (res.status !== 202) break;
+                await new Promise((r) => setTimeout(r, 250));
+            }
+            assert.equal(res.status, 200, await res.clone().text());
+            assert.match(res.headers.get('content-type'), type);
+            return res.text();
+        };
+        const md = await one(`${door}/markdown-one`, /^text\/markdown/);
+        const first = md.indexOf('# The first page');
+        const section = md.indexOf('# Part one');
+        const second = md.indexOf('## The second page');
+        assert.ok(first >= 0 && section > first && second > section, md);
+        assert.match(md, /The pony returns/, 'the words');
+        assert.doesNotMatch(md, /^:::meta/m, 'no meta');
+        // Curtis, 2026-12-12: the pictures go inside, encoded.
+        assert.match(
+            md,
+            /!\[a plate\]\(data:image\/(avif|png);base64,[A-Za-z0-9+/=]+\)/,
+            'the picture',
+        );
+        assert.match(
+            md,
+            /# A doodle\n\n!\[A doodle\]\(data:image\/png;base64,/,
+            'the drawing, painted',
+        );
+        const mq = await one(`${door}/marquee-one`, /^text\/plain/);
+        assert.ok(mq.indexOf('## The second page') > mq.indexOf('# Part one'), mq);
+        assert.match(mq, /!\[a plate\]\(data:image\//, 'the picture, in Marquee too');
+        const flat = await one(`${door}/markdown-one?order=chronological`, /^text\/markdown/);
+        assert.doesNotMatch(flat, /# Part one/, 'no sections in time order');
+        assert.match(flat, /^# The second page$/m, 'every page at the top');
+    });
+
     it('a public book downloads as files too, for anyone', async () => {
         const stranger = makeFetch();
         const door = `ringtome/user/${adaRoot}/post/${bookId}/download`;
