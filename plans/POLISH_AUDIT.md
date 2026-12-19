@@ -4,7 +4,10 @@ An audit on 2026-12-17, at `c8935b9e` (0.7.10, lunar-yard), asked for as "a
 comprehensive report of broken windows and rough edges": bugs, things that feel
 wrong, unintuitive, weird or unexpected, and code that is hard to read. Line
 numbers are as of that day. The _Fix first_ items were fixed the same day, one
-commit each; the rest of the list stands.
+commit each. On 2026-12-19 a second batch, the items small and safe enough to
+fix without a ruling, went the same way - thirty-six commits, each ending with
+the audit line it answers ("POLISH_AUDIT, <section>: ..."), each saying in its
+message what was checked and what was left. The rest of the list stands.
 
 Eight passes made it: a new user's walkthrough of the running app on two scratch
 nodes (headless Chrome at 1280x900 and 390x844; screenshots were kept outside

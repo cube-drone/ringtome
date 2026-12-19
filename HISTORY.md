@@ -30574,3 +30574,46 @@ README and plan headers say what is built. Left undone, in the audit and in each
 commit: pruning old backups, a `strings-check` that sees literals in ternaries,
 `release.yml` checking CI itself, and the dead header names in GODOT, DESKTOP,
 MOBILE and PROJECT_PLAN.
+
+## The polish audit's small and safe items, fixed (2026-12-19)
+
+Curtis asked which of the audit's remaining items were low-risk, low-effort and
+nearly invisible, then: "Yes please, making sure to discard ones that don't hold
+up to scrutiny." Thirty-six commits, one per item or part of one, each message
+ending with the audit line it answers and saying what was checked and what was
+left; the behaviour changes carry tests, most of them planted (the fix taken
+out, the test seen red). In the app: a month of one ledger line says "1 line"; a
+stale next page isn't appended after a change of sort; hrseNags shows and marks
+read only the persona on screen; ctrl+z leaves a drawing alone under a modal; a
+double click deletes a chat line once; a download the node stops making is given
+up on after ten quiet minutes; five dead exports went, and the copy the audit
+named was fixed. On the node: an API key can't administer through the doors that
+checked the tag by hand (unlocks, gifts, backups, room archive); a mute named in
+capitals meets the same guards; only the app's own window can ask the shell to
+save; a document thumbnail is cached for good only when asked by its version;
+the bell's watermark only goes forward; "no published book" is a type, not
+words; the alert watcher and Web Push restart after a panic; rate limit counters
+expire, and a taken name doesn't spend a sign-up; moderation refusals are known
+before the accept loop starts; and a peer's claimed head at u64::MAX is not an
+overflow. In the code and tooling: seventy-five doc comments moved back onto the
+items they describe; stale milestone comments (and two dead_code allows that
+waited on them) are gone; the timing tests say why they're ignored; every recipe
+in `just --list` describes itself; `mainline-smoke` no longer kills every
+ringtome on the machine; `just scratch` builds before it waits; `just ci` checks
+formatting and ci.yml builds the UI once; the repo names Node 24. In the
+documents: the dead header names in GODOT, DESKTOP, MOBILE and PROJECT_PLAN
+(left undone on the 17th), PROJECT_PLAN's and STYLE's file paths, node/README,
+SERVER.md's envelope key and starter contacts, README's prerequisites and
+workspace, MARQUEE's version, AGENTS.md, proto/README's module tour, and
+GLOSSARY.
+
+Discarded on scrutiny, each said in its commit or here: the Space key on a
+focused hrseAmp button (a keyboard-versus-mouse choice, for Curtis); the
+custom-domains admin check (it reports, and depends on the account, not the
+session); two "dead" exports the tests use; the format!-built SQL in
+endpoint_serves_any (only hex digits reach it); the MCP post's 404 log line (the
+info line every 4xx gets); admission.rs's "four bounds" (the deadlines are the
+fourth); and a conventions test for misplaced docs (a grep can't tell a seam
+from a second paragraph). Left for Curtis: six editor tooltips still outside
+`t()`; registration's "UNIQUE constraint failed" sniff; REFACTOR's idle-CPU
+entry, which wants a re-measure; and CLAUDE.md's layered testing rules.
