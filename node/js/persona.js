@@ -97,6 +97,38 @@ export function usePersona(account) {
         }
     };
 
+    // The spare key, held in this tab while its screen is up, so a reload comes back to it
+    // (POLISH_AUDIT item 7, 2026-12-17: a reload on the spare-key screen landed on the launcher,
+    // and the key, which exists nowhere else, was gone for good). sessionStorage dies with the
+    // tab, and the hold is dropped the moment the person says the key is put away.
+    const ceremonyKey = account ? `ringtome.ceremony.${account.id}` : null;
+    const holdCeremony = (value) => {
+        try {
+            if (!ceremonyKey) return;
+            if (value) sessionStorage.setItem(ceremonyKey, JSON.stringify(value));
+            else sessionStorage.removeItem(ceremonyKey);
+        } catch {
+            /* without storage the leave-page warning below is the only guard */
+        }
+    };
+    const heldCeremony = () => {
+        try {
+            return ceremonyKey ? JSON.parse(sessionStorage.getItem(ceremonyKey) || 'null') : null;
+        } catch {
+            return null;
+        }
+    };
+    // ...and the browser asks before leaving it, for the close or navigation a reload can't undo.
+    useEffect(() => {
+        if (state !== 'ceremony') return undefined;
+        const ask = (e) => {
+            e.preventDefault();
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', ask);
+        return () => window.removeEventListener('beforeunload', ask);
+    }, [state]);
+
     // Opening a persona = remembering its root, fetching its public name and picture for display,
     // and starting the live cache - from here on, the mirror stays current and every view that
     // reads it is reactive. The name and picture are worn until the mirror's first read answers
@@ -121,6 +153,7 @@ export function usePersona(account) {
     // The way out: stop the stream and drop the mirror ("forget this browser" - PROJECT_PLAN,
     // The Browser Is a View). Called before logout; a signed-out browser keeps nothing.
     const shutdown = async () => {
+        holdCeremony(null);
         if (live.current) {
             live.current.stop();
             live.current = null;
@@ -144,6 +177,14 @@ export function usePersona(account) {
                 // well-intentioned node discovers its own revocation and lets go, rather
                 // than wandering a read-only ghost town (PROJECT_PLAN, Revocation).
                 setPersonas(personas);
+                // A spare key still on screen when the tab reloaded: back to it, before anything
+                // else opens.
+                const held = heldCeremony();
+                if (held && personas.some((p) => p.root_pubkey === held.root)) {
+                    setCeremony(held);
+                    setState('ceremony');
+                    return;
+                }
                 const chosen = personas.find(
                     (p) => p.root_pubkey === remembered() && p.standing === 'active',
                 );
@@ -252,6 +293,7 @@ export function usePersona(account) {
         });
         setLook(null);
         // The secret exists in this browser tab and nowhere else we can ever show again.
+        holdCeremony({ root: made.root_pubkey, secret: made.recovery_secret });
         setCeremony({ root: made.root_pubkey, secret: made.recovery_secret });
         setState('ceremony');
     };
@@ -260,6 +302,7 @@ export function usePersona(account) {
     // otherwise "persona 7db0", which is nobody).
     const ceremonyDone = () => {
         const root = ceremony.root;
+        holdCeremony(null);
         setCeremony(null);
         setNaming(root);
         setState('naming');
