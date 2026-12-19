@@ -1850,6 +1850,9 @@ async fn set_mute(
         )));
     }
     let subject = hex_fixed::<32>(&who, "persona root")?;
+    // Compared, and kept, as the one spelling every other root has (POLISH_AUDIT, 2026-12-19):
+    // uppercase hex walked past the guards below, and wrote a mute nothing reads.
+    let who = hex::encode(subject);
     if who == root {
         return Err(AppError::BadRequest(crate::msg!(
             "identity.routes.you-cant-mute-yourself",

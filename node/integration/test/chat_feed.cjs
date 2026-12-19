@@ -892,6 +892,13 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
                 { method: 'POST' },
             );
             assert.equal(atTheCreator.status, 403, await atTheCreator.text());
+            // In capitals too (POLISH_AUDIT, 2026-12-19: the guard compared spellings, so upper-case
+            // hex walked past it and the room was told the creator was muted).
+            const shouted = await bea(
+                `api/identity/${beaRoot}/rooms/${adaRoot}/${room}/mutes/${adaRoot.toUpperCase()}`,
+                { method: 'POST' },
+            );
+            assert.equal(shouted.status, 403, await shouted.text());
             // Taken back: the room hears that too, and her word stops counting.
             const back = await ada(
                 `api/identity/${adaRoot}/rooms/${adaRoot}/${room}/deputies/${beaRoot}`,
