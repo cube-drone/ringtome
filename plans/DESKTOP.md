@@ -494,7 +494,9 @@ there is one. `just release` is the minor bump, with `release-major`,
 `release-micro` and `release-dry` beside it; the recipe bumps all five files
 that spell the version, writes the notes from the commit subjects since the last
 tag ("initial", the first time), commits, tags and pushes, and asks before it
-does any of it.
+does any of it. It refuses a commit CI has not passed - no run, a run still
+going, or a red one (2026-12-17, after 0.7.9 shipped on a red commit) - unless
+given `--despite-ci`.
 
 **Every release has a name as well as a number** - `0.1.0-swear-slick` - drawn
 from the same pinned wordlist as speakable addresses and test-data personas, so

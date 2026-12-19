@@ -9,6 +9,7 @@
 //   node tools/release.mjs minor            # 0.0.1 -> 0.1.0, asks before it acts
 //   node tools/release.mjs micro --dry-run  # says what it would do and touches nothing
 //   node tools/release.mjs major --yes      # for the fifth time today
+//   node tools/release.mjs micro --despite-ci  # CI on HEAD is red, and shipping anyway is right
 //
 // The version stays strict semver everywhere a toolchain reads it and the NAME rides alongside in
 // the tag and the title - see js/pure/releasename.js for why that split is not decoration.
@@ -79,6 +80,54 @@ function insist(dryRun) {
     if (behind !== '0') {
         throw new Error(`${behind} commit(s) on the remote are not here; pull first.`);
     }
+}
+
+/// Refuse to release a commit CI hasn't passed (2026-12-17, POLISH_AUDIT item 19: 0.7.9 went out
+/// while the MCP pictures claim was failing 5 of 5 on its commit, and nothing here looked). The
+/// verdict is the newest `ci.yml` run on HEAD, asked of `gh`; no run, a run still going, or any
+/// conclusion but success refuses. `--despite-ci` releases anyway, for the day that is the right
+/// call - said out loud on the command line, never by default.
+function insistCiGreen(dryRun, despite) {
+    const head = git('rev-parse', 'HEAD');
+    const short = head.slice(0, 8);
+    let verdict;
+    try {
+        const runs = JSON.parse(
+            execFileSync(
+                'gh',
+                [
+                    'run',
+                    'list',
+                    '--commit',
+                    head,
+                    '--workflow',
+                    'ci.yml',
+                    '--json',
+                    'status,conclusion,url',
+                    '-L',
+                    '1',
+                ],
+                { cwd: ROOT, encoding: 'utf8' },
+            ),
+        );
+        const run = runs[0];
+        verdict = !run
+            ? `CI has not run on ${short}: push it and let CI finish first.`
+            : run.status !== 'completed'
+              ? `CI on ${short} is still running (${run.url}).`
+              : run.conclusion !== 'success'
+                ? `CI on ${short} finished ${run.conclusion} (${run.url}).`
+                : null;
+    } catch (e) {
+        verdict = `couldn't ask GitHub about CI on ${short} (is gh installed and signed in?): ${e.message.split('\n')[0]}`;
+    }
+    if (!verdict) {
+        console.log(`  CI is green on ${short}.`);
+        return;
+    }
+    if (dryRun) console.warn(`  (dry run) would refuse: ${verdict}`);
+    else if (despite) console.warn(`  releasing despite CI, as asked: ${verdict}`);
+    else throw new Error(`${verdict}\n  To release anyway, pass --despite-ci.`);
 }
 
 /// The newest release tag, or null on the first release ever.
@@ -220,6 +269,7 @@ async function main() {
     const part = args.find((a) => !a.startsWith('-')) || 'minor';
     const dryRun = args.includes('--dry-run') || args.includes('-n');
     const assumeYes = args.includes('--yes') || args.includes('-y');
+    const despiteCi = args.includes('--despite-ci');
 
     const from = currentVersion();
     if (!parseVersion(from)) throw new Error(`the current version is not a version: ${from}`);
@@ -228,6 +278,7 @@ async function main() {
     const tag = `v${next}-${name}`;
 
     insist(dryRun);
+    insistCiGreen(dryRun, despiteCi);
     if (git('tag', '--list', tag)) throw new Error(`the tag ${tag} already exists.`);
 
     const since = lastTag();
