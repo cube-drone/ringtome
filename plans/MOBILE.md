@@ -1,10 +1,10 @@
 # Horse Drawing Tycoon 2 — Phones
 
 **Status: a soft shape, not a plan.** Written 2026-08-11. PROJECT_PLAN's
-_Phones: deferred, by design_ is canon and this does not overturn it — but one
-of that section's premises is factually wrong in a way that changes what the
-phone could be, and the correction is worth having on record before anyone costs
-a phone client again.
+_Phones_ (then _Phones: deferred, by design_) now points here — one of that
+section's premises was factually wrong in a way that changes what the phone
+could be, and the correction is worth having on record before anyone costs a
+phone client again.
 
 The soft shape: **Tauri v2, the Rust node linked in-process, a deliberately
 narrow UI.**
@@ -15,9 +15,9 @@ same `lib.rs` split this does.
 
 ## The premise correction
 
-_Phones: deferred, by design_ argues: "there is no background sidecar on iOS,
-period, so a phone was always going to be a remote client of always-on nodes,
-not a p2p citizen."
+_Phones: deferred, by design_ (now _Phones_) argued: "there is no background
+sidecar on iOS, period, so a phone was always going to be a remote client of
+always-on nodes, not a p2p citizen."
 
 The premise is about **sidecars**, and it is true — iOS permits one process per
 app, so `fork`/`exec`/`posix_spawn` are unavailable and a spawned helper binary
@@ -138,10 +138,10 @@ The things with no mirror to hide behind:
 4. **The authored-but-never-replicated window.** _The Ordering Contract_ already
    names this as the genuinely fragile case; it widens considerably when the
    authoring device sleeps 98% of the time.
-5. **Push notifications.** Already recorded in _Phones: deferred, by design_ as
-   the one structural gap, with an optional push-gateway role on hosted nodes as
-   the likely answer. Unchanged by any of this, and it is the one item that
-   seems to actually require somebody's server.
+5. **Push notifications.** Already recorded in PROJECT_PLAN's _Phones_ as the
+   one structural gap, with an optional push-gateway role on hosted nodes as the
+   likely answer. Unchanged by any of this, and it is the one item that seems to
+   actually require somebody's server.
 
 ## The reframe that makes the bet survivable
 

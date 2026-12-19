@@ -27,18 +27,18 @@ Three things push toward yes:
 
 1. **The felt deficiency is real and it is not cosmetic.** A sidecar that opens
    your browser for all of its UI reads as a service with a config page. The
-   plan's own floor case — _The Client Story_ allows "just auto-open the system
-   browser with no GUI at all" — is exactly that shape. An application that
-   reads as a toy has an adoption problem, and adoption is load-bearing for the
-   bootstrap argument in _Node-first as the bootstrap_ and for the no-federation
-   bet in [MOBILE.md](MOBILE.md). Legitimacy is a feature here, not a finish.
+   plan's own floor case — _The Client Story_ (now _The client: one, carried by
+   the web_) allowed "just auto-open the system browser with no GUI at all" — is
+   exactly that shape. An application that reads as a toy has an adoption
+   problem, and adoption is load-bearing for the bootstrap argument in
+   _Node-first as the bootstrap_ and for the no-federation bet in
+   [MOBILE.md](MOBILE.md). Legitimacy is a feature here, not a finish.
 2. **The cited precedent drifted.** The old section leaned on "the Syncthing /
-   Jupyter / Plex model," and _The Client Story_ added Ollama as evidence that
-   this is a normal consumer shape. But Syncthing is precisely the config-page
-   feel we are complaining about, Plex ships native clients, and Ollama shipped
-   a real desktop app. The pattern those projects demonstrate over time is
-   "start with a localhost web UI, then build a shell once you care how it
-   feels."
+   Jupyter / Plex model," and that section added Ollama as evidence that this is
+   a normal consumer shape. But Syncthing is precisely the config-page feel we
+   are complaining about, Plex ships native clients, and Ollama shipped a real
+   desktop app. The pattern those projects demonstrate over time is "start with
+   a localhost web UI, then build a shell once you care how it feels."
 3. **Webview skew — the plan's strongest argument — was tested and did not
    hold.** It was the one thing that could have ruled Tauri out. It didn't.
 
@@ -654,9 +654,10 @@ initialization script beside the token.
   the desktop client only; nothing here narrows the reference-client property.
 - **Canon is amended** (2026-08-11): PROJECT_PLAN now reads _Desktop mode:
   Tauri, with the node embedded_, and the two consequential bullets in _The
-  Client Story_ and the preamble to _Caveats that apply to desktop mode
-  regardless_ were brought along with it. Two sections still predate this
-  decision and want revisiting on their own terms: _**Phones: deferred, by
-  design**_ (whose no-sidecar-on-iOS premise [MOBILE.md](MOBILE.md) corrects,
-  and whose cost estimate this decision materially lowers) and _**Always-on
-  nodes are needed either way**_ (against the autostart argument above).
+  Client Story_ (now _The client: one, carried by the web_) and the preamble to
+  _Caveats that apply to desktop mode regardless_ were brought along with it.
+  Two sections still predate this decision and want revisiting on their own
+  terms: _**Phones: deferred, by design**_ (since revisited, as _Phones_; whose
+  no-sidecar-on-iOS premise [MOBILE.md](MOBILE.md) corrects, and whose cost
+  estimate this decision materially lowers) and _**Always-on nodes are needed
+  either way**_ (against the autostart argument above).

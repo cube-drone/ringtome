@@ -2998,8 +2998,8 @@ one second:
 - **A small closed vocabulary is what keeps multiple clients affordable.**
   Rendering all of Ringtome correctly means implementing a renderer for a few
   dozen tags, not embedding a browser. This is what keeps future native, phone,
-  and game-engine clients feasible for small teams (see The Client Story) - it
-  was never true of "arbitrary HTML, good luck."
+  and game-engine clients feasible for small teams (see _The client: one,
+  carried by the web_) - it was never true of "arbitrary HTML, good luck."
 
 **Three tiers of expressiveness** - the first two ship; the third may never need
 to exist:
@@ -6078,7 +6078,7 @@ that the fidelity cap itself does much of the work the scanner would.
 | Signing / hashing     | **ed25519** + **BLAKE3**                    | Identity keypairs, entry signatures, chain/blob hashes                                                                                     |
 | Symmetric AEAD        | **XChaCha20-Poly1305**                      | Key files at rest; reused wherever symmetric encryption is needed                                                                          |
 | Private-chain sealing | **NaCl sealed box** (X25519), via **dryoc** | Epoch keys sealed to members' encryption pubkeys (see Private Chains)                                                                      |
-| Frontend              | **Preact + htm + esbuild**                  | The retro-OS web client - v1's only client, and the reference renderer for the content markup (see The Client Story)                       |
+| Frontend              | **Preact + htm + esbuild**                  | The retro-OS web client - v1's only client, and the reference renderer for the content markup (see _The client: one, carried by the web_)  |
 
 **Crypto dependency boundary (a standing policy, learned the hard way).** Our
 cryptography talks to the network layer (iroh) in **bytes, never in shared typed
@@ -6182,8 +6182,8 @@ the ~49 files using it are untouched - and which **phones and any future engine
 client need anyway**. That is the convergence that makes this decision worth
 more than a nicer window: one shell, one Rust toolchain, three platforms, and a
 phone client that becomes a _port of a shipping application_ rather than a
-separate project. _Phones: deferred, by design_ predates this and wants
-revisiting in that light.
+separate project. _Phones_, below, has since been revisited in that light
+([MOBILE.md](plans/MOBILE.md)).
 
 **What we are accepting, so it can be checked later.** "We develop against real
 browsers and that is what ships" splits in half: because the node serves the UI

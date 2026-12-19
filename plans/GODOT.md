@@ -1,9 +1,9 @@
 # Ringtome — The Game-Engine Client
 
 **Status: exploratory. Nothing here is planned, scheduled, or started.**
-PROJECT_PLAN's _The Client Story: one client, carried by the web_ strikes this
-idea outright — "Game-engine client (Godot): struck from the roadmap" — and that
-strike is still canon. This document does not overturn it.
+PROJECT_PLAN's _The client: one, carried by the web_ strikes this idea outright
+— "A game-engine client is struck" — and that strike is still canon. This
+document does not overturn it.
 
 It exists because the idea keeps coming back, and because when we costed it
 properly (2026-08-11) the estimate inside the strike turned out to be _right
@@ -21,11 +21,11 @@ each other.
 
 Godot unlocks things a browser fights us on, and some of them are close to the
 project's stated aesthetic rather than decoration on top of it: unrestricted
-audio (PROJECT_PLAN's _The Client Story_ already concedes the browser tax here,
-and answers it with a period-authentic "click the speaker icon to enable sound"
-ritual — a ritual we only need because the browser forced it), spatiality,
-direct manipulation of the cozy objects, and shader-level control of the retro
-look.
+audio (PROJECT_PLAN's _The Client Story_, now _The client: one, carried by the
+web_, once conceded the browser tax here, and answered it with a
+period-authentic "click the speaker icon to enable sound" ritual — a ritual we
+only need because the browser forced it), spatiality, direct manipulation of the
+cozy objects, and shader-level control of the retro look.
 
 The honest counter-pressure is that a social network is mostly data-bound,
 text-heavy, accessible UI, which is what engine toolkits are worst at. That is
@@ -128,8 +128,8 @@ Diffuse cost can only be declined.** That is the whole strategic content of this
 document: a complete second client is not the shape to attempt. A _narrow
 additive surface_ is — consumption and play in the engine, authoring in the
 browser, linked rather than duplicated. PROJECT_PLAN's client-agnostic API rule
-(_The Client Story_: "no web-UI-private endpoints") is what makes that
-legitimate rather than a hack, and it is already policy.
+(_The client: one, carried by the web_: "no web-UI-private endpoints") is what
+makes that legitimate rather than a hack, and it is already policy.
 
 ## Talking to the node from Godot: the practical inventory
 
