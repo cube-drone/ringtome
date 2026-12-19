@@ -542,7 +542,13 @@ scratch n="3" keep="": ui-ready
         exit 0
     fi
     [ -n "{{keep}}" ] || rm -rf "$dir"
-    RINGTOME_PORT=$port RINGTOME_DATA_DIRECTORY="$dir" RINGTOME_LOCAL_TEST=1         RINGTOME_DISCOVERY="local:$dht" RINGTOME_SYNC_DEBOUNCE_MS=250         cargo run --bin ringtome > "$dir.log" 2>&1 &
+    # Built in the foreground, then run as itself (POLISH_AUDIT, 2026-12-19): under `cargo run` a
+    # cold build spent the health wait below, which then gave up while the build went on in the
+    # background - and the pid it wrote down was cargo's, not the node's.
+    cargo build --bin ringtome || { echo "the node didn't build" >&2; exit 1; }
+    RINGTOME_PORT=$port RINGTOME_DATA_DIRECTORY="$dir" RINGTOME_LOCAL_TEST=1 \
+        RINGTOME_DISCOVERY="local:$dht" RINGTOME_SYNC_DEBOUNCE_MS=250 \
+        ./target/debug/ringtome > "$dir.log" 2>&1 &
     echo $! > "$pidfile"
     for i in $(seq 1 120); do
         if curl -s -o /dev/null -m 1 "http://localhost:$port/health"; then
