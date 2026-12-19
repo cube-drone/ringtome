@@ -319,7 +319,8 @@ pub async fn deliver(state: AppState) {
                 push_to_all(&state, &alert, false).await;
             }
             Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
-                tracing::debug!(missed, "push delivery lagged");
+                // Pushes dropped are pushes nobody got: said where an operator looks.
+                tracing::warn!(missed, "push delivery lagged, and dropped what it missed");
             }
             Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
         }

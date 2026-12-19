@@ -237,3 +237,56 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 3, "no phantom passes");
     }
 }
+
+/// Run a long-lived listener - a task that loops by itself, as `attention::watch` and
+/// `webpush::deliver` do - so that a panic is logged under `name` and the task started again,
+/// instead of ending alerts or push for the process's life with nothing said (POLISH_AUDIT,
+/// 2026-12-19). A task that returns of its own accord (its channel closed: the node is going
+/// down) is let go.
+pub fn supervised<S, F, Fut>(name: &'static str, state: S, task: F)
+where
+    S: Clone + Send + 'static,
+    F: Fn(S) -> Fut + Send + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
+{
+    tokio::spawn(async move {
+        loop {
+            match tokio::spawn(task(state.clone())).await {
+                Ok(()) => return,
+                Err(join_error) => {
+                    tracing::error!(
+                        loop_name = name,
+                        "listener panicked, starting it again: {join_error}"
+                    );
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod supervised_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn a_listener_that_panics_is_started_again_and_one_that_returns_is_let_go() {
+        let runs = Arc::new(AtomicUsize::new(0));
+        supervised("test", runs.clone(), |runs: Arc<AtomicUsize>| async move {
+            if runs.fetch_add(1, Ordering::SeqCst) == 0 {
+                panic!("the first run falls over");
+            }
+        });
+        for _ in 0..50 {
+            if runs.load(Ordering::SeqCst) >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "started again after the panic");
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "and let go once it returned");
+    }
+}

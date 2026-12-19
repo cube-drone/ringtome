@@ -865,8 +865,8 @@ pub async fn bind(config: Config) -> anyhow::Result<Bound> {
     };
     loops::periodic("journal-fill", fill_beat, state.clone(), fanout::fill_pass);
     // Attention (attention.rs): idle unless somebody listens. Web Push is one listener.
-    tokio::spawn(attention::watch(state.clone()));
-    tokio::spawn(webpush::deliver(state.clone()));
+    loops::supervised("attention", state.clone(), attention::watch);
+    loops::supervised("webpush", state.clone(), webpush::deliver);
     // The room-sync beat (CHAT.md, slice 2): every room a hosted persona opened lately,
     // pulled from the creator's node. Slow on purpose - the beat is the honest floor,
     // and live delivery is slice 3's.
