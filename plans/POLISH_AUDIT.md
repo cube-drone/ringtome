@@ -2,8 +2,9 @@
 
 An audit on 2026-12-17, at `c8935b9e` (0.7.10, lunar-yard), asked for as "a
 comprehensive report of broken windows and rough edges": bugs, things that feel
-wrong, unintuitive, weird or unexpected, and code that is hard to read. Nothing
-here is fixed; this is the list. Line numbers are as of that day.
+wrong, unintuitive, weird or unexpected, and code that is hard to read. Line
+numbers are as of that day. The _Fix first_ items were fixed the same day, one
+commit each; the rest of the list stands.
 
 Eight passes made it: a new user's walkthrough of the running app on two scratch
 nodes (headless Chrome at 1280x900 and 390x844; screenshots were kept outside
@@ -21,6 +22,13 @@ surprises, misleads or costs time; **nit** is taste and consistency.
 ## Fix first
 
 The broken items, across every area, roughly most serious first.
+
+**All 23 fixed, 2026-12-17**, one commit each, its message ending "POLISH_AUDIT
+item N." (`git log --grep "POLISH_AUDIT item"`), with a test where one could
+fail. Left undone, each said in its commit: pruning old backups (10), a
+`strings-check` that sees literals in ternaries (22), `release.yml` checking CI
+itself (19), and the dead PROJECT_PLAN header names inside GODOT, DESKTOP,
+MOBILE and PROJECT_PLAN (23).
 
 1. **A key in the tree can steal another parent's new child** (checked).
    `proto/src/crown.rs:212-226, 296-299`: the tree grows by rounds (depth), and

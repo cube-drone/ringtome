@@ -30543,3 +30543,34 @@ redirect on custom domains (`domainsite.rs`), and identity-chain forks that
 don't converge across nodes (`net/sync.rs`). Gates at the time: `just ui-check`
 and `just strings-check` green; local clippy red on two `nonminimal_bool`s that
 CI's newer toolchain doesn't flag (item 18).
+
+## The polish audit's fix-first set, fixed (2026-12-17)
+
+Curtis: "can you power through the fix-first set? Fix each problem with a
+separate commit?" All 23 of [`plans/POLISH_AUDIT.md`](plans/POLISH_AUDIT.md)'s
+_Fix first_ items, one commit each (`git log --grep "POLISH_AUDIT item"`), each
+with a test or a live check, and most of the tests planted: the fix taken out,
+the test seen red, the fix put back. The protocol and sync ones: a child two
+parents authorize belongs to the more senior (`Crown::grow` strikes the junior
+claim and grows again); identity-chain forks converge on the crown's winner; a
+revoke too big for one entry splits with the identity anchor in every chunk; and
+a gap on a room chain drops held history only where the room is a cache. On the
+node: one persona leaving a room no longer ends the room's live lane for the
+rest; a custom domain's redirects stay on it; a commodity lot can't be sold
+twice into money; eviction and deletion share one teardown (`leaving::let_go`);
+backups and exports that hold keys are owner-only; the OAuth consent page says a
+full set of keys before the yes; a reply to a sealed or group post no longer
+shares it; and the chat badge counts rooms past a persona's 500th post. In the
+app: a reload on the spare-key screen returns to it; arrows don't move the
+document behind a modal; Wordaga's kept game is per persona; deleting a mixed
+selection in hrseAmp trashes the others' songs too; and a persona list that
+fails to load says so, with "try again". The tooling: `rust-toolchain.toml` pins
+1.99.1 for every machine, with `just toolchain-check` in `just ci` against the
+workflows' pins drifting; `release.mjs` refuses a commit CI hasn't passed unless
+given `--despite-ci`; `just ui-ready` builds a missing UI before anything
+compiles, and bare cargo says what's missing; `just integration` cleans up
+echo's PID file; the copy that slipped past `t()` goes through it; and the
+README and plan headers say what is built. Left undone, in the audit and in each
+commit: pruning old backups, a `strings-check` that sees literals in ternaries,
+`release.yml` checking CI itself, and the dead header names in GODOT, DESKTOP,
+MOBILE and PROJECT_PLAN.
