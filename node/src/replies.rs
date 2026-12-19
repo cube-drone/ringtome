@@ -958,7 +958,7 @@ mod tests {
     /// `known_counts` as it is now. Encrypted on disk, like production. Ignored in the suite -
     /// it measures, it does not judge; run it by name.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn known_counts_at_scale() {
         let dir = std::env::temp_dir().join(format!("ringtome-replycount-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

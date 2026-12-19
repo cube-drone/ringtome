@@ -1363,7 +1363,7 @@ mod tests {
     /// tags each, and a year of them read - the journal window and its labels. Ignored in the
     /// suite: it measures, it does not judge.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn the_clouds_reads_at_scale() {
         let db = crate::db::test_node_db().await;
         let reader = "ee".repeat(32);
@@ -1553,7 +1553,7 @@ mod tests {
     /// now. Encrypted on disk, like production. Ignored in the suite - it measures, it does not
     /// judge; run it by name.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn post_rows_at_scale() {
         let dir = std::env::temp_dir().join(format!("ringtome-labelrows-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

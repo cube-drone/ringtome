@@ -3072,7 +3072,7 @@ mod tests {
     /// over two years, 20,000 of them scored, and every best window's first page and a deep page
     /// timed. Ignored in the suite - it measures, it does not judge; run it by name.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn best_pages_at_scale() {
         let db = crate::db::test_node_db().await;
         let reader = "ee".repeat(32);

@@ -2848,7 +2848,7 @@ mod tests {
     /// `entries_past_watermarks` as it is now, which should hold flat. Ignored in the suite -
     /// it measures, it does not judge; run it by name.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn fold_read_at_scale() {
         let dir = std::env::temp_dir().join(format!("ringtome-foldread-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -3032,7 +3032,7 @@ mod tests {
     /// 65,536, 993 against 81 - quadratic against linear. Ignored in the suite - it measures, it
     /// does not judge; run it by name.
     #[tokio::test]
-    #[ignore]
+    #[ignore = "a timing, not a judgment: run it by name"]
     async fn raw_log_paging_at_scale() {
         let dir = std::env::temp_dir().join(format!("ringtome-rawlog-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
