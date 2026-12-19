@@ -1963,6 +1963,9 @@ export const DrawingSurface = ({ root, docId, nav, onDeleted }) => {
         const onKey = (e) => {
             if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
             if (typingIn(document.activeElement)) return;
+            // Nor under a modal, which covers the canvas: the undo would go unseen (POLISH_AUDIT,
+            // 2026-12-19, as Writer's arrows did).
+            if (document.querySelector('.modal-scrim')) return;
             e.preventDefault();
             undoStroke();
         };
