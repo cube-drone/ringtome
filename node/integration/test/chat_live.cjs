@@ -240,4 +240,42 @@ function openLive(host, cookie, root, author, doc) {
             20000,
         );
     });
+
+    it("another persona on the node leaving doesn't silence the room for the rest", async () => {
+        // Found 2026-12-17 (plans/POLISH_AUDIT.md, item 2): the live lane is the node's, and a
+        // leave used to end it outright, freezing every other persona's socket on that node.
+        const camRoot = (await (await ada('api/identity', { method: 'POST' })).json()).root_pubkey;
+        await ada(`api/identity/${camRoot}/serve`, { method: 'POST' });
+        await j(
+            ada,
+            `api/identity/${camRoot}/private/kv/contact:${adaRoot}/interest`,
+            { value: 'high' },
+            'PUT',
+        );
+        await j(
+            ada,
+            `api/identity/${adaRoot}/private/kv/contact:${camRoot}/trust`,
+            { value: 'high' },
+            'PUT',
+        );
+        const entered = await ada(`api/identity/${camRoot}/rooms/${adaRoot}/${kitchen}`);
+        assert.equal(entered.status, 200, await entered.text());
+        const camLive = openLive(HOST, ada.cookie, camRoot, adaRoot, kitchen);
+        await camLive.opened;
+        camLive.close();
+        const left = await ada(`api/identity/${camRoot}/rooms/${adaRoot}/${kitchen}`, {
+            method: 'DELETE',
+        });
+        assert.equal(left.status, 200, await left.text());
+
+        const before = adaLive.frames.filter((f) => f.type === 'message').length;
+        const said = await j(bea, `api/identity/${beaRoot}/rooms/${adaRoot}/${kitchen}/messages`, {
+            words: 'still here?',
+        });
+        assert.equal(said.status, 200, await said.text());
+        await adaLive.until(
+            () => adaLive.frames.filter((f) => f.type === 'message').length > before,
+            20000,
+        );
+    });
 });

@@ -107,8 +107,9 @@ pub struct RoomLive {
     /// The group whose room this is: its topic rings bells instead of carrying entries.
     group: Option<ringtome_proto::roster::GroupId>,
     /// The hosted persona whose entering joined the topic - whose door the receive path
-    /// pulls missing speakers through.
-    viewer_root: String,
+    /// pulls missing speakers through; handed to another persona here when that one leaves
+    /// (`leave_live`).
+    viewer_root: Mutex<String>,
     sender: tokio::sync::Mutex<iroh_gossip::GossipSender>,
     events: tokio::sync::broadcast::Sender<LiveEvent>,
     presence: Mutex<HashMap<String, Presence>>,
@@ -260,7 +261,7 @@ pub async fn join(
     let live = Arc::new(RoomLive {
         room_author: author_hex.to_string(),
         group,
-        viewer_root: viewer_hex.to_string(),
+        viewer_root: Mutex::new(viewer_hex.to_string()),
         sender: tokio::sync::Mutex::new(sender),
         events,
         presence: Mutex::new(HashMap::new()),
@@ -278,10 +279,42 @@ pub async fn join(
     Ok(live)
 }
 
-/// Leave a room's topic: the task ends, the presence is forgotten.
-pub fn leave_live(state: &AppState, doc: &[u8; 16]) {
-    let removed = state.live.0.lock().expect("live rooms poisoned").remove(doc);
-    if let Some(live) = removed {
+/// One persona leaves a room's live lane. The lane is the node's, not the persona's: while
+/// another persona here still has the room open it stays up (and if the leaver was the one
+/// whose door the lane pulls speakers through, that job passes on); the last one out ends the
+/// task and forgets the presence. Call after `close_room`, which is what this reads.
+///
+/// Found 2026-12-17 (plans/POLISH_AUDIT.md, item 2): leaving used to end the lane outright,
+/// so every other persona on a shared server sat on a socket that never rang again.
+pub async fn leave_live(state: &AppState, root_hex: &str, author_hex: &str, doc: &[u8; 16]) {
+    let doc_hex = hex::encode(doc);
+    let still_open: Vec<(String,)> = state
+        .node_db
+        .fetch_all(
+            "SELECT root_pubkey FROM rooms_open
+             WHERE room_author = ?1 AND room_doc = ?2 AND root_pubkey != ?3
+             ORDER BY root_pubkey",
+            (author_hex, doc_hex.as_str(), root_hex),
+        )
+        .await
+        .unwrap_or_else(|e| {
+            // Unknown is treated as "someone else may still be here": a lane left up costs a
+            // topic subscription, a lane torn down under somebody costs them the room.
+            tracing::warn!(room = %doc_hex, "reading who else has a room open: {e:#}");
+            vec![(String::new(),)]
+        });
+    let mut map = state.live.0.lock().expect("live rooms poisoned");
+    if let Some((successor,)) = still_open.first() {
+        if let Some(live) = map.get(doc) {
+            live.local.lock().expect("local presence poisoned").remove(root_hex);
+            let mut viewer = live.viewer_root.lock().expect("viewer poisoned");
+            if *viewer == root_hex && !successor.is_empty() {
+                *viewer = successor.clone();
+            }
+        }
+        return;
+    }
+    if let Some(live) = map.remove(doc) {
         if let Some(task) = live.task.lock().expect("task poisoned").take() {
             task.abort();
         }
@@ -444,7 +477,8 @@ fn heal(state: &AppState, doc: &[u8; 16], live: &Arc<RoomLive>) {
     tokio::spawn(async move {
         loop {
             while live.heal_wanted.swap(false, Ordering::SeqCst) {
-                if sync_room(&state, &live.viewer_root, &live.room_author, &doc).await.is_ok() {
+                let viewer = live.viewer_root.lock().expect("viewer poisoned").clone();
+                if sync_room(&state, &viewer, &live.room_author, &doc).await.is_ok() {
                     let _ = live.events.send(LiveEvent::Message);
                 }
                 tokio::time::sleep(HEAL_FLOOR).await;

@@ -1791,7 +1791,7 @@ async fn room_leave_handler(
         .await
         .map_err(AppError::Internal)?;
     if let Ok(doc_id) = hex_fixed::<16>(&doc, "doc id") {
-        crate::chat::leave_live(&state, &doc_id);
+        crate::chat::leave_live(&state, &root, &author, &doc_id).await;
     }
     Ok(Json(serde_json::json!({ "left": true })))
 }
