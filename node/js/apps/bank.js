@@ -274,7 +274,7 @@ const monthName = (month) =>
 const Month = ({ month, lines, open, onToggle, current }) => html`<li class="bank-month">
     <button class=${open ? 'bank-month-head open' : 'bank-month-head'} type="button" aria-expanded=${open} onClick=${onToggle}>
         <span class="bank-month-name">${monthName(month.month)}</span>
-        <span class="bank-month-count">${t('apps.bank.n-lines', '{n} lines', { n: month.lines })}</span>
+        <span class="bank-month-count">${month.lines === 1 ? t('apps.bank.one-line', '1 line') : t('apps.bank.n-lines', '{n} lines', { n: month.lines })}</span>
         <span class="bank-line-amount">${signed(month.pennies)}</span>
     </button>
     ${

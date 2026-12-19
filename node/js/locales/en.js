@@ -293,6 +293,7 @@ export default {
     'apps.bank.wordaga-in-n': 'won Wordaga in {n} attempts',
     'apps.bank.wordaga-streak': '{won}, on a {n} day streak (× {times})',
     'apps.bank.unlocked': 'unlocked',
+    'apps.bank.one-line': '1 line',
     'apps.bank.n-lines': '{n} lines',
     'apps.bank.counting': 'counting…',
     'apps.bank.destroy-the-bank': 'destroy the bank',
