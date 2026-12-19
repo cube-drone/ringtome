@@ -142,14 +142,22 @@ costume.
 - **format** — which closed-enum interpretation the body bytes get (plaintext,
   Marquee, …). Never a free MIME string: the declared type is enforced, never
   trusted.
-- **refs** _(planned)_ — a _derived_ index of what a version's body references
-  (file hashes, doc-ids), extracted at save time so GC and backlinks never
+- **refs** — a _derived_ index of the doc ids a version's body references,
+  carried in its header (key 11, since 2026-08-14) so GC and backlinks never
   decrypt every body. The body stays the source of truth.
 - **pin** — retention machinery: `(root, blob hash)`, protecting one blob from
   GC on behalf of one identity. An identity's pin set always equals the live set
   computed from its views — reconciled idempotently, rebuildable,
   prefix-droppable. The IPFS sense of the word; implemented atop iroh-blobs'
   "tags," but **never called a tag here**, because:
+- **notebook / bucket** — a named collection a document belongs to: "notebook"
+  on screen, "bucket" in the engine room (`?bucket=` in an address).
+- **twin** — the public copy of a private media document, minted when a post
+  that embeds it is published (`record/bake.rs`); the original stays private.
+- **rebroadcast** — a signed pointer at someone else's document: a share, on its
+  own public chain (service 10).
+- **takedown** — an author retracting a published post: a signed retraction on
+  their own chain, final for that doc id (republishing mints a new one).
 - **tag** — a user's plural, plain-string organizing labels on documents
   (annotation layer: LWW set-elements grouped per-document on the doc-meta
   chain, external to what they organize; merge unit is the single `(doc, tag)`
@@ -225,27 +233,43 @@ costume.
   **member-gated** (plaintext, served only to a peer presenting a member proof —
   a group's member lane), and **public** (served to whoever asks). Crossing
   between them is a re-sign, never a toggle.
+- **shelf** — a persona's public posts, newest first, as anyone reads them.
+- **peek** — a look at a persona nobody on this node follows: their public lanes
+  fetched without a subscription, kept while someone looks and let go after
+  (PROJECT_PLAN, Peeks).
+- **fragment** — one shared document, fetched on its own from the node that
+  shared it, without syncing its author (proto `fragment`).
+- **memo** — a `node.db` table keeping what the per-persona databases say, so a
+  question asked across personas never opens each one (`persona_frontiers`, the
+  feed journal).
 - **member proof** — a leaf signature over (root, its endpoint, our endpoint),
   channel-bound to the iroh connection, verified against the local key tree.
   What gates the sealed and member-gated lanes; unproven peers get neither
   entries nor frontiers, so cadence stays private.
-- **roster** _(planned — groups)_ — a group's membership, as an LWW-element-set
-  of member identity **roots** on its member lane: plaintext (it _is_ the ACL,
-  so every serving node must read it), but member-only (membership is not a
-  public fact). It names identities and holds no keys, which is what makes
-  ejection a computed fact rather than a minted one.
-- **invite tree** _(planned — groups)_ — who admitted whom, in members' own
-  personal keys. A group's authority structure: seniority is invite depth, ties
-  resolved by walking to the common ancestor — rank-path pointed at a different
-  tree. Distinct from the group's own key tree, which is only its public voice.
+- **roster** — a group's membership: who is in, who owns it and what it is
+  called, folded from every member's own lanes (proto `roster`,
+  plans/GROUPS.md). Nobody writes anyone else's record, so the same entries fold
+  to the same roster on every node, in whatever order they arrived.
+- **owner tree** — a group's owners, ranked like a key tree: the founder is the
+  root owner, each later owner is appointed by an existing one, and any two
+  compare at their lowest common ancestor (plans/GROUPS.md, section 4).
 
-## Trust _(planned — Tier 5)_
+## Trust and contacts
 
-- **vouch** — "I met this human": the scarce, in-person-verified edge everything
-  Sybil-resistant is built on. A follow is _never_ a vouch.
-- **trust / credibility / interest / taste** — the four scores; trust underlies
-  the rest and is computed as joint network flow over vouch edges within a
-  bounded horizon.
+- **vouch** _(planned)_ — "I met this human": the scarce, in-person-verified
+  edge everything Sybil-resistant is built on. A follow is _never_ a vouch.
+  (Groups have a narrower vouch, built: a member's word that lets a persona
+  through a group's door - plans/GROUPS.md, section 13.)
+- **trust / credibility / interest / taste** _(planned)_ — the four scores;
+  trust underlies the rest and is computed as joint network flow over vouch
+  edges within a bounded horizon. What is built is the per-contact **dial**.
+- **dial** — your setting for one contact: trust, interest and rebroadcasts,
+  each a band (`low`, `medium`, …), kept on your own contact register and
+  published as an edge unless you withhold it.
+- **unlock** — something bought with HorseBucks that opens an app or a feature
+  for a persona (hrseBank's Market): a fact on its private chain, so every
+  computer of the persona owns it. A tutorial, not a lock - the node serves
+  every feature to anyone who asks (plans/UNLOCKS.md).
 - **contact name** — your private, never-synced-outside-your-identity label for
   someone; binds to the root, not the display name, which is what defeats
   costume attacks.
@@ -278,4 +302,8 @@ Everything in the left column is **banned from the UI permanently**
 | repudiate                                                 | "**lock out** this computer" — the forceful door: its invitees are shut out with it, and the one question that decides the record is "was this computer you?" ("it was me until now" = anchored cut / "it was never me" = genesis cut). Status chip: "locked out"                  |
 | retire                                                    | "**have this computer leave**" — the voluntary door, gentle on purpose (everything it wrote stays good, invitees stay); on your own computer, "**leave this persona**". Status chip: "left". The two doors deliberately differ in _agency_, not just severity (settled 2026-07-30) |
 | standing / detach (a node discovering its own revocation) | the **farewell** (2026-07-31): "This computer has been locked out." / "This computer has left the persona." — a plain goodbye, one button ("okay - let it go"), and the node returns to "nobody lives here". Never a read-only ghost town                                          |
+| the `notes` app                                           | **hrseWriter**                                                                                                                                                                                                                                                                     |
+| the `lost-found` app                                      | **hrseFiles**                                                                                                                                                                                                                                                                      |
+| the `people` app                                          | **hrseNeighbors**                                                                                                                                                                                                                                                                  |
+| the `notifications` app                                   | **hrseNags**                                                                                                                                                                                                                                                                       |
 | pubkey                                                    | _(never text; rendered as the identicon)_                                                                                                                                                                                                                                          |
