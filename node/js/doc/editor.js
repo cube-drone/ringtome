@@ -708,7 +708,7 @@ export const Editor = ({
                         html`<${Chip}
                         icon=${Icons.trash} word=${t('chips.delete', 'delete')}
                         modifier="chip-delete"
-                        title="Delete — removes this document from every list (its history is kept)"
+                        title=${t('editor.delete-title', 'This removes the document from every list, but its history is kept.')}
                         onClick=${remove}
                     />`
                     }

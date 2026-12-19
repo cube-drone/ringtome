@@ -309,7 +309,7 @@ const FileTile = ({ doc, root, bucket, bytes, selected, onSelect, onFollowHome, 
         <button
             class="files-tile-home"
             data-settles
-            title=${t('apps.notes.follow-me-home-open-this', 'follow me home — open this in its own app')}
+            title=${t('apps.notes.follow-me-home-open-this', 'follow me home, and open this in its own app')}
             onClick=${() => onFollowHome(doc)}
         ><${Icons.path} /></button>
     </li>`;

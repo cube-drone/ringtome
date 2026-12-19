@@ -620,7 +620,7 @@ export default {
     'apps.notes.untitled': 'untitled',
     'apps.notes.a-date-you-set-for': 'a date you set for this document (its real last edit was {p0})',
     'apps.notes.two-versions': 'two versions',
-    'apps.notes.follow-me-home-open-this': 'follow me home — open this in its own app',
+    'apps.notes.follow-me-home-open-this': 'follow me home, and open this in its own app',
     'apps.notes.kind-posts': 'posts',
     'apps.notes.kind-drawings': 'drawings',
     'apps.notes.kind-images': 'images',
@@ -1366,6 +1366,7 @@ export default {
     'doc.editor.insert-a-video': 'insert one of your videos',
     'chips.help': 'help',
     'doc.editor.marquee-help': "Marquee's own guide: links, pictures, tables and the rest",
+    'editor.delete-title': 'This removes the document from every list, but its history is kept.',
     'doc.editor.copy-into-private-notes': 'copy this note into another bucket',
     'chips.conflict': 'conflict',
     'chips.merged': 'merged',
@@ -1556,13 +1557,13 @@ export default {
     'texthelpers.address-placeholder': 'https://',
     'texthelpers.make-the-link': 'make the link',
     'chips.effects': 'effects',
-    'texthelpers.effects-title': 'make the words move: rainbow, wave, blink...',
+    'texthelpers.effects-title': 'make the words move: rainbow, wave, blink…',
     'chips.style': 'style',
     'texthelpers.style-title': 'font, size and colour',
     'chips.link-words': 'link',
     'texthelpers.link-title': 'make the words a link',
     'chips.blocks': 'blocks',
-    'texthelpers.blocks-title': 'quotes, headings, lists, a table...',
+    'texthelpers.blocks-title': 'quotes, headings, lists, a table…',
 
     // --- node/js/doc/tree.js ---
     'doc.tree.a-new-section-inside-this': 'a new section inside this one',
@@ -2006,7 +2007,7 @@ export default {
     'nodefeed.sign-in-or-make-a-persona': 'sign in, or make a persona here',
     'person.on-this-node': 'on this node',
     'nodefeed.lately-on-this-node': 'lately on this node',
-    'nodefeed.see-more': 'see more...',
+    'nodefeed.see-more': 'see more…',
     'frontdoor.pinned-here': 'pinned here',
 
     // --- node/js/nodepage.js ---

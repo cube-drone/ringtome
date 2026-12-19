@@ -209,7 +209,7 @@ export const TextHelpers = ({ onSpan, onLink, onBlock }) => {
     </span>`;
     return html`<span class="texthelp-row" ref=${wrap}>
         <span class="texthelp-anchor">
-            ${chip('effects', Icons.effects, t('chips.effects', 'effects'), t('texthelpers.effects-title', 'make the words move: rainbow, wave, blink...'))}
+            ${chip('effects', Icons.effects, t('chips.effects', 'effects'), t('texthelpers.effects-title', 'make the words move: rainbow, wave, blink…'))}
             ${open === 'effects' && effects}
         </span>
         <span class="texthelp-anchor">
@@ -221,7 +221,7 @@ export const TextHelpers = ({ onSpan, onLink, onBlock }) => {
             ${open === 'link' && linking}
         </span>
         <span class="texthelp-anchor">
-            ${chip('blocks', Icons.blocks, t('chips.blocks', 'blocks'), t('texthelpers.blocks-title', 'quotes, headings, lists, a table...'))}
+            ${chip('blocks', Icons.blocks, t('chips.blocks', 'blocks'), t('texthelpers.blocks-title', 'quotes, headings, lists, a table…'))}
             ${open === 'blocks' && blocks}
         </span>
     </span>`;

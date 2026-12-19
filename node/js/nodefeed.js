@@ -73,7 +73,7 @@ export const RecentPosts = ({ limit = 10 }) => {
                 e.preventDefault();
                 loc.route('/feed');
             }}
-        >${t('nodefeed.see-more', 'see more...')}</a>
+        >${t('nodefeed.see-more', 'see more…')}</a>
     </section>`;
 };
 
