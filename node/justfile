@@ -78,6 +78,7 @@ default:
 # Install every dependency the app needs to run (assumes node and rust already
 # exist): npm packages for the UI and the integration harness, and the Rust
 # workspace's crates via cargo fetch (downloads only - `just build` compiles).
+[doc("Install every dependency: the npm packages and the Rust crates.")]
 install: ui-install integration-install ui-ready
     cd "{{workspace}}" && cargo fetch
 
@@ -96,11 +97,13 @@ check: ui-ready
 # failures had accumulated in test modules without CI ever looking. Genuinely exceptional
 # cases carry an inline `#[allow]` with the reason, which is a decision on the record rather
 # than a silence.
+[doc("Clippy, warnings as errors, on every target, tests included.")]
 lint: ui-ready
     cd "{{workspace}}" && cargo clippy --all-targets -- -D warnings
 
 # Every workflow builds with the Rust rust-toolchain.toml names (2026-12-17): the file is the one
 # place the version lives, and this fails, naming the line, when a workflow's pin has drifted.
+[doc("Fail, naming the line, when a workflow's Rust pin drifts from rust-toolchain.toml.")]
 toolchain-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -115,6 +118,7 @@ toolchain-check:
 # Format everything a formatter owns (2026-10-02): Rust by rustfmt, JS and Markdown by prettier,
 # each to the config at the workspace root (rustfmt.toml, .prettierrc.json, .prettierignore). Run it
 # last, before handing work over for review, so a diff carries the change and never a reflow.
+[doc("Format everything a formatter owns: Rust by rustfmt, JS and Markdown by prettier.")]
 format:
     cd "{{workspace}}" && cargo fmt --all
     cd "{{workspace}}" && {{prettier}} --write --log-level warn {{prettier_globs}}
@@ -134,6 +138,7 @@ prettier_globs := "'node/{js,integration,harness,tools}/**/*.{js,cjs,mjs}' '**/*
 # pipe or scrolled terminal eats it. (Installed to hunt the once-in-many-runs phantom flake,
 # which it caught on 2026-07-25: a temp-dir clock collision in db tests, since fixed. Kept -
 # it costs nothing and the next phantom won't announce itself either.)
+[doc("Rust unit tests, full output teed to /tmp.")]
 test-unit: ui-ready
     #!/usr/bin/env bash
     set -uo pipefail
@@ -388,6 +393,7 @@ ui-install:
 # first. `rustup target add` is a no-op once the target is there - and the first time, it is the
 # one toolchain change this asks of a machine. wasip1, not wasm32-unknown-unknown: av1play's
 # Cargo.toml says why.
+[doc("Build the page's own AV1 player to WebAssembly.")]
 ui-wasm:
     rustup target add wasm32-wasip1
     cd "{{workspace}}" && cargo build -p av1play --release --target wasm32-wasip1
@@ -398,6 +404,7 @@ ui-wasm:
 # node `include_str!`s the bundles and `include_bytes!`s the AV1 player (src/ui.rs), so on a fresh
 # clone nothing compiles until they exist. Every recipe that compiles the node runs this first; it
 # costs a stat when they're there, and never rebuilds one that is - `just ui-build` does that.
+[doc("Build the UI the node bakes in, if any of it is missing.")]
 ui-ready:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -415,10 +422,10 @@ ui-build: ui-wasm
 ui-watch:
     cd "{{justfile_directory()}}/js" && npx esbuild index.js --bundle --outfile=target/js/bundle.js --platform=browser --watch --sourcemap --keep-names --define:process.env.NODE_ENV=\"development\" --log-level=info --legal-comments=inline
 
-# The JS-side gate: rebuild the bundles, then run the UI's pure-module tests.
+# The JS-side gate: rebuild the bundles, run eslint, then run the UI's pure-module tests.
 #
 # Rebuilding is half the value. esbuild is the only thing type-checking the UI - there is no
-# tsc and (yet) no eslint - and `src/ui.rs` bakes the bundles in with `include_str!` while
+# tsc, and eslint reads style rather than types - and `src/ui.rs` bakes the bundles in with `include_str!` while
 # `js/target/` is gitignored, so until this has run NOTHING Rust compiles on a fresh clone and a
 # stale bundle silently compiles on an old one. That is why the GitHub action builds the UI before
 # `just ci`, and why `ci` now depends on this instead of assuming someone did.
@@ -434,6 +441,7 @@ ui-watch:
 #
 # What a glob CANNOT catch is a pure module nobody wrote a test for; that is the purity cop's job
 # (REFACTOR_UI S1), and this recipe is where it will live.
+[doc("The JS-side gate: rebuild the bundles, run eslint, run the pure-module tests.")]
 ui-check: ui-build
     cd "{{justfile_directory()}}/js" && npx eslint .
     # --timeout: each file's first `before` imports the modules it tests, and under load (a full
@@ -516,6 +524,7 @@ test-data personas="15" actions="15" seed="":
 # Boot a throwaway probe node on this checkout's scratch slot N (1-3).
 # `keep=1` boots on the slot's existing data instead of wiping it - a reboot, for timing what a
 # node does at boot over a persona it already holds.
+[doc("Boot a throwaway node on scratch slot N (1-3), wait for health, background it.")]
 scratch n="3" keep="": ui-ready
     #!/usr/bin/env bash
     set -uo pipefail
@@ -608,6 +617,7 @@ kill:
 # terminal has no pidfile to shoot it by. It only removes THIS checkout's data directories, but it
 # will stop other checkouts' nodes on the way past. Ctrl-C your own playgrounds first if that
 # matters.
+[doc("DESTROY every dev database on this machine, and the keys that open them.")]
 clean: kill
     #!/usr/bin/env bash
     set -uo pipefail
@@ -634,6 +644,7 @@ clean: kill
 # Boot this checkout's four rig nodes, run the JS integration suite, tear them down.
 # RINGTOME_TEST_GREP=<pattern> runs only the describes/its whose titles match (mocha --grep),
 # still against the full rig - the way to iterate on one file without the 3-minute suite.
+[doc("Boot four throwaway nodes, run the JS integration suite, tear them down.")]
 integration: build
     #!/usr/bin/env bash
     set -uo pipefail
@@ -789,6 +800,7 @@ integration: build
 # machine's public IP - to the public DHT. On demand only (here or the dispatch-only GitHub
 # action); never part of `just ci`.
 # The test spawns and restarts its own node processes; see test/mainline.cjs for why.
+[doc("The mainline field test: two local nodes on the real public DHT. On demand only.")]
 mainline-smoke: build kill integration-install
     #!/usr/bin/env bash
     set -uo pipefail
@@ -806,6 +818,7 @@ mainline-smoke: build kill integration-install
 # and the file a translator copies to start a language. This never overwrites its wording: it adds
 # keys new in the source, retires keys the source dropped, and rewrites the `t()` / `msg!` seeds at
 # the call sites to agree with it. Run it after writing new copy, and after editing en.js.
+[doc("Sync js/locales/en.js with the source, both ways.")]
 strings:
     cd "{{workspace}}" && node node/tools/strings.mjs
 
@@ -815,11 +828,13 @@ strings:
 # how a house voice drifts with nobody deciding to change it. This makes new words impossible to
 # land silently - they show up in the diff of a file whose whole job is words - and stops the code
 # from claiming to say something the app does not say.
+[doc("The strings cop: fails when en.js and the source disagree.")]
 strings-check:
     cd "{{workspace}}" && node node/tools/strings.mjs --check
 
 # Wrap every un-wrapped user-facing phrase in `t()` / `msg!`, minting a stable key for each.
 # Idempotent: anything already wrapped is invisible to it, so it is safe to re-run.
+[doc("Wrap every unwrapped user-facing phrase in t() or msg!, minting a key for each.")]
 strings-migrate:
     cd "{{workspace}}" && node node/tools/strings.mjs --migrate
 
@@ -865,6 +880,7 @@ ports:
 # where a relative `./data-dht` would quietly be a SECOND directory - the partition this line
 # exists to prevent), so the app finds `just start*` nodes and they find it. RINGTOME_DISCOVERY
 # still wins.
+[doc("Run the desktop app: one window, one process, the node linked in.")]
 desktop: ui-build
     cd "{{workspace}}/desktop" && CARGO_TARGET_DIR="{{workspace}}/target" RINGTOME_DISCOVERY="${RINGTOME_DISCOVERY:-local:{{workspace}}/data-dht}" RINGTOME_DATA_DIRECTORY="${RINGTOME_DATA_DIRECTORY:-{{workspace}}/data-desktop}" cargo run
 
@@ -914,6 +930,7 @@ tidy days="14":
 #
 # RINGTOME_DATA_DIRECTORY wins here as it does in the shell, which is how you seed a scratch
 # desktop node instead of your real one.
+[doc("Seed the desktop app's node with the fake network test-data makes.")]
 desktop-test-data personas="15" actions="15" seed="":
     #!/usr/bin/env bash
     set -uo pipefail
@@ -954,6 +971,7 @@ desktop-test-data personas="15" actions="15" seed="":
 #
 # RINGTOME_DATA_DIRECTORY wins, as everywhere else in the desktop story: that is how you wipe a
 # scratch node and leave your own alone.
+[doc("Destroy the desktop app's node: its personas, keys, chains and port.")]
 desktop-clean confirm="":
     #!/usr/bin/env bash
     set -uo pipefail
@@ -999,6 +1017,7 @@ desktop-clean confirm="":
 # `just release` is the minor one, since that is the ordinary case for a project still finding
 # its shape. The name in the tag (0.1.0-swear-slick) is derived from the number, so it is the
 # same name on every machine forever - see js/pure/releasename.js.
+[doc("Cut a release: bump, write the notes, commit, tag, push. It asks first.")]
 release: release-minor
 
 # 0.1.0 -> 0.2.0: the ordinary release.
@@ -1018,6 +1037,7 @@ release-major *flags:
 # notarizes nothing, publishes nothing, and leaves the installers as artifacts on the run. What
 # to use when the thing being debugged is the pipeline rather than the app - it costs no
 # version number and does not wait on Apple's notary queue, whose tail is unbounded.
+[doc("Run the release pipeline without releasing anything.")]
 release-trial:
     #!/usr/bin/env bash
     set -uo pipefail
