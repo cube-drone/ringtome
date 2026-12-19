@@ -20,8 +20,8 @@ Envelope  [ body-bytes, signature ]        ← the proof you said it
     Payload  {0:"name", 1:"Curtis"}        ← the thing you said
 ```
 
-- The **payload** is type-specific content: a profile field today; posts,
-  follows, and key-tree statements later.
+- The **payload** is type-specific content: a profile field, a post's header, a
+  follow, a key-tree statement.
 - The **body** is the bookkeeping that turns content into a _chain link_: who is
   speaking (chain = author pubkey + service), where this sits in their history
   (`seq`, `prev_hash`), and when they claim it happened (an advisory timestamp —
@@ -104,14 +104,14 @@ skipped):
 One function, `validate_next(prev, next)`, four checks: signature valid, same
 chain, `seq == prev.seq + 1`, `prev_hash == hash(prev's exact bytes)` (genesis:
 seq 0, zero prev_hash). It validates one link at a time so callers can stream —
-the node replays its stored log through it, and the M3 sync protocol will run
-_arriving_ entries through the identical function.
+the node replays its stored log through it, and sync runs _arriving_ entries
+through the identical function.
 
 What the four checks buy is history welded shut: altering any past entry changes
 its hash, which breaks the next entry's signed `prev_hash`, forever. The only
 way to rewrite is to sign a _second_ entry at the same (chain, seq) — which
 anyone holding both can prove mechanically. That self-proving-fork property is
-what the key tree's equivocation detection (M2) builds on.
+what the key tree's equivocation detection (`crown`, below) builds on.
 
 ### `registry` — the vocabulary
 
@@ -120,6 +120,60 @@ chain — `profile`, `posts`, `identity-public`, ...) and **entry-type ids** (wh
 kind of statement — `profile-set`, `authorize`, ...). Plus the payload codecs
 for the types this crate understands — currently `ProfileSet`, the template for
 every future content type.
+
+### `crown` — who speaks for an identity
+
+The key tree. Input: an identity's `identity-public` entries, from every key
+claiming membership. Output: a total authority order and a status for every key
+(active, retired, repudiated, invalid), computed from local data alone - no
+global view, no clock, no coordinator. Each key's chain is linearized by hash
+links (two entries at one `(chain, seq)` are a fork, resolved by a fixed
+tiebreaker and kept as evidence); `authorize` entries grow the tree, each child
+ranked by its parent's rank path plus its birth index; authority is
+lexicographic order of rank paths; revocations then apply, senior first. The
+module header walks the whole argument, and it is the part of the protocol a
+second implementation most needs to get exactly right.
+
+### `sync` — the wire for pulling chains
+
+Messages only, strict both ways: the requester's `Hello` says what it holds per
+chain (`[floor..head]` ranges, because a follow may hold only a suffix), the
+responder streams the `Entry` frames it lacks - identity chains first, so the
+authority context precedes the content it validates - and ends with `Done`. A
+two-way sync is two pulls. Transport and the validation gate live in the node: a
+message that decodes says nothing about whether to believe its contents.
+
+### `deliver` and `pow` — the door strangers knock on
+
+Delivery hands a notice to the node of someone who doesn't sync you: a follow
+from a stranger, a comment, a mention. `deliver` is that wire, on its own ALPN,
+and `verify_claim` checks an envelope offline - its signature, and the
+`authorize` path from the claimed root down to the signing leaf. `pow` is the
+stamp the door can price: hashcash, because the recipient must check it with one
+hash while a flood chooses the rate. `report` rides the same lane: a report to a
+moderator, which is never written onto any chain.
+
+### `fragment` — one document, without its author's chain
+
+What a reader needs when someone they follow shares a stranger's post: that
+document, and nothing that would subscribe them to the stranger. A fragment is
+asked of the origin that shared it, and proves itself - the author's own signed
+header, tied to the author's root by an `authorize` path. A retraction proves
+itself the same way.
+
+### `roster` — a group's membership, folded
+
+A group is a founding statement plus what each member writes on their own lanes;
+nobody writes anyone else's record. Who is in, who owns it and what it is called
+are a fold over every member's lanes, the same on every node that holds the same
+entries, in whatever order they arrived.
+
+### `directory` — where an identity can be reached
+
+Serving records: "this leaf serves identity `root`, at endpoint `endpoint_id`",
+signed by the leaf and published on the DHT. A pointer, not an authority - trust
+comes from the chain-to-root check at sync time - so a stale or forged record
+costs a wasted dial, never a wrong answer.
 
 ### `error` — typed rejections
 
@@ -133,10 +187,10 @@ When a user renames themself to "Hat Fan", the node: reads their chain head from
 storage (seq 0 and its hash) → `ProfileSet::encode` → builds
 `Entry { seq: 1, prev_hash: hash(e0), … }` → `SignedEntry::create` → stores
 `signed.bytes()` verbatim → folds the value into a materialized view. Later — on
-a view rebuild today, on a _different node_ once sync exists — someone holding
-those bytes runs `decode` → `validate_next` → trusts. **The receiving side runs
-the exact same functions the authoring side did.** That symmetry is why this
-crate stays pure.
+a view rebuild, or on a _different node_ after sync — someone holding those
+bytes runs `decode` → `validate_next` → trusts. **The receiving side runs the
+exact same functions the authoring side did.** That symmetry is why this crate
+stays pure.
 
 ## Cheat sheet
 
