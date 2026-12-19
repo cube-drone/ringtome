@@ -5378,16 +5378,62 @@ struct RebroadcastItem {
     shared_at_ms: i64,
 }
 
-/// POST `/api/identity/{root}/rebroadcasts` - share one of someone else's documents, or
-/// withdraw a share with `retract`.
+/// May `root` share someone else's post: the refusals every share passes, by the share button
+/// (`rebroadcast_handler`) or by the pin a reply mints (`share_one`). Found 2026-12-17
+/// (plans/POLISH_AUDIT.md, item 12): the reply pin was a copy of the button's door that had
+/// drifted without both refusals, so a reply to a sealed post put a pointer to it on the replier's
+/// public chain, and a reply to a group's post aimed the world at it.
 ///
-/// The pointer is all this handler writes, and that has stopped meaning what it used to. The
-/// **pin** - the obligation to keep a fresh copy of what the pointer points at - is not written
-/// here but folded out of the chain by `rebroadcast::refresh_from` (hosted-only, on the frontier
-/// move this append causes), and the copy is already in hand: resolving `version` below reads
-/// `fragments`, so the ordinary path can only share a document this node already holds and can
-/// already serve on the fragment ALPN. A reader no longer needs the author's chain to resolve a
-/// share, which is the whole of *Pointer Plus Pinned Replica* and the reason a fourth hop exists.
+/// Out of a group, no (plans/GROUPS.md, section 7): the author chose the group for its audience,
+/// and a pointer would aim the world at what only the group's door serves.
+///
+/// A sealed post is not passed along (Curtis, 2026-09-08): a share moves the pointer and the
+/// carriage, never the key, so it means less than a share usually does - "it won't work the way
+/// users expect it to". (The settled wish used to refuse here too; since 2026-09-10 it means
+/// comments off and nothing else - "no rebroadcast" on an open post was a request any relay could
+/// ignore, and on a sealed one the seal already holds.) Except "people I trust, and onward"
+/// (Contact tags, ruling 7): the author asked for the hop, so the share stands - by someone who
+/// can read the words, since their node will be handing the key to the people they trust. The
+/// grant notes them as a holder here, which is what the key lane's onward hop walks.
+async fn may_share(
+    state: &AppState,
+    root: &str,
+    author: &[u8; 32],
+    doc_id: &[u8; 16],
+) -> Result<(), AppError> {
+    let author_hex = hex::encode(author);
+    let doc_hex = hex::encode(doc_id);
+    if crate::fanout::in_a_group(&state.node_db, root, &author_hex, &doc_hex)
+        .await
+        .map_err(AppError::Internal)?
+    {
+        return Err(AppError::BadRequest(crate::msg!(
+            "roster.group-posts-stay",
+            "a group's post stays in its group"
+        )));
+    }
+    if let Some(h) = held_public_header(state, &author_hex, &doc_hex).await? {
+        if h.trusted_only && !h.onward {
+            return Err(AppError::BadRequest(crate::msg!(
+                "roster.sealed-stays",
+                "a post shared only with people the author trusts is not passed along"
+            )));
+        }
+        if h.trusted_only {
+            if crate::idface::key_for(state, &author_hex, doc_id, root, None).await.is_none() {
+                return Err(AppError::BadRequest(crate::msg!(
+                    "identity.routes.onward-needs-the-key",
+                    "you can only pass along words you can read"
+                )));
+            }
+            crate::postkeys::grant(&state.node_db, &author_hex, &doc_hex, root)
+                .await
+                .map_err(AppError::Internal)?;
+        }
+    }
+    Ok(())
+}
+
 /// One share, end to end: resolve the held version, append the pointer, tell the author,
 /// journal to the sharer's rebroadcast-followers, knock eagerly. The rebroadcast POST's
 /// core and the reply pin's (PROJECT_PLAN's Replies: a reply IS a recommendation, so a pin is this
@@ -5400,6 +5446,7 @@ async fn share_one(
     doc_id: [u8; 16],
     announce: bool,
 ) -> Result<(), AppError> {
+    may_share(state, root, &author, &doc_id).await?;
     let version =
         crate::fragments::current_version(state, &author, &doc_id).await.ok_or_else(|| {
             AppError::BadRequest(crate::msg!(
@@ -5448,6 +5495,16 @@ async fn share_one(
     Ok(())
 }
 
+/// POST `/api/identity/{root}/rebroadcasts` - share one of someone else's documents, or
+/// withdraw a share with `retract`.
+///
+/// The pointer is all this handler writes, and that has stopped meaning what it used to. The
+/// **pin** - the obligation to keep a fresh copy of what the pointer points at - is not written
+/// here but folded out of the chain by `rebroadcast::refresh_from` (hosted-only, on the frontier
+/// move this append causes), and the copy is already in hand: resolving `version` below reads
+/// `fragments`, so the ordinary path can only share a document this node already holds and can
+/// already serve on the fragment ALPN. A reader no longer needs the author's chain to resolve a
+/// share, which is the whole of *Pointer Plus Pinned Replica* and the reason a fourth hop exists.
 async fn rebroadcast_handler(
     session: Session,
     State(state): State<AppState>,
@@ -5463,18 +5520,10 @@ async fn rebroadcast_handler(
         )));
     }
     let data = store::open(&state, &session.account.id, &root).await?;
-    // Out of a group, no (plans/GROUPS.md, section 7): the author chose the group for its
-    // audience, and a pointer would aim the world at what only the group's door serves. The
-    // button isn't on a group post's card; the door refuses what no button reaches.
-    if !req.retract
-        && crate::fanout::in_a_group(&state.node_db, &root, &req.author, &req.doc_id)
-            .await
-            .map_err(AppError::Internal)?
-    {
-        return Err(AppError::BadRequest(crate::msg!(
-            "roster.group-posts-stay",
-            "a group's post stays in its group"
-        )));
+    // The buttons aren't on a group's post or a sealed one; the door refuses what no button
+    // reaches.
+    if !req.retract {
+        may_share(&state, &root, &author, &doc_id).await?;
     }
     let version = if req.retract {
         None
@@ -5493,41 +5542,6 @@ async fn rebroadcast_handler(
             }
         }
     };
-    // A sealed post is not passed along (Curtis, 2026-09-08): a share moves the pointer and
-    // the carriage, never the key, so it means less than a share usually does - "it won't
-    // work the way users expect it to". The button is gone; the door refuses what no button
-    // reaches. (The settled wish used to refuse here too; since 2026-09-10 it means comments
-    // off and nothing else - "no rebroadcast" on an open post was a request any relay could
-    // ignore, and on a sealed one the seal already holds.)
-    //
-    // Except "people I trust, and onward" (Contact tags, ruling 7): the author asked for
-    // the hop, so the share stands - by someone who can read the words, since their node
-    // will be handing the key to the people they trust. The grant notes them as a holder
-    // here, which is what the key lane's onward hop walks.
-    if version.is_some() {
-        let author_hex = hex::encode(author);
-        let doc_hex = hex::encode(doc_id);
-        if let Some(h) = held_public_header(&state, &author_hex, &doc_hex).await? {
-            if h.trusted_only && !h.onward {
-                return Err(AppError::BadRequest(crate::msg!(
-                    "roster.sealed-stays",
-                    "a post shared only with people the author trusts is not passed along"
-                )));
-            }
-            if h.trusted_only {
-                if crate::idface::key_for(&state, &author_hex, &doc_id, &root, None).await.is_none()
-                {
-                    return Err(AppError::BadRequest(crate::msg!(
-                        "identity.routes.onward-needs-the-key",
-                        "you can only pass along words you can read"
-                    )));
-                }
-                crate::postkeys::grant(&state.node_db, &author_hex, &doc_hex, &root)
-                    .await
-                    .map_err(AppError::Internal)?;
-            }
-        }
-    }
     let entry = data.rebroadcasts().share(&author, &doc_id, version).await?;
 
     // Tell the author, if there is anything to tell. A withdrawal is deliberately silent -

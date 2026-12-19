@@ -134,7 +134,19 @@ const PUBLIC_ROAD = {
                 },
             )
         ).post_id,
-    note: () => t('postpage.replying-is-public-and-shares', 'replies are public'),
+    // A reply pins its parent to the replier's shares (PROJECT_PLAN's Replies: a reply is a
+    // recommendation), so the note says so - except under a seal, which nothing passes along, and
+    // on one's own post, which is already one's own to serve (POLISH_AUDIT item 12, 2026-12-17: a
+    // reply shared the post while the note said only that replies are public).
+    note: ({ sealed, own }) =>
+        sealed
+            ? null
+            : own
+              ? t('postpage.replies-are-public', 'replies are public')
+              : t(
+                    'postpage.replying-is-public-and-shares',
+                    'replies are public, and replying shares this post with your followers',
+                ),
     // A reply is publication, and publishing is Social's (plans/UNLOCKS.md).
     unlocked: false,
 };
@@ -780,7 +792,7 @@ const ReplyBoxOpen = ({ current, parent, onReplied, sealed = false, road }) => {
         ${
             draftId &&
             html`<p class="replybox-note">
-            ${road.note()}
+            ${road.note({ sealed, own: parent.author === root })}
         </p>`
         }
         ${

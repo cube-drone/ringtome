@@ -112,6 +112,15 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
             'so glad she is home',
             'bea reads her own reply',
         );
+        // ...and the reply pins nothing: a sealed post is not passed along, by the share button or
+        // by a reply (POLISH_AUDIT item 12, 2026-12-17: the reply's pin put a pointer to the
+        // sealed parent on bea's public chain).
+        const shared =
+            (await (await bea(`api/identity/${beaRoot}/rebroadcasts`)).json()).items || [];
+        assert.ok(
+            !shared.some((s) => s.doc_id === post && s.version_seen),
+            `no share of the sealed parent: ${JSON.stringify(shared)}`,
+        );
     });
 
     it('the author reads the reply with the key that was theirs all along', async () => {
