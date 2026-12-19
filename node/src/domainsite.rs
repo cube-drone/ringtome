@@ -180,6 +180,16 @@ enum Place {
     Node,
 }
 
+/// Path segments rejoined for a redirect that has to stay on this domain. Empty segments are
+/// dropped and backslashes escaped: a `Location` of `//evil.com` or `/\evil.com` is another
+/// site to a browser. Found 2026-12-17 (plans/POLISH_AUDIT.md, item 3) as an open redirect on
+/// `/ringtome/user/<seg>//evil.com` and `/@slug//evil.com`. Pure.
+fn same_site(segments: &[&str]) -> String {
+    let kept: Vec<String> =
+        segments.iter().filter(|s| !s.is_empty()).map(|s| s.replace('\\', "%5C")).collect();
+    kept.join("/")
+}
+
 /// Where `path` on `site`'s domain goes. Pure.
 fn place(site_root: &[u8; 32], path: &str) -> Place {
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
@@ -195,11 +205,11 @@ fn place(site_root: &[u8; 32], path: &str) -> Place {
         | ["ringtome", "user", _, "rss.xml"]
         | ["id", _, "docs", _, "body" | "thumb", ..] => Place::Through,
         ["ringtome", "user", seg, rest @ ..] if matches!(crate::speakable::parse(seg), Some(crate::speakable::Parsed::Ok(r)) if r == *site_root) => {
-            Place::Home(format!("/{}", rest.join("/")))
+            Place::Home(format!("/{}", same_site(rest)))
         }
         ["ringtome", ..] | ["id", ..] | ["upload", ..] => Place::Node,
         [at, rest @ ..] if at.starts_with('@') => {
-            Place::AtName(at.trim_start_matches('@').to_string(), rest.join("/"))
+            Place::AtName(at.trim_start_matches('@').to_string(), same_site(rest))
         }
         [""] => Place::Persona(String::new()),
         _ => Place::Persona(path.trim_end_matches('/').to_string()),
@@ -336,5 +346,20 @@ mod tests {
             Place::Persona("/sw.js".into()),
             "no service worker here"
         );
+    }
+
+    #[test]
+    fn a_redirect_from_the_domain_never_leaves_it() {
+        let root = [7u8; 32];
+        let seg = crate::webpath::short_of(&root);
+        assert_eq!(
+            place(&root, &format!("/ringtome/user/{seg}//evil.com")),
+            Place::Home("/evil.com".into())
+        );
+        assert_eq!(
+            place(&root, &format!("/ringtome/user/{seg}/\\evil.com")),
+            Place::Home("/%5Cevil.com".into())
+        );
+        assert_eq!(place(&root, "/@ada//evil.com"), Place::AtName("ada".into(), "evil.com".into()));
     }
 }
