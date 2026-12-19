@@ -155,9 +155,9 @@ export function useDocNav(order, selected, select, tips = {}) {
 }
 
 /// Left/right ARROW KEYS walk the prev/next order - but only while the keyboard is FREE: no input,
-/// textarea, select, or editor focused, no modifier held. While typing, arrows move the caret, never
-/// the page. With no document selected, right opens the order's first document and left its last -
-/// the book falls open at either cover.
+/// textarea, select, or editor focused, no modifier held, no modal up. While typing, arrows move
+/// the caret, never the page. With no document selected, right opens the order's first document
+/// and left its last - the book falls open at either cover.
 export function useArrowNav(nav, order, selected, select) {
     useEffect(() => {
         const onKey = (e) => {
@@ -167,6 +167,10 @@ export function useArrowNav(nav, order, selected, select) {
             const tag = t && t.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             if (t && t.closest && t.closest('.cm-editor, [contenteditable="true"]')) return;
+            // Not under a modal, either, as amp and notes already weren't (POLISH_AUDIT item 14,
+            // 2026-12-17): with Writer's delete confirm up, an arrow moved the document behind it,
+            // and the confirm then deleted the one navigated to.
+            if (document.querySelector('.modal-scrim')) return;
             if (selected) {
                 if (!nav) return;
                 const to = e.key === 'ArrowLeft' ? nav.prev : nav.next;
