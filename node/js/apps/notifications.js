@@ -10,7 +10,7 @@
 // single watermark on YOUR private chain - "mark all read" is one write that reaches your
 // other computers by sync, per "seen is a user fact that travels".
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { formatHorseBucks } from '../pure/horsebucks.js';
 import { contractName } from '../contracts.js';
@@ -220,12 +220,19 @@ const whenWords = (ms) => {
 
 export const NotificationsApp = ({ current }) => {
     const root = current && current.root;
-    const [page, setPage] = useState(null); // { items, watermark } - null until first load
+    // { root, items, watermark } - null until first load. Whose it is rides along: after a
+    // persona switch, the last persona's list (or a slow answer for them) is nobody's here, and
+    // "mark all read" must not stamp its rows' times on the new persona (POLISH_AUDIT,
+    // 2026-12-19).
+    const [held, setPage] = useState(null);
+    const page = held && held.root === root ? held : null;
+    const rootNow = useRef(root);
+    rootNow.current = root;
 
     const load = () => {
         if (!root) return;
         api(`/api/identity/${root}/notifications`)
-            .then(setPage)
+            .then((p) => rootNow.current === root && setPage({ ...p, root }))
             .catch(() => {}); // a failed poll keeps the last page; the next one retries
     };
     useEffect(load, [root]);
@@ -254,7 +261,9 @@ export const NotificationsApp = ({ current }) => {
         } catch {
             return; // the button stays; the next click retries
         }
-        setPage((p) => p && { ...p, items: p.items.map((i) => ({ ...i, seen: true })) });
+        setPage((p) =>
+            p && p.root === root ? { ...p, items: p.items.map((i) => ({ ...i, seen: true })) } : p,
+        );
     };
 
     return html`
