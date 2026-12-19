@@ -524,7 +524,10 @@ async fn missing_plan(
         let author = pubkey::decode(&author_hex)
             .ok_or_else(|| anyhow!("corrupt author pubkey in entries table"))?;
         let claimed = peer.get(&(author, svc as u32, instance));
-        let mut from_seq = claimed.map(|(head, _)| head + 1).unwrap_or(0);
+        // The head is the peer's claim, any u64: at the top it is nothing more to send, never an
+        // overflow (a panic in a debug build, and in a release one a wrap to 0 that sent the whole
+        // chain; POLISH_AUDIT, 2026-12-19).
+        let mut from_seq = claimed.map(|(head, _)| head.saturating_add(1)).unwrap_or(0);
         let mut backfill = None;
         // A room chain backfills beneath its floor on the room's lane too (CHAT.md, ruling
         // 6: the full-sync pull walks the archive's whole history down from the reader's
