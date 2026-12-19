@@ -82,6 +82,10 @@ export async function saveFile(name, blob) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/// How long a file being made may go without getting any further before `downloadFile` stops
+/// waiting for it.
+const STALLED_MS = 10 * 60 * 1000;
+
 /// A file the node makes on request - an ePub (epub.rs) - fetched and saved as the page's own files
 /// are (`saveFile`): under the name the node gives it, else `fallback`. A refusal throws with the
 /// node's words, as `api` does. While the node is still making it (`202`), `onPending` hears how
@@ -89,6 +93,10 @@ export async function saveFile(name, blob) {
 /// POSTed as JSON, and posted again on each ask - the node knows the file by what was asked.
 export async function downloadFile(path, fallback, onPending = () => {}, body = null) {
     let res;
+    // A job that stops getting on is given up on, not asked about forever (POLISH_AUDIT,
+    // 2026-12-19): ten minutes without its progress changing, and the wait ends as a failure.
+    let progress = null;
+    let movedAt = Date.now();
     for (;;) {
         res = await fetch(
             path,
@@ -106,6 +114,13 @@ export async function downloadFile(path, fallback, onPending = () => {}, body = 
         if (made.status === 'failed')
             throw new Error(made.error || t('net.didnt-finish', "that didn't finish"));
         onPending(made);
+        const now = JSON.stringify([made.done, made.total, made.status]);
+        if (now !== progress) {
+            progress = now;
+            movedAt = Date.now();
+        } else if (Date.now() - movedAt > STALLED_MS) {
+            throw new Error(t('net.didnt-finish', "that didn't finish"));
+        }
         await new Promise((r) => setTimeout(r, 1500));
     }
     if (!res.ok) {
