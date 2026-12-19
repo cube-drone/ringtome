@@ -1149,11 +1149,11 @@ pub fn branch_of(
     )
 }
 
-/// Fold a group's lanes into its roster. `None` when no valid founding for `group` is held.
 /// How many of a persona's own computers' joins `Admission` follows back to the one that let them
 /// in: each cites an earlier one, so a chain is as long as the computers it has.
 const MAX_DEVICE_HOPS: usize = 16;
 
+/// Fold a group's lanes into its roster. `None` when no valid founding for `group` is held.
 pub fn build(group: GroupId, lanes: &[Lane]) -> Option<Roster> {
     // One lane per device, in device order, so nothing below depends on the order lanes arrived.
     let mut by_device: BTreeMap<Device, &Lane> = BTreeMap::new();

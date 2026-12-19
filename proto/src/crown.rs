@@ -620,8 +620,6 @@ impl Crown {
         self.nodes.get(key).map_or(KeyStatus::Unknown, |n| n.status)
     }
 
-    /// The total authority order: `Less` means `a` is senior to `b`. `None` if either key is not
-    /// a tree member - unknown keys have no rank, which is the point.
     /// The entry hash of the revocation this tree credited against `key`, if any. This is what
     /// lets an enforcer keep the one statement seal-or-nothing would otherwise refuse: a
     /// *self*-retirement's revoke can never sit on its own sealed prefix (a revoke cannot
@@ -633,6 +631,8 @@ impl Crown {
         self.nodes.get(key).and_then(|n| n.revocation)
     }
 
+    /// The total authority order: `Less` means `a` is senior to `b`. `None` if either key is not
+    /// a tree member - unknown keys have no rank, which is the point.
     pub fn compare(&self, a: &Pubkey, b: &Pubkey) -> Option<core::cmp::Ordering> {
         let (na, nb) = (self.nodes.get(a)?, self.nodes.get(b)?);
         Some(na.rank_path.cmp(&nb.rank_path))

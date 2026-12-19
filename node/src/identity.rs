@@ -313,7 +313,6 @@ pub(crate) async fn leaf_agents_root(
     Ok(row.is_some())
 }
 
-/// List the identities owned by an account.
 /// The designated recovery key: the unique Active key on the all-zeros rank path (the
 /// leftmost spine - PROJECT_PLAN, Recovery Flows: "Designating 'the' recovery key"). `None`
 /// when no such key exists; fails closed to `None` if the convention is somehow violated and
@@ -459,6 +458,7 @@ pub async fn recover_password(
     Ok(Recovery::Reset)
 }
 
+/// List the identities owned by an account.
 pub async fn list_for_account(node_db: &Db, account_id: &Uuid) -> Result<Vec<Identity>, AppError> {
     let rows: Vec<(String, i64)> = node_db
         .fetch_all(
@@ -623,7 +623,6 @@ async fn hosted(node_db: &Db) -> Result<std::sync::Arc<Vec<Hosted>>, AppError> {
     Ok(rows)
 }
 
-/// Roots of every identity marked served - the republish loop's worklist.
 /// Every root this node hosts, with the account that owns it - what a background pass needs to
 /// open a persona's store (its signing key, and through it the epoch keys its private records
 /// are sealed to).
@@ -649,6 +648,7 @@ pub async fn leaf_hex_of(node_db: &Db, root_hex: &str) -> Result<Option<String>,
     Ok(hosted(node_db).await?.iter().find(|h| h.root == root_hex).and_then(|h| h.leaf.clone()))
 }
 
+/// Roots of every identity marked served - the republish loop's worklist.
 pub async fn served_roots(node_db: &Db) -> Result<Vec<String>, AppError> {
     Ok(hosted(node_db).await?.iter().filter(|h| h.served).map(|h| h.root.clone()).collect())
 }
@@ -667,14 +667,14 @@ pub(crate) async fn record_served(node_db: &Db, root_pubkey: &str) -> Result<(),
     Ok(())
 }
 
-/// Verify that `account_id` owns the identity `root_pubkey`, uniformly 404ing otherwise (an
-/// existing-but-not-yours identity is indistinguishable from a nonexistent one).
 /// Is this root hosted by ANY account on this node? The /id surface's shelf question -
 /// audience-independent, unlike `require_owned` below, which asks about one account.
 pub async fn is_hosted(node_db: &Db, root_pubkey: &str) -> Result<bool, AppError> {
     is_agented(node_db, root_pubkey).await
 }
 
+/// Verify that `account_id` owns the identity `root_pubkey`, uniformly 404ing otherwise (an
+/// existing-but-not-yours identity is indistinguishable from a nonexistent one).
 pub async fn require_owned(
     node_db: &Db,
     account_id: &Uuid,

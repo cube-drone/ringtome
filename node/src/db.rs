@@ -138,23 +138,6 @@ impl_from_row!(0 A, 1 B, 2 C, 3 D, 4 E, 5 F, 6 G, 7 H, 8 I, 9 J, 10 K, 11 L, 12 
 // ---------------------------------------------------------------------------------------------
 // The handle
 
-/// One open database: the Turso handle plus a shared connection. Cheap to clone. All statements
-/// on one `Db` share one connection; the `fetch_*` helpers always run their statement to
-/// completion before returning - on the SUCCESS and ERROR paths both (the error half was the
-/// 2026-08-24 stale-serve bug) - because an open statement (a half-read RETURNING above all)
-/// blocks further writes on the connection and pins a read snapshot every later read repeats.
-///
-/// **Cancellation, settled (2026-10-02; it was this doc's open hole).** A `fetch_*` future
-/// dropped by a caller timeout or an aborted HTTP handler cannot leave a statement open: on a
-/// local file turso 0.7 runs each statement to completion inside a single poll, so the only
-/// place such a future can be dropped is the wait for `stmt_lock`, before its statement
-/// exists. And a statement that IS dropped mid-stream is reset by turso's own `Drop` - the
-/// read ended, unfinished DML rolled back, a yielded RETURNING committed - leaving the
-/// connection writable and its next read current. Both are pinned on a disk database by
-/// `a_statement_dropped_mid_stream_leaves_the_connection_clean`; timeouts are safe.
-///
-/// The same fact has a cost worth knowing: a statement holds its tokio worker thread for as
-/// long as it runs. A heavy one stalls that thread, not merely this persona.
 /// Statements between volume-triggered WAL truncations (see `Db::execute`). Sized so a
 /// storm's log stays around a megabyte: ~1MB/s of frames was ~250 statements/s.
 const CHECKPOINT_EVERY: u64 = 256;
@@ -222,6 +205,23 @@ pub async fn tally_requests(
     response
 }
 
+/// One open database: the Turso handle plus a shared connection. Cheap to clone. All statements
+/// on one `Db` share one connection; the `fetch_*` helpers always run their statement to
+/// completion before returning - on the SUCCESS and ERROR paths both (the error half was the
+/// 2026-08-24 stale-serve bug) - because an open statement (a half-read RETURNING above all)
+/// blocks further writes on the connection and pins a read snapshot every later read repeats.
+///
+/// **Cancellation, settled (2026-10-02; it was this doc's open hole).** A `fetch_*` future
+/// dropped by a caller timeout or an aborted HTTP handler cannot leave a statement open: on a
+/// local file turso 0.7 runs each statement to completion inside a single poll, so the only
+/// place such a future can be dropped is the wait for `stmt_lock`, before its statement
+/// exists. And a statement that IS dropped mid-stream is reset by turso's own `Drop` - the
+/// read ended, unfinished DML rolled back, a yielded RETURNING committed - leaving the
+/// connection writable and its next read current. Both are pinned on a disk database by
+/// `a_statement_dropped_mid_stream_leaves_the_connection_clean`; timeouts are safe.
+///
+/// The same fact has a cost worth knowing: a statement holds its tokio worker thread for as
+/// long as it runs. A heavy one stalls that thread, not merely this persona.
 #[derive(Clone)]
 pub struct Db {
     /// Kept so the database outlives any moment where no query is in flight.
@@ -1276,11 +1276,6 @@ impl UserDbManager {
         self.create(root_pubkey).await.map(Some)
     }
 
-    /// `get`, where absence is a BUG rather than an answer: the persona is one this node
-    /// hosts (its database was minted at creation) or one we just observed entries from, so
-    /// `None` means something is broken, not that someone is a stranger. Never mints, so the
-    /// worst a misuse can do is fail loudly - which is the whole point of not having one verb
-    /// that both reads and creates.
     /// Every identity with a database on disk - the reaper's corpus. Filesystem truth rather
     /// than any table, because the databases ARE the references being enumerated: a file this
     /// listing misses is a file whose blobs the reaper would wrongly collect.
@@ -1335,6 +1330,11 @@ impl UserDbManager {
         Ok(())
     }
 
+    /// `get`, where absence is a BUG rather than an answer: the persona is one this node
+    /// hosts (its database was minted at creation) or one we just observed entries from, so
+    /// `None` means something is broken, not that someone is a stranger. Never mints, so the
+    /// worst a misuse can do is fail loudly - which is the whole point of not having one verb
+    /// that both reads and creates.
     pub async fn held(&self, root_pubkey: &str) -> Result<Db> {
         self.get(root_pubkey).await?.ok_or_else(|| anyhow!("no database held for {root_pubkey}"))
     }

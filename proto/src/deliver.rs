@@ -469,37 +469,6 @@ pub struct VerifiedClaim {
     pub detail: Option<String>,
 }
 
-/// Verify an envelope end to end, offline: the signature, the delegation from the claimed
-/// root down to the signing leaf, and the evidence that makes the claim checkable.
-///
-/// ## What the authorization path proves, precisely
-///
-/// The path is a chain of `authorize` entries, root first: entry *i* is signed by the key that
-/// entry *i-1* authorized, and the last one authorizes the leaf that signed the envelope. Each
-/// link is one ed25519 verification against the previous link's declared child, so the whole
-/// path reduces to: **the root key signed a statement delegating to a key that (transitively)
-/// delegated to this signer.** Forging it requires the root's private key, at which point the
-/// attacker *is* the identity.
-///
-/// This is deliberately NOT [`crate::crown::Crown::build`], and the difference is worth stating
-/// because the weaker check is the correct one here. `Crown` linearizes each key's whole
-/// identity-public chain from genesis, which is what lets it enforce usurper stamps, rank-path
-/// seniority, forks and revocation ceilings. That requires shipping every intermediate key's
-/// complete chain - key-epoch entries and all - which is kilobytes for a mature persona and
-/// blows the envelope budget that keeps a notice storable inside one private record.
-///
-/// So the gate asks the smaller question it actually needs answered - "may this leaf speak for
-/// this root?" - and a signature chain answers it soundly. What is given up, named:
-///
-/// - **Revocation.** A path cannot show the leaf was not revoked yesterday. Already accepted
-///   doctrine ("verifiable-modulo-revocation" - PROJECT_PLAN, Envelopes carry evidence): a
-///   notification is not an authorization, and the truth surfaces the moment you answer the
-///   door and sync them properly.
-/// - **Seniority and forks.** Nothing here ranks keys against each other or notices
-///   equivocation. A notice never grants anything, so there is nothing for rank to decide.
-///
-/// The cost of being wrong is one row in a bounded, prunable list, which is the whole reason
-/// this trade is available here and nowhere else in the system.
 /// Walk a chain of `authorize` entries from `root` down to `signer`, proving **the root key
 /// signed a statement delegating to a key that (transitively) delegated to this signer** - with
 /// no fetches, from the bytes in hand.
@@ -547,6 +516,37 @@ pub fn walk_auth_path(
     Ok(())
 }
 
+/// Verify an envelope end to end, offline: the signature, the delegation from the claimed
+/// root down to the signing leaf, and the evidence that makes the claim checkable.
+///
+/// ## What the authorization path proves, precisely
+///
+/// The path is a chain of `authorize` entries, root first: entry *i* is signed by the key that
+/// entry *i-1* authorized, and the last one authorizes the leaf that signed the envelope. Each
+/// link is one ed25519 verification against the previous link's declared child, so the whole
+/// path reduces to: **the root key signed a statement delegating to a key that (transitively)
+/// delegated to this signer.** Forging it requires the root's private key, at which point the
+/// attacker *is* the identity.
+///
+/// This is deliberately NOT [`crate::crown::Crown::build`], and the difference is worth stating
+/// because the weaker check is the correct one here. `Crown` linearizes each key's whole
+/// identity-public chain from genesis, which is what lets it enforce usurper stamps, rank-path
+/// seniority, forks and revocation ceilings. That requires shipping every intermediate key's
+/// complete chain - key-epoch entries and all - which is kilobytes for a mature persona and
+/// blows the envelope budget that keeps a notice storable inside one private record.
+///
+/// So the gate asks the smaller question it actually needs answered - "may this leaf speak for
+/// this root?" - and a signature chain answers it soundly. What is given up, named:
+///
+/// - **Revocation.** A path cannot show the leaf was not revoked yesterday. Already accepted
+///   doctrine ("verifiable-modulo-revocation" - PROJECT_PLAN, Envelopes carry evidence): a
+///   notification is not an authorization, and the truth surfaces the moment you answer the
+///   door and sync them properly.
+/// - **Seniority and forks.** Nothing here ranks keys against each other or notices
+///   equivocation. A notice never grants anything, so there is nothing for rank to decide.
+///
+/// The cost of being wrong is one row in a bounded, prunable list, which is the whole reason
+/// this trade is available here and nowhere else in the system.
 pub fn verify_claim(signed: &SignedEnvelope) -> Result<VerifiedClaim, ProtoError> {
     signed.verify()?;
     let envelope = signed.envelope();

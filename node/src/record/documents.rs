@@ -896,14 +896,6 @@ pub async fn save_public_media(
     Ok(doc_id)
 }
 
-/// Publish TEXT to the public lane: the body as a plaintext public blob, a header on POSTS.
-/// The publication act's second half (the first is deciding to - see `publish`), and the
-/// copy-don't-flip crossing itself: this MINTS a new artifact rather than moving one, so
-/// nothing about a private note can become public by a flag going wrong.
-///
-/// `doc_id` and `parents` are the re-publish path: absent, the post is born (public history
-/// of one); present, this is a further version of a post already published, parented on its
-/// current head exactly like an ordinary save.
 /// One end of a thread link: (author root, doc id) - the shape the signed header carries.
 pub type ThreadTarget = ([u8; 32], [u8; 16]);
 /// A reply's two links, resolved: (parent, thread root) - PROJECT_PLAN's Replies's parent-plus-root.
@@ -951,6 +943,14 @@ pub struct PublicText<'a> {
     pub reply: Option<ReplyLinks>,
 }
 
+/// Publish TEXT to the public lane: the body as a plaintext public blob, a header on POSTS.
+/// The publication act's second half (the first is deciding to - see `publish`), and the
+/// copy-don't-flip crossing itself: this MINTS a new artifact rather than moving one, so
+/// nothing about a private note can become public by a flag going wrong.
+///
+/// `doc_id` and `parents` are the re-publish path: absent, the post is born (public history
+/// of one); present, this is a further version of a post already published, parented on its
+/// current head exactly like an ordinary save.
 pub async fn save_public_text(
     db: &Db,
     signer: &SigningKey,
@@ -1277,29 +1277,6 @@ impl PublicDoc {
     }
 }
 
-/// Everything this identity has published, newest first. Keyless: the anonymous face and the
-/// stranger's JSON both read it without an epoch key in sight.
-/// One page of the public shelf, newest first.
-///
-/// KEYSET, not offset: the cursor is the last row you were shown, `(genesis_ms, doc_id)`, and
-/// the page starts strictly after it in the same order the query sorts by. A shelf that grows
-/// at the head while someone reads down it is the ordinary case here - posting is the whole
-/// point of the lane - and an offset would quietly skip a row for every arrival.
-///
-/// Ordered by GENESIS, not by head: a post is dated when it was first said, and editing it is
-/// not saying it again. That is the display rule, and it pays a second time here - the sort key
-/// is now immutable, so a re-publication mid-read can no longer shuffle a row across a page
-/// boundary. The reader still dedupes, which costs nothing and covers the remaining honest
-/// case: a post published while the reader was between pages.
-///
-/// TEXT ONLY: the shelf lists posts, and a post is something written. Published media
-/// documents live in the same lane - baking mints them there so posts can embed them - but
-/// they are ingredients, linked into posts and served as bytes, never listed as posts
-/// themselves (a feed row of raw AVIF bytes rendered as text was the field version of this
-/// mistake). The filter is here, at the query, rather than in each display: this one shelf
-/// feeds the /id posts view, its pager, AND fanout's journaling into readers' feeds - and
-/// filtering in SQL keeps keyset pages full instead of mysteriously short. An unknown future
-/// format is hidden too: better absent than binary shown as text.
 /// Every blob hash this identity's documents reference, both lanes - the reaper's mark for one
 /// held database. Reads the FOLD (`doc_versions`), which the chain keeps for every version
 /// forever, so an author's own history protects its bytes for exactly as long as the rows
@@ -1477,6 +1454,8 @@ pub async fn was_retracted(db: &Db, doc_id: &[u8; 16]) -> Result<bool, AppError>
     Ok(row.is_some())
 }
 
+/// Everything this identity has published, newest first. Keyless: the anonymous face and the
+/// stranger's JSON both read it without an epoch key in sight.
 pub async fn public_docs(
     db: &Db,
     after: Option<(i64, [u8; 16])>,
@@ -1515,6 +1494,27 @@ enum Shelf {
     OpenPosts,
 }
 
+/// One page of the public shelf, newest first.
+///
+/// KEYSET, not offset: the cursor is the last row you were shown, `(genesis_ms, doc_id)`, and
+/// the page starts strictly after it in the same order the query sorts by. A shelf that grows
+/// at the head while someone reads down it is the ordinary case here - posting is the whole
+/// point of the lane - and an offset would quietly skip a row for every arrival.
+///
+/// Ordered by GENESIS, not by head: a post is dated when it was first said, and editing it is
+/// not saying it again. That is the display rule, and it pays a second time here - the sort key
+/// is now immutable, so a re-publication mid-read can no longer shuffle a row across a page
+/// boundary. The reader still dedupes, which costs nothing and covers the remaining honest
+/// case: a post published while the reader was between pages.
+///
+/// TEXT ONLY: the shelf lists posts, and a post is something written. Published media
+/// documents live in the same lane - baking mints them there so posts can embed them - but
+/// they are ingredients, linked into posts and served as bytes, never listed as posts
+/// themselves (a feed row of raw AVIF bytes rendered as text was the field version of this
+/// mistake). The filter is here, at the query, rather than in each display: this one shelf
+/// feeds the /id posts view, its pager, AND fanout's journaling into readers' feeds - and
+/// filtering in SQL keeps keyset pages full instead of mysteriously short. An unknown future
+/// format is hidden too: better absent than binary shown as text.
 async fn shelf(
     db: &Db,
     after: Option<(i64, [u8; 16])>,
@@ -3038,8 +3038,6 @@ fn version_from_row(row: VersionRow) -> Result<([u8; 16], Version), AppError> {
     Ok((doc_id, Version { hash, header, timestamp_ms, author }))
 }
 
-/// Load ONE document's DAG from the persisted fold and thread it - the memoizer's input,
-/// identical to `materialize`'s slice for that doc (same rows, same resolver).
 /// The document as an editor opens it, WITHOUT its history (2026-10-03), when the memo can vouch
 /// for it: one logical head, its true heads memoized (0030). The `Doc` holds only that head's
 /// version, with the true heads beside it - every answer an editor's load asks of a whole `Doc`
@@ -3090,6 +3088,8 @@ pub async fn materialize_current(
     Ok(Some(doc))
 }
 
+/// Load ONE document's DAG from the persisted fold and thread it - the memoizer's input,
+/// identical to `materialize`'s slice for that doc (same rows, same resolver).
 async fn load_doc(db: &Db, doc_id: &[u8; 16]) -> Result<Doc, AppError> {
     let rows: Vec<VersionRow> = db
         .fetch_all(

@@ -596,7 +596,6 @@ pub async fn remove_tag(db: &Db, account_id: &Uuid, tag: &str) -> Result<()> {
     Ok(())
 }
 
-/// Look up an account by (normalized) username.
 /// An account by its id, or None (an API key's owner, auth/keys.rs).
 pub async fn account_by_id(db: &Db, id: &str) -> Result<Option<Account>, AppError> {
     let row: Option<(String, String)> = db
@@ -614,6 +613,7 @@ pub async fn account_by_id(db: &Db, id: &str) -> Result<Option<Account>, AppErro
     }
 }
 
+/// Look up an account by (normalized) username.
 pub async fn account_by_username(db: &Db, username: &str) -> Result<Option<Account>, AppError> {
     let lookup = username.trim().to_ascii_lowercase();
     let row: Option<(String, String)> = db
@@ -664,7 +664,6 @@ pub async fn inherit_device(db: &Db, account_id: &Uuid) -> Result<bool, AppError
     Ok(true)
 }
 
-/// All tags on an account.
 /// The intended administrator arrived (`RINGTOME_ADMIN_PERSONA_ID`): the account that now
 /// hosts that persona is `node_admin`. Called wherever a persona becomes hosted; a no-op
 /// for every other persona, and idempotent for the one.
@@ -706,6 +705,7 @@ pub async fn accounts_tagged(db: &Db, tag: &str) -> Result<Vec<Uuid>, AppError> 
     Ok(rows.into_iter().filter_map(|(id,)| Uuid::parse_str(&id).ok()).collect())
 }
 
+/// All tags on an account.
 pub async fn tags_for(db: &Db, account_id: &Uuid) -> Result<Vec<String>, AppError> {
     let rows: Vec<(String,)> = db
         .fetch_all(

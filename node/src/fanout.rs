@@ -936,8 +936,6 @@ fn as_shared(row: &JournalRow, shared_ms: i64) -> JournalRow {
     JournalRow { published_ms: shared_ms, ..row.clone() }
 }
 
-/// Journal one share whose content arrived late - the delivery the original fold could not
-/// make because the fragment fetch failed the first time (`fragments::drain_wants`).
 /// Every sharer of one document that ANY local reader follows - the union, over readers, of
 /// the per-reader byline ledger (2026-08-15, the multi-origin walk). NOT a sharer index: a row
 /// exists only where journaling delivered through a real follow edge, so this is exactly
@@ -1006,6 +1004,8 @@ pub async fn sharers_of_author(node_db: &crate::db::Db, author_root: &str) -> Re
     Ok(rows.into_iter().map(|(v,)| v).collect())
 }
 
+/// Journal one share whose content arrived late - the delivery the original fold could not
+/// make because the fragment fetch failed the first time (`fragments::drain_wants`).
 pub(crate) async fn journal_late_share(
     state: &AppState,
     sharer_root: &str,

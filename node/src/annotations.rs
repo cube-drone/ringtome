@@ -667,9 +667,6 @@ pub async fn posts_labelled(
     Ok((posts.len() <= cap).then_some(posts))
 }
 
-/// The post an author published from a document of theirs, if any (2026-09-28): their own
-/// `published_from = <doc>` label on one of their own posts (store.rs `PUBLISHED_FROM`). Only the
-/// author's word counts - a label anyone else put on anything never names the author's post.
 /// The emoji reactions others put on a persona's posts, as this node holds them, for their
 /// HorseBucks (bank.rs, 2026-09-29): `(annotator, post doc hex, emoji, noted_ms)`.
 pub async fn emoji_received(
@@ -823,6 +820,9 @@ pub async fn path_of(node_db: &Db, author_hex: &str, doc_hex: &str) -> Result<Op
     Ok(row.map(|(path,)| path))
 }
 
+/// The post an author published from a document of theirs, if any (2026-09-28): their own
+/// `published_from = <doc>` label on one of their own posts (store.rs `PUBLISHED_FROM`). Only the
+/// author's word counts - a label anyone else put on anything never names the author's post.
 pub async fn published_from(
     node_db: &Db,
     author_hex: &str,

@@ -1095,16 +1095,6 @@ pub async fn get_profile(db: &Db) -> Result<Vec<ProfileField>, AppError> {
         .collect())
 }
 
-/// Wipe every materialized view and rebuild it by replaying the entries log, re-validating the
-/// full chain as it goes: strict decode, signature, dense seqs, hash links. Returns the number of
-/// entries replayed. This is the M1 exit demo and the standing proof that the views are caches,
-/// not truth.
-///
-/// The encrypted views (doc versions, private registers/sets) cannot be refolded here - replay
-/// has no epoch keys - so for them rebuild is the *drop* half: clearing the tables and their
-/// watermarks makes the next keyed read (`documents::materialize`, `private::materialize_service`)
-/// refold the whole log. Drop + replay still holds everywhere; the replay is just deferred to
-/// the first reader that can decrypt.
 /// Every service that can feed a view - the argument that means "drop everything".
 pub(crate) fn every_service() -> std::collections::BTreeSet<u32> {
     [
@@ -1242,6 +1232,16 @@ pub(crate) async fn refold_after_eviction(
     Ok(())
 }
 
+/// Wipe every materialized view and rebuild it by replaying the entries log, re-validating the
+/// full chain as it goes: strict decode, signature, dense seqs, hash links. Returns the number of
+/// entries replayed. This is the M1 exit demo and the standing proof that the views are caches,
+/// not truth.
+///
+/// The encrypted views (doc versions, private registers/sets) cannot be refolded here - replay
+/// has no epoch keys - so for them rebuild is the *drop* half: clearing the tables and their
+/// watermarks makes the next keyed read (`documents::materialize`, `private::materialize_service`)
+/// refold the whole log. Drop + replay still holds everywhere; the replay is just deferred to
+/// the first reader that can decrypt.
 pub async fn rebuild_views(db: &Db) -> Result<u64, AppError> {
     drop_views_fed_by(db, &every_service()).await?;
 
@@ -1354,9 +1354,6 @@ async fn build_key_tree(db: &Db, root_hex: &str) -> Result<ringtome_proto::Crown
         .map_err(|e| AppError::Internal(anyhow!("key tree resolution failed: {e}")))
 }
 
-/// Every stored entry of one `(service, entry_type)`, decoded, in `(author, seq)` order - the
-/// read path for chain-scanning consumers (the private-chain machinery reads `key-epoch`,
-/// `authorize`, and `private-record` entries through this).
 /// Services whose whole chain may be read at once, because ceremony bounds them.
 ///
 /// This is a gate, not a hint: `entries_of_type` has no watermark and no limit, so calling it
@@ -1373,6 +1370,9 @@ fn service_reads_whole(service_id: u32) -> bool {
     service_id == service::IDENTITY_PUBLIC || service_id == service::PROFILE_PUBLIC
 }
 
+/// Every stored entry of one `(service, entry_type)`, decoded, in `(author, seq)` order - the
+/// read path for chain-scanning consumers (the private-chain machinery reads `key-epoch`,
+/// `authorize`, and `private-record` entries through this).
 pub async fn entries_of_type(
     db: &Db,
     service_id: u32,
@@ -1566,10 +1566,6 @@ async fn seek_past_watermarks(
     Ok(out)
 }
 
-/// Advance one chain's view watermark, monotonically. The comparison lives inside the upsert's
-/// WHERE clause (the `apply_profile_set` discipline): concurrent catch-ups may interleave
-/// freely, and the row only ever moves forward - a racing fold that finished earlier can never
-/// drag the watermark back.
 /// Pull a view watermark DOWN so entries that arrived beneath it get folded (PROJECT_PLAN's Peeks slice
 /// 5: a backfill under the follow ceiling lands older seqs than the lane has folded, and
 /// "past the watermark" would never see them). The next catch-up re-folds from `below_seq`
@@ -1592,6 +1588,10 @@ pub(crate) async fn lower_watermark(
     Ok(())
 }
 
+/// Advance one chain's view watermark, monotonically. The comparison lives inside the upsert's
+/// WHERE clause (the `apply_profile_set` discipline): concurrent catch-ups may interleave
+/// freely, and the row only ever moves forward - a racing fold that finished earlier can never
+/// drag the watermark back.
 pub(crate) async fn advance_watermark(
     db: &Db,
     author_hex: &str,
@@ -1837,16 +1837,6 @@ pub async fn entries_are_empty(db: &Db) -> Result<bool, AppError> {
 /// How many entries the journal backfill carries in memory at once.
 pub const BACKFILL_BATCH: u32 = 256;
 
-/// One page of stored envelope bytes in `(author, service, seq)` order - the primary key, so
-/// the walk is an index seek - plus the cursor to continue from, or `None` at the end.
-///
-/// Paged since 2026-08-10 (the full-chain audit). Its caller is journal backfill, which runs
-/// when a database is opened beside an empty journal; the whole-log version held every entry
-/// an identity had ever written in memory at once, which is a strange amount of RAM to spend
-/// on a recovery path that only ever streams its input straight back out to a file.
-///
-/// Ephemeral chains are excluded: "the journal never holds inbox cargo" has to be true on
-/// every path, and the backfill is the one that would otherwise quietly re-import it.
 /// How many entries this database holds, every chain together - the This computer tab's count
 /// (plans/SYNC_STATUS.md, piece 5). A walk of the primary key: a page asked for by a person, never
 /// a loop's.
@@ -1994,6 +1984,16 @@ async fn rows_after_cursor<T: crate::db::FromRow>(
 /// `entry_bytes_page`'s select list.
 const BYTES_PAGE_COLS: &str = "author_pubkey, service, instance, seq, bytes";
 
+/// One page of stored envelope bytes in `(author, service, seq)` order - the primary key, so
+/// the walk is an index seek - plus the cursor to continue from, or `None` at the end.
+///
+/// Paged since 2026-08-10 (the full-chain audit). Its caller is journal backfill, which runs
+/// when a database is opened beside an empty journal; the whole-log version held every entry
+/// an identity had ever written in memory at once, which is a strange amount of RAM to spend
+/// on a recovery path that only ever streams its input straight back out to a file.
+///
+/// Ephemeral chains are excluded: "the journal never holds inbox cargo" has to be true on
+/// every path, and the backfill is the one that would otherwise quietly re-import it.
 pub async fn entry_bytes_page(
     db: &Db,
     limit: u32,

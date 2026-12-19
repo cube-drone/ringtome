@@ -1019,24 +1019,6 @@ pub fn verify_fragment(
     })
 }
 
-/// Verify a retraction the same way: the author's own signed `post-retract`, offline, from its
-/// own bytes. The mirror of [`verify_fragment`], because `Gone` is the mirror of `Have` - the
-/// same author speaking about the same document, saying the opposite thing.
-///
-/// The doc-id check carries the same weight as the fragment one, in the darker direction: an
-/// author's retraction of document X must not bury document Y. Without it, one genuine deletion
-/// in hand would let a hostile origin kill any OTHER document by the same author - signed
-/// speech, wrong subject.
-///
-/// What this cannot prove, said plainly because tombstones are forever: that the retraction is
-/// the author's LAST word. It proves "the author retracted this document", which under
-/// retraction finality (*Retraction, edits, and what a node must remember forever*: a tombstone
-/// is final for its doc_id, republishing mints a new one) is the whole question.
-/// Verify one reply proof offline: the entry is a real doc header, signed by a key the
-/// delegation path ties to `replier`, and its own `reply_to` names exactly the parent that
-/// was asked about. Returns the reply's doc id and claimed stamp - both read from INSIDE
-/// the signature, never from the wire's framing. The door's twin of [`verify_retraction`]:
-/// the author serves claims, and every claim proves itself against ITS author.
 /// Verify one annotation proof offline: a real statement on the annotator's own chain,
 /// signed by a key the delegation path ties to them, and TARGETING exactly the post it
 /// arrived with - a relay can withhold a label but never re-target one. Returns the
@@ -1070,6 +1052,11 @@ pub fn verify_annotation(
     Ok(a)
 }
 
+/// Verify one reply proof offline: the entry is a real doc header, signed by a key the
+/// delegation path ties to `replier`, and its own `reply_to` names exactly the parent that
+/// was asked about. Returns the reply's doc id and claimed stamp - both read from INSIDE
+/// the signature, never from the wire's framing. The door's twin of [`verify_retraction`]:
+/// the author serves claims, and every claim proves itself against ITS author.
 pub fn verify_reply(
     replier: [u8; 32],
     parent_author: [u8; 32],
@@ -1101,6 +1088,19 @@ pub fn verify_reply(
     Ok((header.doc_id, entry.timestamp_ms))
 }
 
+/// Verify a retraction the same way: the author's own signed `post-retract`, offline, from its
+/// own bytes. The mirror of [`verify_fragment`], because `Gone` is the mirror of `Have` - the
+/// same author speaking about the same document, saying the opposite thing.
+///
+/// The doc-id check carries the same weight as the fragment one, in the darker direction: an
+/// author's retraction of document X must not bury document Y. Without it, one genuine deletion
+/// in hand would let a hostile origin kill any OTHER document by the same author - signed
+/// speech, wrong subject.
+///
+/// What this cannot prove, said plainly because tombstones are forever: that the retraction is
+/// the author's LAST word. It proves "the author retracted this document", which under
+/// retraction finality (*Retraction, edits, and what a node must remember forever*: a tombstone
+/// is final for its doc_id, republishing mints a new one) is the whole question.
 pub fn verify_retraction(
     author: [u8; 32],
     doc_id: [u8; 16],

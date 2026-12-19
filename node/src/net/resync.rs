@@ -203,6 +203,7 @@ impl ResyncTracker {
 /// One eager-push pass: fingerprint every agented identity that has peers; push a debounced,
 /// quiescent change to all of them. Latency mechanism only - a fully-unreachable peer set gets
 /// one warn and a lazy retry, never a dial every tick.
+///
 /// One pass. `who` is the identity a write nudge named, when it could: a named pass pushes only
 /// that persona, because the other nine hundred and ninety-nine on this node did not write and
 /// scanning them all to discover that is the cost this parameter exists to delete. `None` - a

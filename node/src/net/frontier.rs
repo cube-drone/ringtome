@@ -389,20 +389,17 @@ pub fn persona_fingerprint(rows: &[Held]) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-/// Recompute one persona's public frontiers and store them. Returns whether the persona-level
-/// fingerprint MOVED - the edge, which is the whole reason the table exists.
-///
-/// Edge-triggered rather than level-triggered on purpose: "this differs from what we stored" is
-/// true forever once it is true, and a fan-out driven by it would tell every subscriber on every
-/// pass. "This changed during this pass" is true once. Today the only consumer is a log line;
-/// when subscriptions land, that is where the notify hangs.
-///
-/// Rows for services that no longer have chains are deleted rather than left stale: this table
-/// says what we hold NOW, and a fingerprint nobody deleted is worse than no fingerprint.
 /// The frontier refresh, answering WHICH public services moved (2026-08-28, the quadratic fold): the
 /// fold lane routes each derived-state leg to the service it reads from, so a post does
 /// not rescan the share chain and a share does not re-journal the shelf. Empty means
 /// nothing moved. A service whose chain vanished counts as moved (its fingerprint went).
+///
+/// Edge-triggered rather than level-triggered on purpose: "this differs from what we stored" is
+/// true forever once it is true, and a fan-out driven by it would tell every subscriber on every
+/// pass. "This changed during this pass" is true once.
+///
+/// Rows for services that no longer have chains are deleted rather than left stale: this table
+/// says what we hold NOW, and a fingerprint nobody deleted is worse than no fingerprint.
 pub async fn refresh_moved(state: &AppState, root_hex: &str) -> Result<Vec<u32>> {
     // From the MEMO, never the per-user file: every writer of `entries` notes the tip at
     // write time (Db::memo), so the answer is already in node.db. The sweep reconciles the

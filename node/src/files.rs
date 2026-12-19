@@ -25,10 +25,6 @@ use n0_future::StreamExt;
 
 use crate::record::private::{decrypt_file, encrypt_file, EpochKeys};
 
-/// How the reaper learns what must live: a callback armed after boot that walks the node's own
-/// reference ledgers (held chains' doc_versions, the fragment shelf, the wants ledger) and
-/// returns every hash something still points at. `Err` from the source means the reaper CANNOT
-/// see every reference right now, and the only safe answer is to reap nothing.
 /// The armed reaper: the mark source plus the store handle its tag hygiene needs.
 type ArmedGc = std::sync::Arc<std::sync::OnceLock<(LiveSource, Store)>>;
 /// Recently touched blobs, protected while their referencing rows land.
@@ -149,6 +145,10 @@ impl Drop for Put {
     }
 }
 
+/// How the reaper learns what must live: a callback armed after boot that walks the node's own
+/// reference ledgers (held chains' doc_versions, the fragment shelf, the wants ledger) and
+/// returns every hash something still points at. `Err` from the source means the reaper CANNOT
+/// see every reference right now, and the only safe answer is to reap nothing.
 pub type LiveSource = std::sync::Arc<
     dyn Fn() -> std::pin::Pin<
             Box<dyn std::future::Future<Output = Result<std::collections::HashSet<Hash>>> + Send>,

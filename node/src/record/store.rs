@@ -384,8 +384,6 @@ impl Store {
         Inbox { store: self }
     }
 
-    /// The store's database handle, for publication machinery that reads public heads
-    /// (record::bake) - public-lane reads only through this door.
     /// The device's signing key for this persona - a rollout mints the book with it.
     pub fn signer(&self) -> &ed25519_dalek::SigningKey {
         &self.authorship.signer
@@ -396,6 +394,8 @@ impl Store {
         &self.files
     }
 
+    /// The store's database handle, for publication machinery that reads public heads
+    /// (record::bake) - public-lane reads only through this door.
     pub fn db(&self) -> &Db {
         &self.db
     }
@@ -1275,7 +1275,6 @@ impl Documents<'_> {
             .await
     }
 
-    /// The tombstone roster: every deleted document's id. The filter every list read applies.
     /// The document this persona already made of exactly these uploaded bytes, if it still has
     /// one - with its title (plans/DEDUP.md, _Documents: the same upload, one document_). `None`
     /// where nothing matches, where every match is deleted, or where this node holds no epoch 0
@@ -1295,6 +1294,7 @@ impl Documents<'_> {
         Ok(found.into_iter().find(|(id, _)| !deleted.contains(id)))
     }
 
+    /// The tombstone roster: every deleted document's id. The filter every list read applies.
     pub async fn deleted(&self) -> Result<BTreeSet<[u8; 16]>, AppError> {
         // From the kept doc-meta view when there's a current one (plans/CACHE.md, Stage 6); else
         // the one collection's read - never the whole view for one collection.

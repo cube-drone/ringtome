@@ -825,9 +825,6 @@ fn section_payload(s: &Section, page: &dyn Fn(&[u8; 16]) -> Option<PagePayload>)
     }
 }
 
-/// The union of every page's tags, said in public about the book (capped like a post's
-/// own), plus the notebook as the book's bucket; whatever was said before and is not wanted
-/// now is unsaid.
 /// A page's claimed date (PUBLISH.md's `display_date`), resolved in the asking device's zone, as
 /// every road reads it (crate::publication).
 async fn claimed_date(
@@ -1071,11 +1068,6 @@ pub async fn follow_rename(
     Ok(())
 }
 
-/// Take a book down whole (ruling 10): every page the book names, every update threaded
-/// under it, and the book itself are retracted; each page's note becomes a draft again;
-/// the bucket's book facts forget the id (a tombstone is final for it - the next rollout
-/// mints a fresh book) and the pending plan, if any, is dropped. The fold is drained so the
-/// author's next read is already true - the takedown's own idiom.
 /// What [`take_down`] answers for a notebook with no book out: its own type, so the door can say
 /// so as a 400 without reading the words (STYLE: never sniff error strings; POLISH_AUDIT,
 /// 2026-12-19).
@@ -1090,6 +1082,11 @@ impl std::fmt::Display for NoPublishedBook {
 
 impl std::error::Error for NoPublishedBook {}
 
+/// Take a book down whole (ruling 10): every page the book names, every update threaded
+/// under it, and the book itself are retracted; each page's note becomes a draft again;
+/// the bucket's book facts forget the id (a tombstone is final for it - the next rollout
+/// mints a fresh book) and the pending plan, if any, is dropped. The fold is drained so the
+/// author's next read is already true - the takedown's own idiom.
 pub async fn take_down(
     state: &AppState,
     data: &store::Store,

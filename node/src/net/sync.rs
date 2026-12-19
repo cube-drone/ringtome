@@ -127,18 +127,6 @@ pub struct Ask {
 // suffixed (the pointers are small, and a reader who holds only the tail of your shares would
 // silently mis-fold a retraction whose original share fell off the front).
 
-/// This identity's held ranges, one per stored chain. Private chains appear only when the peer
-/// has proven membership.
-///
-/// **Served from the chain-heads memo** (2026-08-10). This used to `GROUP BY` the whole entries
-/// table with a correlated subquery per group, on a table that grows with the identity's entire
-/// history - and it is one of the hottest reads in the node: both sides of every sync exchange,
-/// the live-cache stream stamp, and `resync::eager_root`, whose tick is one SECOND. Profiling an
-/// idle dev network put 399 of 400 samples inside exactly this query. The memo answers the same
-/// question by primary-key prefix, is fed by every writer at the moment it holds the fact, and
-/// is verified against the log once per persona per process at database open; `frontier::
-/// memo_chains` carries the full "lags but never leads" argument. The scan survives as the
-/// fallback for handles with no memo attached - bare test databases, and `node.db` itself.
 /// A frontier list narrowed to a Hello's scope - empty scope means everything, unchanged.
 fn scoped_frontiers(
     frontiers: Vec<Frontier>,
@@ -175,6 +163,18 @@ fn instance_in_scope(
     }
 }
 
+/// This identity's held ranges, one per stored chain. Private chains appear only when the peer
+/// has proven membership.
+///
+/// **Served from the chain-heads memo** (2026-08-10). This used to `GROUP BY` the whole entries
+/// table with a correlated subquery per group, on a table that grows with the identity's entire
+/// history - and it is one of the hottest reads in the node: both sides of every sync exchange,
+/// the live-cache stream stamp, and `resync::eager_root`, whose tick is one SECOND. Profiling an
+/// idle dev network put 399 of 400 samples inside exactly this query. The memo answers the same
+/// question by primary-key prefix, is fed by every writer at the moment it holds the fact, and
+/// is verified against the log once per persona per process at database open; `frontier::
+/// memo_chains` carries the full "lags but never leads" argument. The scan survives as the
+/// fallback for handles with no memo attached - bare test databases, and `node.db` itself.
 pub async fn local_frontiers(db: &Db, include_private: bool) -> Result<Vec<Frontier>> {
     let rows: Vec<crate::net::frontier::MemoChain> = match (db.memo(), db.root()) {
         (Some(memo), Some(root)) => crate::net::frontier::memo_chains(memo, root).await?,
@@ -293,8 +293,6 @@ async fn send_missing(
     Ok((sent, cut))
 }
 
-/// One chain a peer is behind on: where its ordinary entries resume, plus the fork proof to
-/// put in front of them when there is one.
 /// One chain, whole: `(author, service, instance)` - the key every gate, planner and memo
 /// groups by since the third element (CHAT.md slice 0, 2026-09-18).
 type ChainKey = ([u8; 32], u32, Option<[u8; 16]>);
@@ -302,6 +300,8 @@ type ChainKey = ([u8; 32], u32, Option<[u8; 16]>);
 /// A backfill in flight: `(author_hex, service, instance, lowest, next)`.
 type Backfill = (String, u32, Option<[u8; 16]>, u64, u64);
 
+/// One chain a peer is behind on: where its ordinary entries resume, plus the fork proof to
+/// put in front of them when there is one.
 struct ChainSend {
     author_hex: String,
     service: u32,
@@ -324,6 +324,10 @@ struct ChainSend {
     upto: Option<u64>,
 }
 
+/// The chain a send is draining: author, service, instance, next page's first seq, last seq to
+/// send (`ChainSend::upto`).
+type Draining = (String, u32, Option<[u8; 16]>, u64, Option<u64>);
+
 /// A peer's missing entries, yielded one at a time and read a page at a time - the whole
 /// point being that nothing here ever holds a transfer. At most one page (plus a fork proof)
 /// is resident, whatever the history's size.
@@ -332,10 +336,6 @@ struct ChainSend {
 /// collect them (`missing_for_peer`). Keeping the paging arithmetic in `next` rather than in
 /// each sink is what lets a test of the collector be a test of what the wire does - the
 /// alternative, one loop per sink, is two copies whose seam bugs only one of them proves.
-/// The chain a send is draining: author, service, instance, next page's first seq, last seq to
-/// send (`ChainSend::upto`).
-type Draining = (String, u32, Option<[u8; 16]>, u64, Option<u64>);
-
 pub(crate) struct MissingEntries<'a> {
     db: &'a Db,
     chains: std::vec::IntoIter<ChainSend>,
@@ -617,9 +617,6 @@ async fn missing_plan(
     Ok(plan)
 }
 
-/// One page of a chain's entries from `from_seq` up, as `(seq, bytes)` in seq order. The seq
-/// rides along so the caller advances by what it actually read rather than by a count, which
-/// keeps paging correct over a shallow-held chain whose floor is not zero.
 /// A page of a chain within `[lowest, from_seq]` in DESCENDING seq - the backfill's walk
 /// down from the floor.
 async fn chain_page_down(
@@ -649,6 +646,9 @@ async fn chain_page_down(
     Ok(rows.into_iter().map(|(s, b)| (s as u64, b)).collect())
 }
 
+/// One page of a chain's entries from `from_seq` up, as `(seq, bytes)` in seq order. The seq
+/// rides along so the caller advances by what it actually read rather than by a count, which
+/// keeps paging correct over a shallow-held chain whose floor is not zero.
 async fn chain_page(
     db: &Db,
     author_hex: &str,
@@ -695,24 +695,6 @@ pub(crate) async fn missing_for_peer(
     Ok(out)
 }
 
-/// The validation gate: admit a batch of arrived entries into the store, or reject them.
-///
-/// Identity entries are admitted only if they chain contiguously from what we hold *and* their
-/// author lands in the resolved key tree; content entries additionally require an Active author.
-/// Chains under a revocation ceiling get neither of those paths: they are admitted only as the
-/// exact **sealed prefix** the revocation's anchor pins (`admit_ceilinged_chain`), because a
-/// revoked key is still attacker-held and can sign fresh under-ceiling history at will - the
-/// anchor's hash, not its seq, is what separates grandfathered truth from fabrication.
-/// Rejections are counted, logged, and never stored - a rejected entry simply does not exist as
-/// far as this node's views are concerned.
-///
-/// `peer_proven`: whether the sending peer proved membership. Private-chain entries from an
-/// unproven peer are rejected outright - an honest stranger never sends them (we withheld those
-/// frontiers), so their arrival is either a bug or a probe, and either way the answer is no.
-///
-/// Also the raw-entry journal's replay path (`record::journal::rebuild_from_journal`): the
-/// journal is just what sync would send, written down, so rebuild enters through this same gate
-/// rather than growing a second insert path.
 /// What one gate pass admitted: the counts the exchange log wants, and the one
 /// routing-relevant fact callers act on - whether the persona's own LEDGER chain moved
 /// (a general-private entry stored), so the subscription memo's post-ingest refresh runs
@@ -842,6 +824,24 @@ async fn ingest_whole(
     .map_err(|e| anyhow!("an ingest batch stopped: {e}"))?
 }
 
+/// The validation gate: admit a batch of arrived entries into the store, or reject them.
+///
+/// Identity entries are admitted only if they chain contiguously from what we hold *and* their
+/// author lands in the resolved key tree; content entries additionally require an Active author.
+/// Chains under a revocation ceiling get neither of those paths: they are admitted only as the
+/// exact **sealed prefix** the revocation's anchor pins (`admit_ceilinged_chain`), because a
+/// revoked key is still attacker-held and can sign fresh under-ceiling history at will - the
+/// anchor's hash, not its seq, is what separates grandfathered truth from fabrication.
+/// Rejections are counted, logged, and never stored - a rejected entry simply does not exist as
+/// far as this node's views are concerned.
+///
+/// `peer_proven`: whether the sending peer proved membership. Private-chain entries from an
+/// unproven peer are rejected outright - an honest stranger never sends them (we withheld those
+/// frontiers), so their arrival is either a bug or a probe, and either way the answer is no.
+///
+/// Also the raw-entry journal's replay path (`record::journal::rebuild_from_journal`): the
+/// journal is just what sync would send, written down, so rebuild enters through this same gate
+/// rather than growing a second insert path.
 pub(crate) async fn ingest_batch(
     db: &Db,
     root: [u8; 32],
@@ -2088,11 +2088,6 @@ fn ledger_scope(wanted: &[u32], instances: &[[u8; 16]], ask: Ask) -> String {
     format!("{wanted:?} {rooms:?} {}/{}", ask.ceiling, ask.below)
 }
 
-/// What a peer's Hello says about the build it runs (the version slot, 2026-09-23). A fact,
-/// never a switch: nothing branches on it. It is logged so that the first time two releases
-/// disagree about an exchange, the log says which two - and loudly when the peer is AHEAD,
-/// because that is the one direction where the fix is on this end (the app updates itself,
-/// DESKTOP.md Stage 6). A peer that predates the slot says nothing, and is noted as such.
 /// What a peer's Hello said of its machine, for the machine table (plans/NETWORK.md).
 fn note_peer_name(
     peer_id: &[u8; 32],
@@ -2105,6 +2100,11 @@ fn note_peer_name(
     }
 }
 
+/// What a peer's Hello says about the build it runs (the version slot, 2026-09-23). A fact,
+/// never a switch: nothing branches on it. It is logged so that the first time two releases
+/// disagree about an exchange, the log says which two - and loudly when the peer is AHEAD,
+/// because that is the one direction where the fix is on this end (the app updates itself,
+/// DESKTOP.md Stage 6). A peer that predates the slot says nothing, and is noted as such.
 fn note_peer_version(state: &AppState, peer_id: &[u8; 32], theirs: &str) {
     let ours = state.config.app_version.as_str();
     if let Ok(ep) = iroh::PublicKey::from_bytes(peer_id) {
@@ -3349,7 +3349,6 @@ pub async fn endpoint_serves_any(
     Ok(row.is_some())
 }
 
-/// Known peer endpoint ids for an identity.
 /// The personas one endpoint serves, per the peer ledger - the inverse of `peers_for`,
 /// for a gate that has the dialer in hand and asks who it speaks for (the room lane's
 /// sealed-room door, CHAT.md ruling 4).
@@ -3409,6 +3408,7 @@ pub async fn proven_sibling(node_db: &Db, root_hex: &str, endpoint_id: &str) -> 
         .is_some()
 }
 
+/// Known peer endpoint ids for an identity.
 pub async fn peers_for(node_db: &Db, root_hex: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = node_db
         .fetch_all("SELECT endpoint_id FROM identity_peers WHERE root_pubkey = ?1", (root_hex,))
@@ -3535,10 +3535,6 @@ pub struct PeerSyncResult {
     pub error: Option<String>,
 }
 
-/// Full exchange with the given peers of one identity: dial, sync, mark synced. Per-peer
-/// failures land in the results, never in `Err` - an unreachable peer is a normal day on a p2p
-/// network. Callers choose the peer set (the sync route and eager push: all known peers;
-/// anti-entropy: a random sample).
 /// Ceiling on how long one peer may hold a multi-peer pass hostage. Found 2026-08-21 by red
 /// cascade feeds: this walk is sequential and had no bound, so ONE asker whose handshake
 /// hung (a half-dead connection - QUIC's own idle reaper takes minutes) wedged every push
@@ -3564,6 +3560,10 @@ pub const PEEK_SCOPE: &[u32] = &[
 /// The rest is the mark's job.
 pub(crate) const CONTINUATIONS_PER_WAKE: usize = 8;
 
+/// Full exchange with the given peers of one identity: dial, sync, mark synced. Per-peer
+/// failures land in the results, never in `Err` - an unreachable peer is a normal day on a p2p
+/// network. Callers choose the peer set (the sync route and eager push: all known peers;
+/// anti-entropy: a random sample).
 pub async fn sync_peers(
     state: &AppState,
     root_hex: &str,

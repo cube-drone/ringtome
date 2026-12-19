@@ -549,9 +549,6 @@ async fn author_name(state: &AppState, root: &str) -> String {
 // ---------------------------------------------------------------------------------------------
 // Gathering: a public book
 
-/// A public book as an ePub: its cover, its own pages, then its sections, as the book's JSON orders
-/// them (books.rs `BookPayload`) - every page a public post read as a stranger reads it. A page
-/// taken down, or sealed for trusted readers, is left out; a book for trusted readers is refused.
 /// The key a sealed post opens with for whoever is reading (Curtis, 2026-10-09: a trusted-only book is
 /// its trusted readers' ePub too): a persona on the session the seal admits, and that persona's key -
 /// the book reader's own door (idface.rs `trusted_viewer`, `key_for`). `None` for anyone else.
@@ -569,6 +566,9 @@ async fn reader_key(
     Ok(crate::idface::key_for(state, root, doc, &viewer, None).await)
 }
 
+/// A public book as an ePub: its cover, its own pages, then its sections, as the book's JSON orders
+/// them (books.rs `BookPayload`) - every page a public post read as a stranger reads it. A page
+/// taken down, or sealed for trusted readers, is left out; a book for trusted readers is refused.
 async fn public_book(
     state: &AppState,
     session: &Option<Session>,
@@ -977,10 +977,10 @@ fn stylesheet() -> String {
     )
 }
 
-/// Make the book's files: every picture fetched and converted, every chapter rendered.
 /// A book's files, and which of its pictures is its cover.
 type Made = (Vec<(String, Vec<u8>, &'static str)>, Option<String>);
 
+/// Make the book's files: every picture fetched and converted, every chapter rendered.
 async fn make(
     state: &AppState,
     data: Option<&crate::record::store::Store>,

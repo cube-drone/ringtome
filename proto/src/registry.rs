@@ -2449,9 +2449,6 @@ mod tests {
         assert_eq!(PrivateRecord::decode(&pr.encode().unwrap()).unwrap(), pr);
     }
 
-    /// The realized reserved key: refs round-trip, empty stays absent on the wire (byte-equal
-    /// to a pre-refs encoding), and the cap refuses at BOTH doors - an encoder cannot mint an
-    /// over-count header and a decoder refuses one minted by other code.
     /// PROJECT_PLAN's Replies slice 1: the thread links ride the header, round-trip, are wire-absent
     /// for a non-reply (pre-reply readers and entries agree byte for byte), and a root
     /// claim without a parent is not a shape this codec carries - either way round.
@@ -2512,6 +2509,9 @@ mod tests {
         assert_eq!(orphan.encode(), Err(ProtoError::BadEntry("a thread root without a parent")));
     }
 
+    /// The realized reserved key: refs round-trip, empty stays absent on the wire (byte-equal
+    /// to a pre-refs encoding), and the cap refuses at BOTH doors - an encoder cannot mint an
+    /// over-count header and a decoder refuses one minted by other code.
     #[test]
     fn doc_header_refs_round_trip_and_cap() {
         let base = DocHeaderPlain {

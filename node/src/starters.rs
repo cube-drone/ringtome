@@ -93,13 +93,13 @@ pub fn configured(env: Option<&str>, prod: bool, local_test: bool) -> Result<Vec
     }
 }
 
-/// Give a newborn persona its starters: the three dials on each (never the persona itself), folded at
-/// once so the follow and its public statement are in place before the first feed, then each fetched
-/// through its hints, detached - a starter's node being slow or dark never delays a sign-up.
 /// The contact-register key that marks a follow as the node's own doing - a starter's or a group's
 /// (groups.rs) - rather than the person's: `starter` or `group`.
 pub const AUTO_KEY: &str = "auto";
 
+/// Give a newborn persona its starters: the three dials on each (never the persona itself), folded at
+/// once so the follow and its public statement are in place before the first feed, then each fetched
+/// through its hints, detached - a starter's node being slow or dark never delays a sign-up.
 pub async fn seed(state: &AppState, data: &Store, root_hex: &str) {
     // The built-in (or environment's) starters, then the operator's own list - which wins for a
     // person on both, its dials being this node's word (2026-10-02).

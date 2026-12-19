@@ -524,9 +524,6 @@ fn classify(target: &str, root_hex: &str, out: &mut Vec<MediaRef>) {
     // only vouch for what we can bake, and rewriting what we don't understand helps nobody.
 }
 
-/// The published body with each baked target swapped for its public twin. Plain substring
-/// replacement is correct here because every `from` came out of the parser as a full target
-/// string - we are replacing exactly what the grammar said the target was.
 /// Links to documents, made fit for the public (PROJECT_PLAN's "`/ringtome/` replaces `/home`, `/in`
 /// and `/id`", slice 3, 2026-09-28). Two passes over the words, both on link targets only:
 ///
@@ -568,6 +565,9 @@ pub fn public_links(body: &str, author_hex: &str) -> String {
         .into_owned()
 }
 
+/// The published body with each baked target swapped for its public twin. Plain substring
+/// replacement is correct here because every `from` came out of the parser as a full target
+/// string - we are replacing exactly what the grammar said the target was.
 pub fn rewrite(body: &str, swaps: &[(String, String)]) -> String {
     let mut out = body.to_string();
     for (from, to) in swaps {
@@ -599,8 +599,6 @@ pub fn drop_embeds(words: &str, targets: &[String]) -> String {
     out.trim().to_string()
 }
 
-/// The public URL a baked media doc is embedded as: the anonymous identity-rooted path, with
-/// a decorative filename so the renderer's media-kind sniff has an extension to read.
 /// The public media twins a PUBLISHED body embeds - `/id/<author>/docs/<twin>/body[/...]`
 /// targets naming that author - as `(target, twin)`, once each, for the copy door
 /// (PROJECT_PLAN's Copying a post): each becomes the copier's own media document, and the
@@ -633,6 +631,8 @@ pub fn spelled_loop(target: &str) -> bool {
     !ext.is_empty() && ext.bytes().all(|b| b.is_ascii_alphanumeric()) && stem.ends_with("-loop")
 }
 
+/// The public URL a baked media doc is embedded as: the anonymous identity-rooted path, with
+/// a decorative filename so the renderer's media-kind sniff has an extension to read.
 pub fn public_media_target(
     root_hex: &str,
     public_doc: &[u8; 16],

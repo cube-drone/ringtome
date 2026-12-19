@@ -191,8 +191,6 @@ fn next_noted() -> i64 {
     }
 }
 
-/// Every lane held for a group, decoded. An entry that doesn't decode is left out, as a chain
-/// would leave out an entry that doesn't verify - its lane then ends there for the fold.
 /// One memo row: `(persona, device, seq, hash, entry type, body)`.
 type LaneRow = (String, Vec<u8>, i64, Vec<u8>, i64, Vec<u8>);
 
@@ -217,6 +215,8 @@ fn lane_body(entry_type: i64, body: &[u8]) -> Option<GroupEntry> {
     }
 }
 
+/// Every lane held for a group, decoded. An entry that doesn't decode is left out, as a chain
+/// would leave out an entry that doesn't verify - its lane then ends there for the fold.
 async fn lanes_of(state: &AppState, group: &GroupId) -> Result<Vec<Lane>> {
     let rows: Vec<LaneRow> = state
         .node_db
@@ -3611,8 +3611,6 @@ struct InviteRequest {
     invitee: String,
 }
 
-/// POST `.../groups/{group}/invites` - an owner invites a persona. The answer is what the
-/// invitee's node needs to join: the group, the invite, who to pull first and where.
 /// The sign-up group's door (groups.rs; Curtis, 2026-10-20): `owner`, an owner hosted here,
 /// invites `newcomer`, a persona just made here, and the newcomer takes the invite up - the same
 /// two entries any invite and join are, both written by this node, which holds both keys. Signing
@@ -3649,6 +3647,8 @@ pub async fn enter_newcomer(
     Ok(())
 }
 
+/// POST `.../groups/{group}/invites` - an owner invites a persona. The answer is what the
+/// invitee's node needs to join: the group, the invite, who to pull first and where.
 async fn invite_handler(
     session: Session,
     State(state): State<AppState>,
@@ -6157,8 +6157,6 @@ async fn pin_handler(
     Ok(Json(serde_json::json!({ "group": hex::encode(group), "pinned": pin })))
 }
 
-/// GET `.../groups/{group}/posts` - the group's page: its posts, newest first, each at its
-/// newest version, hidden ones marked (an owner sees them; the app decides how).
 /// GET `.../groups/{group}/posts/{doc}/replies` - one level of a group post's thread, for its
 /// members: the public thread's answer (idface.rs `id_post_replies`), off the one replies memo's
 /// rows for this group, in the order asked for. A post with comments off has none to show.
@@ -6213,6 +6211,8 @@ async fn replies_handler(
     })))
 }
 
+/// GET `.../groups/{group}/posts` - the group's page: its posts, newest first, each at its
+/// newest version, hidden ones marked (an owner sees them; the app decides how).
 async fn posts_handler(
     session: Session,
     State(state): State<AppState>,
@@ -6662,7 +6662,6 @@ async fn face_of(state: &AppState, group: &str) -> Result<(GroupId, Folded), App
     Ok((group, folded))
 }
 
-/// GET `/api/groups/{group}/face` - the group's name, picture, banner and description, to anyone.
 /// GET `/api/groups/{group}/public` - a public group's open page (plans/PUBLIC_GROUPS.md, ruling
 /// 6), to anyone, signed in or not: its face, its members and owners with their names, and its
 /// public posts, newest claimed first - as this node holds them. A private group, or one this node
@@ -6914,6 +6913,7 @@ async fn follow_state_handler(
     })))
 }
 
+/// GET `/api/groups/{group}/face` - the group's name, picture, banner and description, to anyone.
 async fn face_handler(State(state): State<AppState>, Path(group): Path<String>) -> Answer {
     let (group, (roster, _)) = face_of(&state, &group).await?;
     Ok(Json(serde_json::json!({
@@ -7005,8 +7005,6 @@ mod tests {
         }
     }
 
-    /// Two by reliability, then the one least lately tried - a never-tried machine first - and a
-    /// dark one only when nothing else is left (plans/NETWORK.md, ruling 4).
     /// A no thanks clears the invites before it, and a later invite stands (2026-10-19).
     #[test]
     fn no_thanks_clears_the_invites_before_it() {
@@ -7018,6 +7016,8 @@ mod tests {
         assert!(!turned_down(&declined, "other", Some(1)), "another group's is untouched");
     }
 
+    /// Two by reliability, then the one least lately tried - a never-tried machine first - and a
+    /// dark one only when nothing else is left (plans/NETWORK.md, ruling 4).
     #[test]
     fn gossip_prefers_the_reliable_and_keeps_a_slot_for_the_rest() {
         let picked = pick_partners(

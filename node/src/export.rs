@@ -880,10 +880,10 @@ enum MetaValue {
     Many(Vec<String>),
 }
 
-/// A note's files, at `at` (its folder and stem): every rendering its format has (ruling 1).
 /// One rendering of a document: its path in the zip, and its bytes.
 type Rendering = (String, Vec<u8>);
 
+/// A note's files, at `at` (its folder and stem): every rendering its format has (ruling 1).
 fn render(at: &str, meta: &Meta, body: &[u8]) -> Vec<Rendering> {
     let text = || String::from_utf8_lossy(body).into_owned();
     match meta.format {

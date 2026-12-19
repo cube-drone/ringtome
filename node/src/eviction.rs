@@ -123,9 +123,6 @@ pub async fn evict_pass_with_grace_and_expiry(
     Ok(())
 }
 
-/// The mechanics for one mirror: files first (the authoritative act), then every trace -
-/// each through its table's owner, best-effort in a fixed order so a partial failure leaves
-/// only forgettable residue for the next beat.
 /// The peeks' own retirement (PROJECT_PLAN's Peeks, ruling 6): a peek nobody has looked at for the expiry
 /// goes, and when every peek together exceeds the node-wide budget the least recently
 /// looked at go until it fits. Both ignore the mtime grace - the look is the rest clock a
@@ -168,6 +165,9 @@ async fn expire_peeks(state: &AppState, now: i64, expiry_ms: i64) -> Result<()> 
     Ok(())
 }
 
+/// The mechanics for one mirror: files first (the authoritative act), then every trace -
+/// each through its table's owner, best-effort in a fixed order so a partial failure leaves
+/// only forgettable residue for the next beat.
 pub(crate) async fn evict_one(state: &AppState, root: &str) -> Result<()> {
     state.user_dbs.evict_mirror(root).await?;
     crate::fragments::forget_peek(&state.node_db, root).await?;

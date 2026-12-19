@@ -100,8 +100,6 @@ pub(crate) async fn hosted_here(state: &AppState, root_hex: &str) -> Result<bool
     crate::identity::is_hosted(&state.node_db, root_hex).await
 }
 
-/// The public profile straight off the identity's own db - the public lane, no account in
-/// the question. Absent fields render as absent; a profile-less persona is still a page.
 /// A public blob's bytes, by hash - kept in RAM (plans/CACHE.md, Stage 7). Content-addressed, so a
 /// kept copy is never stale; a taken-down post never reaches here, because the facts that name its
 /// hash are read first and say it's gone. Thumbnails, pictures and posts' words: what a page, a
@@ -139,6 +137,8 @@ pub(crate) async fn public_blob(
 /// The largest public blob `public_blob` keeps.
 const KEPT_BLOB_MAX: usize = 4 * 1024 * 1024;
 
+/// The public profile straight off the identity's own db - the public lane, no account in
+/// the question. Absent fields render as absent; a profile-less persona is still a page.
 pub(crate) async fn public_profile(
     state: &AppState,
     root_hex: &str,
@@ -810,12 +810,6 @@ fn foreign_revalidate_ms() -> i64 {
     }
 }
 
-/// Record a successful foreign fetch - ON DISK (amended 2026-08-02 from an in-memory map):
-/// once an identity's own nodes go permanently dark, it survives exactly in the nodes that
-/// fetched it and their memory of having done so; a fleet of friendly nodes rebooting must
-/// not orphan chains they still hold. Durable KNOWLEDGE, still member-scoped SERVING - this
-/// table never touches the identities table (the anonymous shelf) or identity_peers (the
-/// background sync worklist): a fetch is remembered, never promoted to fronting.
 /// A via hint interpreted as an identity leaf: if a fresh serving record exists under this
 /// key AND names the root we are fetching, the record's endpoint is the dial target -
 /// authenticated by the leaf's own signature, with the root binding checked so a leaf via
@@ -840,6 +834,13 @@ pub(crate) async fn leaf_via_to_endpoint(
     }
 }
 
+/// Record a successful foreign fetch - ON DISK (amended 2026-08-02 from an in-memory map):
+/// once an identity's own nodes go permanently dark, it survives exactly in the nodes that
+/// fetched it and their memory of having done so; a fleet of friendly nodes rebooting must
+/// not orphan chains they still hold. Durable KNOWLEDGE, still member-scoped SERVING - this
+/// table never touches the identities table (the anonymous shelf) or identity_peers (the
+/// background sync worklist): a fetch is remembered, never promoted to fronting.
+///
 /// `via` is `None` for a fetch the crowd answered (plans/CROWD.md, ruling 4): fresh, but with
 /// no new word on where the persona's own machinery answers, so `last_via` keeps the last one.
 /// `by_author` says the persona's own machinery answered, which puts the author's next turn at
@@ -881,7 +882,6 @@ pub async fn forget_foreign_fetch(node_db: &crate::db::Db, root_hex: &str) -> Re
     Ok(())
 }
 
-/// The fetch memory for a root: (fetched_at_ms, the endpoint key that last answered).
 /// Every foreign root this node has fetched and still carries. The other half of "personas we
 /// hold" - deliberately NOT in the identities table (that is what keeps the anonymous face
 /// tombstoning them), so the frontier sweep has to ask both.
@@ -932,6 +932,7 @@ pub(crate) async fn recent_answerers(state: &AppState, since_ms: i64) -> Vec<Str
     rows.into_iter().map(|(e,)| e).collect()
 }
 
+/// The fetch memory for a root: (fetched_at_ms, the endpoint key that last answered).
 pub(crate) async fn foreign_fetch_row(
     state: &AppState,
     root_hex: &str,
@@ -1941,6 +1942,10 @@ pub struct DirectoryRow {
     pub hosted: bool,
 }
 
+/// this surface to zero `user_dbs.get` calls simply by counting).
+/// Directory rows served per request - see the cap comment in `directory` for the reasoning.
+const DIRECTORY_CAP: usize = 200;
+
 /// GET `/api/directory` - the personas this node KNOWS, for its members: a proto-discovery
 /// surface, and the first place anywhere that ENUMERATES identities, which is why its rules
 /// are consent lines rather than reach:
@@ -1957,10 +1962,6 @@ pub struct DirectoryRow {
 ///     this list must not be a way to notice one.
 ///
 /// Bylines come from the cache - one query, no database per face (the conventions test pins
-/// this surface to zero `user_dbs.get` calls simply by counting).
-/// Directory rows served per request - see the cap comment in `directory` for the reasoning.
-const DIRECTORY_CAP: usize = 200;
-
 pub async fn directory(
     _session: Session,
     State(state): State<AppState>,
@@ -2004,11 +2005,6 @@ pub async fn directory(
     Ok(axum::Json(rows))
 }
 
-/// GET `/id/{seg}/docs/{doc}/body` and `/thumb` - a public document's bytes, anonymously.
-/// The lane check is the whole gate: `public_head` answers only for POSTS-lane documents, so
-/// a private doc_id asked through this door is a 404, never a leak. Bytes are served with
-/// the stored format's own Content-Type, nosniff, and ETag revalidation (the blob hash:
-/// a different avatar is a different document).
 /// `?via=<root>` on the body doors (2026-09-08): where to ask for a post this node does
 /// not hold - the sharer whose shelf listed it, as a share card knows. Without a hint the
 /// author's own nodes are asked.
@@ -2421,6 +2417,11 @@ pub(crate) async fn public_doc_bytes(
 pub const SEALED_TITLE_HEADER: axum::http::HeaderName =
     axum::http::HeaderName::from_static("x-post-title-hex");
 
+/// GET `/id/{seg}/docs/{doc}/body` and `/thumb` - a public document's bytes, anonymously.
+/// The lane check is the whole gate: `public_head` answers only for POSTS-lane documents, so
+/// a private doc_id asked through this door is a 404, never a leak. Bytes are served with
+/// the stored format's own Content-Type, nosniff, and ETag revalidation (the blob hash:
+/// a different avatar is a different document).
 pub async fn public_body_route(
     State(state): State<AppState>,
     session: Option<Session>,
@@ -2462,12 +2463,6 @@ pub async fn public_thumb_route(
     public_doc_bytes(&state, &session, &seg, &doc_hex, true, inm, None).await
 }
 
-/// GET `/api/id/{root}/profile` - the JSON face. Anonymous callers get the shelf rule (hosted
-/// -> the public profile; not carried -> 404: only what the HTML face already shows the whole
-/// web). A MEMBER asking about an off-shelf root triggers fetch-and-serve: a demand edge in
-/// miniature - funnel 2 with a named human - synced at request time, cached with a TTL,
-/// ephemeral by design (the anonymous shelf grows only through durable demand; a fetch here
-/// never touches the identities table, so the HTML face still tombstones this root).
 /// How many posts a page of the public shelf carries. The profile's first page and the
 /// "further back" pages are the same size, so the reader's scroll is even.
 pub const POSTS_PAGE: i64 = 20;
@@ -2982,11 +2977,6 @@ pub(crate) async fn trusted_viewer(
     Ok(None)
 }
 
-/// The feed's sealed-post rule, on the shelf (Curtis, 2026-09-05: a trusted-only post from
-/// someone who does not trust you "I shouldn't see ... we just hide that"): drop every
-/// trusted-only post unless the viewer is the author or the author publishes trust for
-/// them. Checked against the author's own published edges as this node holds them; fails
-/// closed when it holds none.
 /// The newest `want` posts past `after` that this viewer may read: [`hide_sealed`] judged a page
 /// at a time, reading on until `want` are kept or the shelf ends. Which sealed posts a viewer
 /// sees can't be said in SQL, and a page cut short by them came back short - with a whole page
@@ -3019,6 +3009,11 @@ async fn readable_posts(
     kept
 }
 
+/// The feed's sealed-post rule, on the shelf (Curtis, 2026-09-05: a trusted-only post from
+/// someone who does not trust you "I shouldn't see ... we just hide that"): drop every
+/// trusted-only post unless the viewer is the author or the author publishes trust for
+/// them. Checked against the author's own published edges as this node holds them; fails
+/// closed when it holds none.
 async fn hide_sealed(
     state: &AppState,
     session: &Option<Session>,
@@ -3083,12 +3078,6 @@ fn hex_fixed_root(hex_str: &str) -> Result<[u8; 32], ()> {
     hex::decode(hex_str).ok().and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok()).ok_or(())
 }
 
-/// GET `/api/id/{root}/posts` - further back down someone's public shelf.
-///
-/// The shelf rule, same as the profile's: anonymous callers get personas this node HOSTS, and
-/// nothing else. A member may page a foreign persona too, but only one this node has already
-/// reached - paging is a continuation of a visit, so it reads what an earlier fetch brought
-/// home rather than reaching across the network again per page turn.
 /// The shelf rule, shared by the paged and single-post reads: anonymous callers get personas
 /// this node HOSTS, and nothing else. A member may also read a foreign persona this node has
 /// already reached - a visit's continuation, never a fresh reach - and a SPECULATIVELY held
@@ -3347,6 +3336,12 @@ async fn whole_shelf(state: &AppState, root_hex: &str) -> Vec<crate::record::doc
     all.into_iter().filter(|p| p.part_of.is_none()).collect()
 }
 
+/// GET `/api/id/{root}/posts` - further back down someone's public shelf.
+///
+/// The shelf rule, same as the profile's: anonymous callers get personas this node HOSTS, and
+/// nothing else. A member may page a foreign persona too, but only one this node has already
+/// reached - paging is a continuation of a visit, so it reads what an earlier fetch brought
+/// home rather than reaching across the network again per page turn.
 pub async fn id_posts(
     session: Option<Session>,
     State(state): State<AppState>,
@@ -3806,9 +3801,6 @@ pub async fn id_from(
     }
 }
 
-/// GET `/api/id/{root}/posts/{doc}` - one post, by id: the permalink's read (2026-08-25).
-/// The same shelf rule as the page, and the same honest 404 for never-was, private, and
-/// taken-down alike - a post that is not on the public shelf is not a post here.
 /// GET `/api/id/{seg}/posts/{book}/excerpts?q=` - the pages of a found book whose words the search
 /// says (Curtis, 2026-10-10): the reader cuts its excerpts from them, as it does from a found post's
 /// own words. At most three pages, and how many in all; a sealed book or page shows none.
@@ -3928,6 +3920,9 @@ pub async fn id_post_versions(
     Ok(axum::Json(serde_json::json!({ "versions": out })))
 }
 
+/// GET `/api/id/{root}/posts/{doc}` - one post, by id: the permalink's read (2026-08-25).
+/// The same shelf rule as the page, and the same honest 404 for never-was, private, and
+/// taken-down alike - a post that is not on the public shelf is not a post here.
 pub async fn id_post(
     session: Option<Session>,
     State(state): State<AppState>,
@@ -4382,6 +4377,12 @@ pub struct RepliesQuery {
     pub as_root: Option<String>,
 }
 
+/// GET `/api/id/{root}/profile` - the JSON face. Anonymous callers get the shelf rule (hosted
+/// -> the public profile; not carried -> 404: only what the HTML face already shows the whole
+/// web). A MEMBER asking about an off-shelf root triggers fetch-and-serve: a demand edge in
+/// miniature - funnel 2 with a named human - synced at request time, cached with a TTL,
+/// ephemeral by design (the anonymous shelf grows only through durable demand; a fetch here
+/// never touches the identities table, so the HTML face still tombstones this root).
 pub async fn id_profile(
     session: Option<Session>,
     State(state): State<AppState>,

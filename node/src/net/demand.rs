@@ -76,13 +76,6 @@ pub async fn prune_quiet_askers(node_db: &Db, now: i64) -> Result<u64> {
         .context("pruning quiet demand rows")
 }
 
-/// The `limit` most-recently-asking nodes for this persona - the fan-out address list.
-///
-/// Most-recent-first under a cap is a free round-robin, not a fixed clique: a node that got
-/// the push stays fresh, stops dialing, and its row ages DOWN this ordering, while a node
-/// past the cap goes stale, pulls on its own wake pass, and the pull re-stamps it back to
-/// the top. Successive moves sweep the whole asker set with no rotation bookkeeping - the
-/// ordering key advances BECAUSE delivery succeeded, on the other side of the wire.
 /// Every node that asked about any persona here since `since_ms` - one of the census's sources of
 /// "nodes this one has talked to lately" (census.rs, 2026-09-29). Freshest first.
 pub async fn recent_askers(node_db: &Db, since_ms: i64) -> Result<Vec<String>> {
@@ -139,6 +132,13 @@ pub async fn most_asked(node_db: &Db, limit: i64) -> Result<Vec<String>> {
     Ok(rows.into_iter().map(|(r,)| r).collect())
 }
 
+/// The `limit` most-recently-asking nodes for this persona - the fan-out address list.
+///
+/// Most-recent-first under a cap is a free round-robin, not a fixed clique: a node that got
+/// the push stays fresh, stops dialing, and its row ages DOWN this ordering, while a node
+/// past the cap goes stale, pulls on its own wake pass, and the pull re-stamps it back to
+/// the top. Successive moves sweep the whole asker set with no rotation bookkeeping - the
+/// ordering key advances BECAUSE delivery succeeded, on the other side of the wire.
 pub async fn askers_of(node_db: &Db, root_hex: &str, limit: i64) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = node_db
         .fetch_all(

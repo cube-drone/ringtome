@@ -1080,7 +1080,6 @@ struct RoomItem {
     standing: bool,
 }
 
-/// The rooms this persona entered by link and has not left: `(author_hex, doc_hex)`.
 /// The `rooms` register's rows, split by standing (Curtis, 2026-09-19): a room entered and
 /// still in (`joined_ms`), and a room left (`left_ms`) - kept on the register rather than
 /// dropped, so the column can list what was left beneath what is active, and a look at a
@@ -1111,6 +1110,7 @@ async fn rooms_by_standing(
     Ok((joined, left))
 }
 
+/// The rooms this persona entered by link and has not left: `(author_hex, doc_hex)`.
 async fn joined_rooms(data: &store::Store) -> Result<Vec<(String, String)>, AppError> {
     Ok(rooms_by_standing(data).await?.0)
 }
@@ -2215,8 +2215,6 @@ async fn serve_room_live(
     Ok(())
 }
 
-/// The room's door, for the message doors: admitted or refused with the same words the
-/// enter door uses.
 /// The seal's question at a ROOM's door, asked honestly (Curtis, 2026-09-20, having opened a
 /// chat the other side never heard about): away from the author's node the audience is
 /// unknowable, so a local "no" may only mean "this computer has not asked yet" - and for a
@@ -2238,6 +2236,8 @@ async fn room_seal_admits(
     crate::idface::key_for(state, author, doc_id, root, via).await.is_some()
 }
 
+/// The room's door, for the message doors: admitted or refused with the same words the
+/// enter door uses.
 async fn room_admits(
     state: &AppState,
     root: &str,
@@ -3385,27 +3385,6 @@ pub(crate) struct NotificationItem {
     pub(crate) claimed_name: Option<String>,
 }
 
-/// GET `/api/identity/{root}/notifications` - one list, two sources.
-///
-/// **Derived** rows come from the node's `notifications` memo: things people the reader
-/// already syncs did, folded locally. **Delivered** rows come from the reader's own inbox
-/// chains: envelopes handed to one of their nodes by someone they do *not* sync. The reader
-/// should not have to care which path a fact took, so both render in one stream ordered by
-/// time (PROJECT_PLAN, Arrival and Attention).
-///
-/// **Delivered rows get no byline, deliberately.** An unadmitted stranger renders as derived
-/// identity only - identicon and speakable words computed from their root - because claimed
-/// identity costs a sync and you pay it only for people you have answered. That is one rule
-/// serving two purposes: it bounds fan-out, and it stops a stranger putting a chosen name and
-/// picture in front of you. Answering the door (following them) converts them to the derived
-/// path, and the byline arrives with the relationship - including for a notice that arrived
-/// *before* you answered, which [`undelivered_twice`] is what makes true.
-///
-/// Seen-state is a single watermark register (`notifications_seen/watermark`, a PUT to the
-/// existing private KV surface): rows newer than it are unseen, and "mark read" is one write
-/// that travels to every device. Per-row seen granularity waits for a kind that needs it.
-/// The watermark is the persona's, so the stamps it is held against are too: a derived row
-/// is stamped when the PERSONA first heard of it, not this computer ([`persona_stamp`]).
 /// GET `/api/identity/{root}/push` - the key a browser subscribes against (webpush.rs), and the
 /// endpoints this persona is already pushed to, so a browser can tell whether it is one of them.
 async fn push_key_handler(
@@ -3473,6 +3452,27 @@ async fn push_forget_handler(
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
+/// GET `/api/identity/{root}/notifications` - one list, two sources.
+///
+/// **Derived** rows come from the node's `notifications` memo: things people the reader
+/// already syncs did, folded locally. **Delivered** rows come from the reader's own inbox
+/// chains: envelopes handed to one of their nodes by someone they do *not* sync. The reader
+/// should not have to care which path a fact took, so both render in one stream ordered by
+/// time (PROJECT_PLAN, Arrival and Attention).
+///
+/// **Delivered rows get no byline, deliberately.** An unadmitted stranger renders as derived
+/// identity only - identicon and speakable words computed from their root - because claimed
+/// identity costs a sync and you pay it only for people you have answered. That is one rule
+/// serving two purposes: it bounds fan-out, and it stops a stranger putting a chosen name and
+/// picture in front of you. Answering the door (following them) converts them to the derived
+/// path, and the byline arrives with the relationship - including for a notice that arrived
+/// *before* you answered, which [`undelivered_twice`] is what makes true.
+///
+/// Seen-state is a single watermark register (`notifications_seen/watermark`, a PUT to the
+/// existing private KV surface): rows newer than it are unseen, and "mark read" is one write
+/// that travels to every device. Per-row seen granularity waits for a kind that needs it.
+/// The watermark is the persona's, so the stamps it is held against are too: a derived row
+/// is stamped when the PERSONA first heard of it, not this computer ([`persona_stamp`]).
 async fn notifications_handler(
     session: Session,
     State(state): State<AppState>,
@@ -3556,9 +3556,6 @@ async fn notifications_handler(
     Ok(Json(serde_json::json!({ "items": items, "watermark": watermark })))
 }
 
-/// How many of the bell's rows the reader has not seen - the dock badge's number
-/// (2026-08-28), computed from exactly the rows the bell would show, so the badge and the
-/// bell can never disagree.
 /// The chat badge's number (Curtis, 2026-09-19): every message said by somebody else in a
 /// room this persona is in - their own, or entered and not left - since they last looked
 /// at it (the `rooms_seen` register); a room never looked at counts whole. Off the node's
@@ -3626,14 +3623,14 @@ pub(crate) async fn chat_rooms_with_seen(
         .collect())
 }
 
+/// How many of the bell's rows the reader has not seen - the dock badge's number
+/// (2026-08-28), computed from exactly the rows the bell would show, so the badge and the
+/// bell can never disagree.
 async fn unread_count(state: &AppState, data: &store::Store, root: &str) -> Result<u64, AppError> {
     let (items, _) = notification_items(state, data, root).await?;
     Ok(items.iter().filter(|i| !i.seen).count() as u64)
 }
 
-/// The bell's rows, assembled: derived beside delivered, deduped by the follow-edge rule
-/// (present twin, or owned sender), seen-state from the reader's watermark. The mini-card
-/// dressing is the handler's own step - the badge count has no use for titles.
 /// Somebody this persona has PLACED: their own ledger says a trust or an interest for them.
 /// That is what "a relationship" means at this door, and unlike a dial - which the chat
 /// machinery itself writes when it pulls a room - nothing but the person writes it.
@@ -3721,6 +3718,9 @@ fn persona_stamp(
     }
 }
 
+/// The bell's rows, assembled: derived beside delivered, deduped by the follow-edge rule
+/// (present twin, or owned sender), seen-state from the reader's watermark. The mini-card
+/// dressing is the handler's own step - the badge count has no use for titles.
 pub(crate) async fn notification_items(
     state: &AppState,
     data: &store::Store,
@@ -4016,8 +4016,6 @@ struct CrownResponse {
     forks: usize,
 }
 
-/// The identity's resolved key tree: every known key with its status and rank path, plus a fork
-/// count (any nonzero value is evidence of key duplication or compromise).
 #[derive(serde::Serialize)]
 struct PublishResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4041,8 +4039,6 @@ struct PublishResponse {
     date_kept: bool,
 }
 
-/// Publish a note: mint (or extend) its public post. The deliberate act the whole membrane
-/// rests on - there is no flag to set, only this call to make.
 /// A reply's target, as the publish request names it (PROJECT_PLAN's Replies slice 1).
 #[derive(serde::Deserialize, Default)]
 struct PublishRequest {
@@ -4594,12 +4590,6 @@ async fn book_takedown_handler(
     Ok(Json(took))
 }
 
-/// Resolve a reply's links from the PARENT's own held header: the mirror's public shelf
-/// first (a followed or visited persona), the fragment shelf second (a post met as a
-/// share). The thread root is the parent's own claim when the parent is itself a reply,
-/// else the parent - parent-plus-root, never the ancestor path. A parent this computer
-/// does not hold refuses with words: a reply minted blind could neither copy the root
-/// claim nor honor the pin.
 /// The parent's key when the parent is sealed (PROJECT_PLAN's Replies under the author's
 /// seal): from the memo, else over the key lane; a sealed parent this node cannot open
 /// refuses the reply. `None` for an open parent.
@@ -4623,6 +4613,12 @@ async fn sealed_parent_key(
     }
 }
 
+/// Resolve a reply's links from the PARENT's own held header: the mirror's public shelf
+/// first (a followed or visited persona), the fragment shelf second (a post met as a
+/// share). The thread root is the parent's own claim when the parent is itself a reply,
+/// else the parent - parent-plus-root, never the ancestor path. A parent this computer
+/// does not hold refuses with words: a reply minted blind could neither copy the root
+/// claim nor honor the pin.
 async fn resolve_reply_link(
     state: &AppState,
     parent: &ReplyRef,
@@ -4771,24 +4767,6 @@ pub(crate) fn drawing_words(title: &str, target: &str) -> String {
     format!("![{}]({target})\n", if alt.trim().is_empty() { "a drawing" } else { alt.trim() })
 }
 
-/// POST `/api/identity/{root}/docs/{doc_id}/publish/drawing` - publish a drawing as a picture
-/// (DRAWING.md). The body is the page's flattened picture of the drawing (webp or png); the node
-/// launders it as it does every picture - decode, re-encode to AVIF - mints its public twin, and
-/// publishes the drawing through the ordinary door with a Marquee body that is that picture, titled
-/// as the drawing is. So the post is words-and-a-picture like any other, the drawing keeps
-/// `published_as` as a draft does, a republish inside the day updates the same post, and
-/// `DELETE /posts/{post}` takes it down.
-///
-/// One drawing at a time, with no taxonomy: a set of drawings published together is a later door.
-///
-/// The query carries what Writer's publish bar sends in its body (the bar is shared, doc/publishbar.js):
-/// `settled`, `trusted_only` and `audience`, the wishes, and `tz_offset_min` for a claimed date. A claimed
-/// date in the past dates the post, as Writer's does; a future one would be a schedule, and the
-/// sweep that mints schedules publishes words, not drawings - so it is refused, in words. `as_group`
-/// posts it in public as one of the poster's public groups, as the words' door does
-/// (plans/PUBLIC_GROUPS.md): an open post, claimed on the poster's public lane once it's minted. After
-/// posting, the drawing is stamped with the version it published (`published_head`), which is how
-/// the bar knows a drawing has changed since.
 #[derive(serde::Deserialize, Default)]
 pub(crate) struct DrawingPublish {
     #[serde(default)]
@@ -4809,6 +4787,24 @@ pub(crate) struct DrawingPublish {
     pub doc: Option<String>,
 }
 
+/// POST `/api/identity/{root}/docs/{doc_id}/publish/drawing` - publish a drawing as a picture
+/// (DRAWING.md). The body is the page's flattened picture of the drawing (webp or png); the node
+/// launders it as it does every picture - decode, re-encode to AVIF - mints its public twin, and
+/// publishes the drawing through the ordinary door with a Marquee body that is that picture, titled
+/// as the drawing is. So the post is words-and-a-picture like any other, the drawing keeps
+/// `published_as` as a draft does, a republish inside the day updates the same post, and
+/// `DELETE /posts/{post}` takes it down.
+///
+/// One drawing at a time, with no taxonomy: a set of drawings published together is a later door.
+///
+/// The query carries what Writer's publish bar sends in its body (the bar is shared, doc/publishbar.js):
+/// `settled`, `trusted_only` and `audience`, the wishes, and `tz_offset_min` for a claimed date. A claimed
+/// date in the past dates the post, as Writer's does; a future one would be a schedule, and the
+/// sweep that mints schedules publishes words, not drawings - so it is refused, in words. `as_group`
+/// posts it in public as one of the poster's public groups, as the words' door does
+/// (plans/PUBLIC_GROUPS.md): an open post, claimed on the poster's public lane once it's minted. After
+/// posting, the drawing is stamped with the version it published (`published_head`), which is how
+/// the bar knows a drawing has changed since.
 async fn publish_drawing_handler(
     session: Session,
     State(state): State<AppState>,
@@ -4992,6 +4988,8 @@ async fn draft_audience(
     Ok(audience)
 }
 
+/// Publish a note: mint (or extend) its public post. The deliberate act the whole membrane
+/// rests on - there is no flag to set, only this call to make.
 async fn publish_handler(
     session: Session,
     State(state): State<AppState>,
@@ -6239,19 +6237,6 @@ async fn public_annotation_delete_handler(
 /// must not fail with a label.
 const REPLICATED_TAGS_CAP: usize = 32;
 
-/// Publish-time replication (PROJECT_PLAN's Public annotations, slice 1): every annotation the draft carries -
-/// tags, every set field (description, the claimed date), and its buckets - restated as
-/// public statements on this persona's chain, about the freshly minted post. Copy, don't
-/// flip: the draft keeps its private facts. Best-effort beside the publish, like the pins.
-///
-/// A DIFF, not a dump (the publication suite's "says nothing new when nothing changed"
-/// caught the first cut appending the whole set on every re-publish): only statements the
-/// chain does not already make are minted, and statements the draft no longer carries are
-/// retracted - so a re-publish with untouched labels grows the chain by nothing, and
-/// removing a tag from the draft and posting again takes it back in public.
-/// Returns the mention statements this pass minted fresh - `(mentioned root hex, the
-/// signed statement)` - for the envelope road to announce; a re-publish that keeps its
-/// cards mints none and rings nobody twice.
 /// The roots a draft's user cards name (`bake::mentions`), for a post sealed to the people
 /// mentioned (Contact tags, ruling 5). Marquee only: plain text has no cards.
 async fn draft_mentions(
@@ -6653,6 +6638,19 @@ pub(crate) async fn draft_labels(
     Ok((desired, words))
 }
 
+/// Publish-time replication (PROJECT_PLAN's Public annotations, slice 1): every annotation the draft carries -
+/// tags, every set field (description, the claimed date), and its buckets - restated as
+/// public statements on this persona's chain, about the freshly minted post. Copy, don't
+/// flip: the draft keeps its private facts. Best-effort beside the publish, like the pins.
+///
+/// A DIFF, not a dump (the publication suite's "says nothing new when nothing changed"
+/// caught the first cut appending the whole set on every re-publish): only statements the
+/// chain does not already make are minted, and statements the draft no longer carries are
+/// retracted - so a re-publish with untouched labels grows the chain by nothing, and
+/// removing a tag from the draft and posting again takes it back in public.
+/// Returns the mention statements this pass minted fresh - `(mentioned root hex, the
+/// signed statement)` - for the envelope road to announce; a re-publish that keeps its
+/// cards mints none and rings nobody twice.
 async fn replicate_annotations(
     state: &AppState,
     data: &store::Store,
@@ -6834,6 +6832,8 @@ async fn peers_handler(
     Ok(Json(PeersResponse { peers }))
 }
 
+/// The identity's resolved key tree: every known key with its status and rank path, plus a fork
+/// count (any nonzero value is evidence of key duplication or compromise).
 async fn keys_handler(
     session: Session,
     State(state): State<AppState>,
@@ -7142,7 +7142,6 @@ struct DocCreated {
     version: String,
 }
 
-/// Create a document: mint its id, save the genesis version.
 /// The roots a stored provenance field names, as hex - a JSON array, anything else empty.
 pub(crate) fn provenance_roots(value: &str) -> Vec<String> {
     serde_json::from_str::<Vec<String>>(value)
@@ -7745,6 +7744,7 @@ async fn rss_rebroadcast_handler(
     Ok(Json(DocCreated { doc_id: hex::encode(draft), version: String::new() }))
 }
 
+/// Create a document: mint its id, save the genesis version.
 async fn docs_create_handler(
     session: Session,
     State(state): State<AppState>,
@@ -10394,14 +10394,14 @@ type DocumentSlots = std::collections::HashMap<String, ([u8; 32], std::sync::Wea
 static DOCUMENT_ROWS: std::sync::LazyLock<std::sync::Mutex<DocumentSlots>> =
     std::sync::LazyLock::new(Default::default);
 
+/// The fastest a stream rebuilds on writes.
+const STREAM_REBUILD_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// The documents part of a gather, built ONCE per persona per documents stamp and shared by every
 /// socket that wants it (2026-10-03: with five tabs open, one save cost each tab its own whole
 /// rebuild of the document list and search rows - ~300 ms apiece, queued on the persona's one
 /// connection, ~1.5 s of it per save). The first socket to ask builds; the rest await that build;
 /// each then diffs against its own baseline. A failed build is not remembered.
-/// The fastest a stream rebuilds on writes.
-const STREAM_REBUILD_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
-
 async fn shared_documents(
     data: &store::Store,
     root: &str,

@@ -797,18 +797,6 @@ async fn deaths_page(state: &AppState, since: u64) -> FragmentMessage {
     FragmentMessage::Deaths { proofs, cursor }
 }
 
-/// What we can honestly say about one document of somebody else's.
-///
-/// Three shelves, in order. First our own copy of the author's chain - and only when a
-/// RELATIONSHIP keeps that copy current (someone here follows them, hosts them, or met them;
-/// `speculative::speculative_only` is the gate) - because then it is the most current thing
-/// we have, and it reports a retraction itself. (This used to say "or one of our people
-/// SHARED them and the pin keeps them current" - stale since 2026-08-11, when a share
-/// stopped subscribing the sharer to the author and started obliging a fragment COPY
-/// instead; the sharer's answer lives on the third shelf now.) Then the tombstone, because a
-/// document we know to be dead is dead no matter what we still have lying around. Only then
-/// our own fragment ledger, so a live fragment can be relayed one more hop by a node that
-/// never held the author either.
 /// The shelf door (PROJECT_PLAN's Peeks, slice 2): the author's newest post ids off a chain this node
 /// holds - its own, or a mirror it keeps for a follower. Pages stay off (PROJECT_PLAN's Books, ruling 4),
 /// and a speculative mirror answers nothing, for the reasons `from_held_chain` gives. A
@@ -867,6 +855,18 @@ async fn answers_asker(state: &AppState, asker: &str, author_hex: &str) -> bool 
         || crate::crowd::is_household(state, asker).await
 }
 
+/// What we can honestly say about one document of somebody else's.
+///
+/// Three shelves, in order. First our own copy of the author's chain - and only when a
+/// RELATIONSHIP keeps that copy current (someone here follows them, hosts them, or met them;
+/// `speculative::speculative_only` is the gate) - because then it is the most current thing
+/// we have, and it reports a retraction itself. (This used to say "or one of our people
+/// SHARED them and the pin keeps them current" - stale since 2026-08-11, when a share
+/// stopped subscribing the sharer to the author and started obliging a fragment COPY
+/// instead; the sharer's answer lives on the third shelf now.) Then the tombstone, because a
+/// document we know to be dead is dead no matter what we still have lying around. Only then
+/// our own fragment ledger, so a live fragment can be relayed one more hop by a node that
+/// never held the author either.
 async fn answer_for(
     state: &AppState,
     asker: Option<&str>,
@@ -1057,10 +1057,6 @@ pub enum Fetched {
     Unknown,
 }
 
-/// Ask one origin for one document.
-///
-/// Tries the origin's known endpoints in turn and stops at the first that answers anything -
-/// including `Unknown`, which is an answer. Only silence moves on to the next.
 /// Ask the AUTHOR first, then whoever shared it.
 ///
 /// **Star and tree, in that order** (settled 2026-08-11). The author's own node is the fastest
@@ -1230,6 +1226,10 @@ async fn candidate_endpoints(state: &AppState, root_hex: &str) -> Vec<String> {
 /// the introducer-first order means the walk tries the longest-standing sharers first.
 const SHARER_WALK_CAP: usize = 3;
 
+/// Ask one origin for one document.
+///
+/// Tries the origin's known endpoints in turn and stops at the first that answers anything -
+/// including `Unknown`, which is an answer. Only silence moves on to the next.
 pub async fn fetch(
     state: &AppState,
     origin_root: &str,

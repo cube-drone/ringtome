@@ -617,10 +617,6 @@ async fn last_fetch(node_db: &Db, target_root: &str) -> Result<Option<(i64, Opti
     Ok(row)
 }
 
-/// Every hosted reader whose rollup admits this author, with each pair's best introducer -
-/// the feed journal's THIRD reader criterion (PROJECT_PLAN's Discovery, slice 2, stage 3), asked per author
-/// per public move exactly like `followers_of`, off the by-target index built for the
-/// acquisition pass's identical question.
 /// Does ANY reader's rollup still admit this target? The eviction sweep's demand-side
 /// keeper - one probe on the by-target index.
 pub async fn demand_exists(node_db: &Db, target_root: &str) -> Result<bool> {
@@ -644,6 +640,10 @@ pub async fn forget_fetch(node_db: &Db, target_root: &str) -> Result<()> {
     Ok(())
 }
 
+/// Every hosted reader whose rollup admits this author, with each pair's best introducer -
+/// the feed journal's THIRD reader criterion (PROJECT_PLAN's Discovery, slice 2, stage 3), asked per author
+/// per public move exactly like `followers_of`, off the by-target index built for the
+/// acquisition pass's identical question.
 pub async fn wanting_readers(node_db: &Db, target_root: &str) -> Result<Vec<(String, String)>> {
     let rows: Vec<(String, String)> = node_db
         .fetch_all(

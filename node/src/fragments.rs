@@ -506,8 +506,6 @@ pub async fn fetch_post(
     }
 }
 
-/// Fetch one covered media document from an origin and remember it - the media half of what
-/// `journalable` does for the post, minus the feed row an image must never become.
 /// A cover's media from the first of `origins` that has it: raced, staggered (net::race,
 /// 2026-10-31), so a dark origin costs the next a head start rather than a whole fetch. An origin
 /// answers when the media is held after its fetch; a later one still running finishes on its own.
@@ -528,6 +526,8 @@ async fn cover_from_first(
     .await;
 }
 
+/// Fetch one covered media document from an origin and remember it - the media half of what
+/// `journalable` does for the post, minus the feed row an image must never become.
 async fn fetch_cover(
     state: &crate::AppState,
     origin_root: &str,
@@ -1083,16 +1083,10 @@ fn refs_of_rows(rows: Vec<(Vec<u8>, Vec<u8>)>) -> Result<Vec<[u8; 32]>> {
     Ok(out)
 }
 
-/// Remember WHO SERVED one of this author's fragments - the endpoint that actually answered
-/// the ask, stamped per author. The rung the 2026-08-23 cascade diagnosis found missing:
-/// `origins_of` and the sharers union below both derive from what this node's own ledger
-/// NAMES, and a reader one follow deep names exactly one sharer - so when that sharer goes
-/// dark, the candidate walk holds only dark endpoints while the node that physically handed
-/// over the header (provably alive, provably holding or knowing who holds the bytes) was
-/// remembered nowhere. The `speculative_fetches.last_via` idiom, applied to fragments.
 /// Does ANY fragment row stand behind this author here? The eviction sweep's share-side
 /// keeper (PROJECT_PLAN's Discovery, slice 4): a fragment is a reader-facing promise, and a chain mirror
 /// with fragments beside it stays until the shares themselves retire.
+///
 /// Fragments of this author that a SHARE brought - origin someone else - as against the
 /// peek's own, whose origin is the author. A share's fragment is a reader-facing promise
 /// that keeps the mirror (eviction's keeper); a peek's is the peek's, and expires with it.
@@ -1179,6 +1173,13 @@ pub async fn forget_wants(node_db: &Db, author_root: &str) -> Result<()> {
     Ok(())
 }
 
+/// Remember WHO SERVED one of this author's fragments - the endpoint that actually answered
+/// the ask, stamped per author. The rung the 2026-08-23 cascade diagnosis found missing:
+/// `origins_of` and the sharers union below both derive from what this node's own ledger
+/// NAMES, and a reader one follow deep names exactly one sharer - so when that sharer goes
+/// dark, the candidate walk holds only dark endpoints while the node that physically handed
+/// over the header (provably alive, provably holding or knowing who holds the bytes) was
+/// remembered nowhere. The `speculative_fetches.last_via` idiom, applied to fragments.
 pub async fn note_deliverer(node_db: &Db, author_root: &str, endpoint_id: &str) -> Result<()> {
     node_db
         .execute(
@@ -1193,10 +1194,6 @@ pub async fn note_deliverer(node_db: &Db, author_root: &str, endpoint_id: &str) 
     Ok(())
 }
 
-/// The endpoints that most recently served this author's fragments, freshest first - already
-/// endpoint-shaped, so a heal walk dials them directly with no resolution ladder (and no
-/// chance of the dial-an-unresolved-key mistake). Capped: an author served by many relays
-/// wants the recent few, not a census.
 /// Every endpoint that handed this node a fragment since `since_ms`, whoever's - the census's other
 /// gossip partners (census.rs, 2026-09-29).
 pub async fn recent_deliverers(node_db: &Db, since_ms: i64) -> Result<Vec<String>> {
@@ -1211,6 +1208,10 @@ pub async fn recent_deliverers(node_db: &Db, since_ms: i64) -> Result<Vec<String
     Ok(rows.into_iter().map(|(e,)| e).collect())
 }
 
+/// The endpoints that most recently served this author's fragments, freshest first - already
+/// endpoint-shaped, so a heal walk dials them directly with no resolution ladder (and no
+/// chance of the dial-an-unresolved-key mistake). Capped: an author served by many relays
+/// wants the recent few, not a census.
 pub async fn deliverers_of(node_db: &Db, author_root: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = node_db
         .fetch_all(
@@ -1269,7 +1270,6 @@ pub async fn entombed(node_db: &Db, author_root: &str, doc_id: &[u8; 16]) -> Res
     Ok(row.is_some())
 }
 
-/// One held fragment, if we have it.
 /// The held fragment's SIGNED header, decoded - the reply resolver's fragment rung
 /// (PROJECT_PLAN's Replies slice 1): replying to a post you met as a share needs its header's own
 /// thread claims, and the stored entry carries them verbatim.
@@ -1395,6 +1395,7 @@ fn doc_from_entry(entry: &[u8]) -> Option<(crate::record::documents::PublicDoc, 
     ))
 }
 
+/// One held fragment, if we have it.
 pub async fn held(node_db: &Db, author_root: &str, doc_id: &str) -> Result<Option<Fragment>> {
     let row: Option<(String, Option<String>, Vec<u8>, String)> = node_db
         .fetch_optional(

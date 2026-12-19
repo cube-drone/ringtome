@@ -750,12 +750,6 @@ pub async fn followed_foreign(node_db: &crate::db::Db) -> Result<Vec<(String, St
     Ok(rows)
 }
 
-/// One pass. `who` is the identity a write nudge named - a contact dial is a private-chain
-/// write like any other, so turning one wakes this with that persona's name on it. `None` (a
-/// tick, or a lag that can no longer say) rebuilds everyone's.
-///
-/// Hosted personas only: a foreign persona's database is their public lane as we fetched it,
-/// and carries no ledger of ours to read.
 /// Whether `local_root` holds ANY dial on `foreign_root` - trust, interest, or rebroadcast.
 /// The relationship question a byline or a "stranger" label turns on: a person you trust
 /// but do not read is someone you KNOW, never a stranger at the door.
@@ -785,6 +779,12 @@ pub async fn publicly_dialed(node_db: &crate::db::Db, foreign_root: &str) -> Res
     Ok(row.is_some())
 }
 
+/// One pass. `who` is the identity a write nudge named - a contact dial is a private-chain
+/// write like any other, so turning one wakes this with that persona's name on it. `None` (a
+/// tick, or a lag that can no longer say) rebuilds everyone's.
+///
+/// Hosted personas only: a foreign persona's database is their public lane as we fetched it,
+/// and carries no ledger of ours to read.
 pub async fn sweep(state: AppState, who: Option<String>) -> Result<()> {
     let hosted = crate::identity::hosted_roots_with_accounts(&state.node_db)
         .await
