@@ -655,6 +655,12 @@ integration: build
         stale="/tmp/ringtome-int-$p.pid"
         [ -e "$stale" ] || continue
         pid=$(cat "$stale")
+        # A PID outlives its process: after a wrap it can name anything. Where the system says what a
+        # PID is running (Linux), only a ringtome is shot (POLISH_AUDIT item 21, 2026-12-17).
+        if [ -r "/proc/$pid/comm" ] && [ "$(cat "/proc/$pid/comm")" != ringtome ]; then
+            rm -f "$stale"
+            continue
+        fi
         if kill "$pid" 2>/dev/null; then
             for i in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
             kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
@@ -734,7 +740,8 @@ integration: build
             kill "$NODE_PID" "$NODE_B_PID" "$NODE_C_PID" "$NODE_D_PID" "$NODE_E_PID" 2>/dev/null || true
         fi
         rm -f "/tmp/ringtome-int-$pa.pid" "/tmp/ringtome-int-$pb.pid" \
-              "/tmp/ringtome-int-$pc.pid" "/tmp/ringtome-int-$pd.pid"
+              "/tmp/ringtome-int-$pc.pid" "/tmp/ringtome-int-$pd.pid" \
+              "/tmp/ringtome-int-$pe.pid"
     }
     trap cleanup EXIT
 
@@ -747,7 +754,7 @@ integration: build
             sleep 0.2
             if [[ $i -eq 50 ]]; then
                 echo "node on :$p did not become healthy; logs:" >&2
-                cat /tmp/ringtome-integration.log /tmp/ringtome-integration-b.log /tmp/ringtome-integration-c.log /tmp/ringtome-integration-d.log >&2
+                cat /tmp/ringtome-integration.log /tmp/ringtome-integration-b.log /tmp/ringtome-integration-c.log /tmp/ringtome-integration-d.log /tmp/ringtome-integration-e.log >&2
                 exit 1
             fi
         done
