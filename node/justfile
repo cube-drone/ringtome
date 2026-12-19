@@ -251,8 +251,8 @@ start-two: ui-install ui-wasm
 # Three dev nodes, one Ctrl-C: the daisy-chain playground. A on the dev port (hostname name),
 # B "second-brain" next (./data-b), C "third-brain" after that (./data-c), shared local
 # discovery. Found a persona on A, invite B from A, then invite C *from B* - the un-trimmed
-# junior grant: the chain of computers doesn't route through the founder. (On the ringtome-alt
-# Each prints its URL; `just ports` shows the band.)
+# junior grant: the chain of computers doesn't route through the founder. Each prints its URL;
+# `just ports` shows the band.
 #
 # Three dev nodes, one Ctrl-C: the daisy-chain playground.
 start-three: ui-install ui-wasm
@@ -314,8 +314,10 @@ start-three: ui-install ui-wasm
 # port (default data dir, hostname name), then "node-2" (./data-2), "node-3" (./data-3), ...
 # through node-N on base+N (./data-N) — N is capped at 16 because the dev LANE is base+1..base+16,
 # and 17 would land on the scratch floor. All share a local discovery folder so post-adoption
-# sync can find addresses. N=1 is a bare `start`; the default N=3 is a `start-three`. Create a
-# persona on A, register fresh accounts at the others, carry the codes between tabs.
+# sync can find addresses. N=1 is a bare `start`; the default N=3 is `start-three`'s shape, on
+# data directories of its own (./data-2 and ./data-3, where start-three keeps ./data-b and
+# ./data-c). Create a persona on A, register fresh accounts at the others, carry the codes
+# between tabs.
 #
 # Boot N dev nodes (1-16) in one terminal, one Ctrl-C.
 start-n n="3": ui-install ui-wasm
