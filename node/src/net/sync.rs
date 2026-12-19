@@ -576,6 +576,16 @@ async fn missing_plan(
                 }
             }
         }
+        // A diverged IDENTITY chain ships whole instead. One head entry convicts a content
+        // chain's key, but the crown has to see both branches from the fork point up to pick
+        // the winner, and the receiver can only swap a held loser for a winner it was sent.
+        // Identity chains are short (authorizations and revokes, under `identity_ceiling`).
+        // Found 2026-12-17 (plans/POLISH_AUDIT.md, item 4): two nodes that met a fork's
+        // branches in different orders kept different identity chains for good.
+        if svc as u32 == service::IDENTITY_PUBLIC && evidence.is_some() {
+            evidence = None;
+            from_seq = 0;
+        }
 
         // The table's head now, not the memo's: the memo may lag the table, and a cap below the
         // table would hold the chain's tail back until it healed (`ChainSend::upto`).
@@ -967,12 +977,30 @@ pub(crate) async fn ingest_batch_in(
                 let mut prev =
                     stored_chain_head(db, &author, service::IDENTITY_PUBLIC, None).await?;
                 for e in entries {
-                    // Already held? (Peer resent below our head.) Counted, not stored.
+                    // Already held? (Peer resent below our head.) Counted, not stored - unless
+                    // it is the other branch of a fork the crown settled in its favour: then the
+                    // held branch goes from that seq up and this one takes its place, or two
+                    // nodes that met the branches in different orders never agree (POLISH_AUDIT
+                    // item 4). Either way a differing entry is fork evidence.
                     if let Some(p) = &prev {
                         if e.entry().seq <= p.entry().seq {
-                            duplicates += 1;
-                            note_resend(&mut resent_tops, &e);
-                            continue;
+                            note_if_equivocation(db, &e).await?;
+                            let wins = tree.forks().iter().any(|f| {
+                                f.author == author
+                                    && f.seq == e.entry().seq
+                                    && f.winner == *e.hash()
+                            });
+                            let held = stored_hash_at(db, &author, e.entry().seq).await?;
+                            if !wins || held.as_ref() == Some(e.hash()) {
+                                duplicates += 1;
+                                note_resend(&mut resent_tops, &e);
+                                continue;
+                            }
+                            evicted_rows +=
+                                drop_identity_chain_from(db, &author, e.entry().seq).await?;
+                            evicted_services.insert(service::IDENTITY_PUBLIC);
+                            prev = stored_chain_head(db, &author, service::IDENTITY_PUBLIC, None)
+                                .await?;
                         }
                     }
                     match validate_next(prev.as_ref(), &e) {
@@ -1304,8 +1332,9 @@ async fn note_if_equivocation(db: &Db, arrived: &SignedEntry) -> Result<()> {
 
 /// Does this persona's store hold unresolved fork evidence on any PUBLIC content chain? The
 /// quarantine read: while true, the public shelf presents nothing. Identity-chain forks are
-/// excluded - the crown sees both branches and convicts on its own - and private-chain
-/// evidence is a matter between the persona's own devices, not a public-presentation fact.
+/// excluded - the crown convicts on its own, and the gate keeps the branch it picks - and
+/// private-chain evidence is a matter between the persona's own devices, not a
+/// public-presentation fact.
 pub async fn has_public_equivocation(db: &Db) -> Result<bool> {
     // Asked on every public shelf read - an anonymous page view, a feed's fan-out - and the answer
     // moves only with `equivocations` (plans/CACHE.md, Stage 4): kept per database while its
@@ -1672,6 +1701,56 @@ async fn stored_chain_head(
         .context("reading stored chain head")?;
     row.map(|(b,)| SignedEntry::decode(&b).map_err(|e| anyhow!("stored entry fails decode: {e}")))
         .transpose()
+}
+
+/// The hash of the identity entry we hold for `author` at `seq`, if any.
+async fn stored_hash_at(db: &Db, author: &[u8; 32], seq: u64) -> Result<Option<[u8; 32]>> {
+    let row: Option<(Vec<u8>,)> = db
+        .fetch_optional(
+            "SELECT entry_hash FROM entries INDEXED BY sqlite_autoindex_entries_1
+             WHERE author_pubkey = ?1 AND service = ?2 AND instance = ?3 AND seq = ?4",
+            (
+                hex::encode(author),
+                i64::from(service::IDENTITY_PUBLIC),
+                crate::db::instance_blob(None),
+                seq as i64,
+            ),
+        )
+        .await
+        .context("reading a held identity entry's hash")?;
+    Ok(row.and_then(|(h,)| <[u8; 32]>::try_from(h.as_slice()).ok()))
+}
+
+/// Drop a key's held identity chain from `seq` up: the losing branch of a fork the crown
+/// settled the other way. The memo forgets the chain too; the winner's `store_entry` notes it
+/// again. Returns the rows dropped.
+async fn drop_identity_chain_from(db: &Db, author: &[u8; 32], seq: u64) -> Result<u64> {
+    let author_hex = hex::encode(author);
+    let rows = db
+        .execute(
+            "DELETE FROM entries INDEXED BY sqlite_autoindex_entries_1
+             WHERE author_pubkey = ?1 AND service = ?2 AND instance = ?3 AND seq >= ?4",
+            (
+                author_hex.as_str(),
+                i64::from(service::IDENTITY_PUBLIC),
+                crate::db::instance_blob(None),
+                seq as i64,
+            ),
+        )
+        .await
+        .context("dropping a fork's losing identity branch")?;
+    if let (Some(memo), Some(root)) = (db.memo(), db.root()) {
+        let _ = crate::net::frontier::forget_chain(
+            memo,
+            root,
+            &author_hex,
+            service::IDENTITY_PUBLIC,
+            None,
+        )
+        .await;
+    }
+    tracing::warn!(author = %author_hex, seq, rows, "identity fork settled against the held branch; dropped it");
+    Ok(rows)
 }
 
 /// The oldest entry we hold of a chain - the floor a suffix commits from.
@@ -4468,6 +4547,63 @@ mod tests {
         let mut roots = roots_with_peers(&node_db).await.unwrap();
         roots.sort();
         assert_eq!(roots, vec!["aa11".to_string(), "bb22".to_string()]);
+    }
+
+    /// POLISH_AUDIT item 4 (2026-12-17): the root forks its identity chain - two different
+    /// pairs of authorizations after one common entry - and two nodes meet the branches in
+    /// opposite orders. The fork sits below both heads, so the one-entry head proof cannot link
+    /// to anything held. After one exchange each way both hold the crown's winner and nothing
+    /// of the loser.
+    #[tokio::test]
+    async fn identity_forks_converge_on_the_crowns_winner() {
+        let pk = |seed: u8| SigningKey::from_bytes(&[seed; 32]).verifying_key().to_bytes();
+        let mut root_chain = Chain::new(1, service::IDENTITY_PUBLIC);
+        let root = root_chain.pk();
+        let common = root_chain.append(
+            entry_type::AUTHORIZE,
+            Authorize { child: pk(2), usurpers: vec![root], enc_pubkey: None }.encode().unwrap(),
+        );
+        let branch = |pen: &mut Chain, seeds: [u8; 2]| -> Vec<SignedEntry> {
+            let mut out = vec![common.clone()];
+            let mut usurpers = vec![root, pk(2)];
+            for seed in seeds {
+                out.push(
+                    pen.append(
+                        entry_type::AUTHORIZE,
+                        Authorize { child: pk(seed), usurpers: usurpers.clone(), enc_pubkey: None }
+                            .encode()
+                            .unwrap(),
+                    ),
+                );
+                usurpers.push(pk(seed));
+            }
+            out
+        };
+        let mut other_pen = root_chain.fork();
+        let one = branch(&mut root_chain, [3, 6]);
+        let two = branch(&mut other_pen, [4, 5]);
+        let union: Vec<SignedEntry> = one.iter().chain(two.iter().skip(1)).cloned().collect();
+        let tree = Crown::build(root, &union).unwrap();
+        assert_eq!(tree.forks().len(), 1);
+        let winner = if tree.forks()[0].winner == *one[1].hash() { &one } else { &two };
+
+        let b = test_db().await;
+        let c = test_db().await;
+        ingest(&b, root, &one).await;
+        ingest(&c, root, &two).await;
+        let decode = |raw: Vec<Vec<u8>>| -> Vec<SignedEntry> {
+            raw.iter().map(|r| SignedEntry::decode(r).unwrap()).collect()
+        };
+        let b_frontiers = local_frontiers(&b, false).await.unwrap();
+        let c_frontiers = local_frontiers(&c, false).await.unwrap();
+        let b_sends = missing_for_peer(&b, &c_frontiers, false, &[]).await.unwrap();
+        let c_sends = missing_for_peer(&c, &b_frontiers, false, &[]).await.unwrap();
+        ingest(&b, root, &decode(c_sends)).await;
+        ingest(&c, root, &decode(b_sends)).await;
+
+        let want = hashes(winner);
+        assert_eq!(stored_hashes(&b, &root, service::IDENTITY_PUBLIC).await, want);
+        assert_eq!(stored_hashes(&c, &root, service::IDENTITY_PUBLIC).await, want);
     }
 
     /// ChatGPT's third pitched test (2026-08-06): equal-height public equivocation must be
