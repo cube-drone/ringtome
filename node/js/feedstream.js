@@ -157,11 +157,15 @@ export const FeedStream = ({
         };
         // A first page: what this browser kept of it last time, at once (2026-10-07), while the
         // node is asked - whose answer then replaces it whole.
-        const asked = cursor ? 0 : ++firstAsked.current;
+        // A later page belongs to the first page asked before it, and lands only while that is
+        // still the newest asked: a change of sort mid-load asks a new first page, and the old
+        // order's next page must not be appended to it (POLISH_AUDIT, 2026-12-19).
+        const asked = cursor ? firstAsked.current : ++firstAsked.current;
+        const current = () => asked === firstAsked.current;
         let answered = false;
         if (!cursor && root) {
             keptFeedPage(root, address).then((kept) => {
-                if (kept && !answered && asked === firstAsked.current) {
+                if (kept && !answered && current()) {
                     show(kept, []);
                     setLoading(false);
                 }
@@ -170,18 +174,20 @@ export const FeedStream = ({
         try {
             const page = await api(address);
             answered = true;
+            if (!current()) return;
             if (cursor) {
                 setItems((have) =>
                     ranked ? mergeRanked(have, page.items) : mergeFeed(have, page.items),
                 );
                 if (ranked) setAfter(page.after || null);
                 setMore(!!page.more);
-            } else if (asked === firstAsked.current) {
+            } else {
                 show(page, []);
                 if (root) keepFeedPage(root, address, page);
             }
         } catch {
             answered = true;
+            if (!current()) return;
             // A failed page leaves what's shown - but says so. The silent version of this
             // catch hid a server 500 behind a button that "did nothing" (2026-08-06).
             setPageError(true);
