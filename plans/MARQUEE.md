@@ -1,17 +1,17 @@
 # Marquee, upstream
 
 **What we've found in Marquee - the markup language and its libraries, our own
-(`~/code/marqueemarkup`) but released on its own schedule - and handed over.**
-Started 2026-10-08. Each open item is written to be handed over as it stands:
-where, what, why it matters to Horse Drawing Tycoon 2, and a suggested fix.
-Curtis routes them; when a release fixes one, it moves to _Fixed_ with the
-version, and the version bump lands in HISTORY as usual.
+(the `cube-drone-marquee-*` crates and `@cube-drone/marquee-*` npm packages) but
+released on its own schedule - and handed over.** Started 2026-10-08. Each open
+item is written to be handed over as it stands: where, what, why it matters to
+Horse Drawing Tycoon 2, and a suggested fix. Curtis routes them; when a release
+fixes one, it moves to _Fixed_ with the version, and the version bump lands in
+HISTORY as usual.
 
-We are on **0.9.3** in Rust (2026-10-09): the pinned crates
+We are on **0.10.5** in Rust and in the browser alike: the pinned crates
 (`cube-drone-marquee-parser`, `-markup`, `-markdown`, and `-html-renderer`
-beneath them), in the node's and the desktop shell's lockfiles. The npm packages
-(`@cube-drone/marquee-*`) are on **0.9.2**, the newest npm has - 0.9.3 was
-published to crates.io only; nothing the browser draws needs it yet.
+beneath them), in the node's and the desktop shell's lockfiles, and the npm
+packages (`@cube-drone/marquee-*`) in `node/js/package.json`.
 
 ## Open
 

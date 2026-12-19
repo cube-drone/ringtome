@@ -108,7 +108,7 @@ grows with an identity's history needs a watermark, a cursor, or a named reason
 it is bounded.** `imaol` now enforces the third case rather than trusting it
 (`service_reads_whole`).
 
-## Storage read visibility (open, 2026-08-25): one narrated occurrence still wanted
+### Storage read visibility (open, 2026-08-25): one narrated occurrence still wanted
 
 What remains of the stale fold-read dig after the fold lane (fold.rs) landed.
 The verdict race - one arrival's true-getter folding a stale snapshot while
