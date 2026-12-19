@@ -54,10 +54,10 @@
 
 ## Modules and composition
 
-- **Many small, loosely-coupled systems, composed in `main.rs`.** Main is the
-  composition root: it wires modules together and starts loops; it implements
-  nothing. Modules take what they need as plain arguments (usually `&AppState`
-  pieces).
+- **Many small, loosely-coupled systems, composed in `lib.rs`.** Its `run` is
+  the composition root (`main.rs` is only the command line around it): it wires
+  modules together and starts loops; it implements nothing. Modules take what
+  they need as plain arguments (usually `&AppState` pieces).
 - **No event buses, no service registries, no two-phase init.** If module A
   needs module B, call B's function — it was always one `await` away (API_OLD,
   Cut #1–2). Security-relevant effects happen synchronously inside the action,

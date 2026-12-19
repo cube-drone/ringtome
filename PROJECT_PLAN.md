@@ -3219,8 +3219,8 @@ graph-shaped, ordered logic is miserable as SQL and lives in code.
 
 ### The Store Layer (IMPLEMENTED)
 
-Application code never touches chains directly. `node/src/store.rs` is the
-**data map** - one table declaring every application variable's chain, merge
+Application code never touches chains directly. `node/src/record/store.rs` is
+the **data map** - one table declaring every application variable's chain, merge
 rule, visibility, and materialization - plus typed handles whose methods are
 exactly the CRDT's legal operations: an LWW register has `set`/`all`, an
 LWW-element-set has `add`/`remove`/`elements`, an append-only log has
@@ -6276,15 +6276,17 @@ mode: Tauri, with the node embedded_).
 ```
 ringtome/
 ├── proto/     ← ringtome-proto: the conformance boundary (canonical bytes, chains, key tree, sync messages)
-├── node/      ← the connector node binary (see node/README.md; store.rs is the application data map)
+├── node/      ← the connector node (see node/README.md; record/store.rs is the application data map)
+├── desktop/   ← the desktop app: a Tauri shell with the node linked in
 ├── spec/      ← published test vectors ("this logical value MUST produce exactly these bytes")
 └── *.md       ← the documents (README.md is the map)
 ```
 
-The system as built is best read from the code's own maps: `node/src/main.rs`
-(composition root + the background-loop registry), `node/src/store.rs` (the data
-map), `node/src/sync.rs` (the trust boundary), `proto/src/lib.rs` (the
-conformance boundary).
+The system as built is best read from the code's own maps: `node/src/lib.rs`
+(composition root + the background-loop registry; `main.rs` is the thin command
+line around it), `node/src/record/store.rs` (the data map),
+`node/src/net/sync.rs` (the trust boundary), `proto/src/lib.rs` (the conformance
+boundary).
 
 ---
 
