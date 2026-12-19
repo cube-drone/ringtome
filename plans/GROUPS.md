@@ -1,7 +1,7 @@
 # Groups - a shared roster, kept by everyone in it
 
 A design draft (2026-10-14; section 2 settled and section 3 added 2026-10-15).
-Nothing built.
+Mostly built: _Slices_ says which, each with its date.
 
 A group is a set of people with one membership list that every member sees the
 same way. People join by invite or link, or by asking. Members post to the group

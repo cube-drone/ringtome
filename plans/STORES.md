@@ -7,10 +7,11 @@ bouncing kids under the age of 13+ with a birthday wall, a ToS/Privacy Policy,
 and something that approximates reporting-for-moderation (tough given the p2p
 nature, but we can build Something and promise community moderation)."
 
-A design draft; nothing built. The store requirements below are as we understood
-them on 2026-11-01, not read fresh from the guidelines - **read the current text
-of Apple's App Review Guidelines (1.2 User-Generated Content, 2.4.5 Mac App
-Store, 5.1.1 Privacy) and Google Play's policies (User Generated Content, Target
+A design draft, since built in part: the table below says what (2026-11-01 to
+2026-11-27). The store requirements below are as we understood them on
+2026-11-01, not read fresh from the guidelines - **read the current text of
+Apple's App Review Guidelines (1.2 User-Generated Content, 2.4.5 Mac App Store,
+5.1.1 Privacy) and Google Play's policies (User Generated Content, Target
 Audience and Content, Data Safety, Account Deletion, Device and Network Abuse)
 before building to them**. Age assurance in particular has been moving
 (app-store age-signal laws, new store APIs).

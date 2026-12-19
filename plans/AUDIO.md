@@ -1,6 +1,8 @@
 # hrseAmp - music
 
-A design draft (2026-10-12), with rulings and no open questions. Nothing built.
+A design draft (2026-10-12), with rulings and no open questions. Built the same
+day, slice by slice (HISTORY, 2026-10-12); publishing a mixtape is
+[MIXTAPES.md](MIXTAPES.md).
 
 ## The ask (Curtis, 2026-10-11)
 

@@ -2,7 +2,8 @@
 
 A persona, whole, as one `.zip` a person can keep, open and read without us:
 every note, drawing, picture and post, plus their profile, contacts, chats and
-bank, laid out as files and folders. Import comes later (_Not yet_).
+bank, laid out as files and folders. Built 2026-10-09, and import beside it
+(_Import_, below).
 
 ## The ask (Curtis, 2026-10-09)
 

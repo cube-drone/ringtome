@@ -74,7 +74,8 @@ lightly federated, unapologetically Old Internet.
   table of every sound you can see (your own and the feed's), a player with a
   shuffle that spreads artists and albums, saved filters, mixtapes (a taxonomy
   per mixtape) and radio stations (weighted pies of filters, mixtapes and other
-  stations). A design draft (2026-10-12); nothing built.
+  stations). Built 2026-10-12, slice by slice (HISTORY); publishing a mixtape is
+  MIXTAPES.md.
 - [`BULK.md`](plans/BULK.md) — doing one thing to many documents in Writer,
   Drawing and hrseFiles: Shift-click or "select all" beside the count, then
   delete, move (to a notebook, or a new one), tag, untag from the combined tags,
@@ -100,7 +101,7 @@ lightly federated, unapologetically Old Internet.
 - [`CRAWLING.md`](plans/CRAWLING.md) — the public site readable by search
   engines: a server-written reading copy in every public page's body, a
   `robots.txt` and sitemap, the right status codes, and a choice of who is
-  indexed. A design draft (2026-10-11); nothing built.
+  indexed. Slices 1 to 3 built 2026-10-11.
 - [`CROWD.md`](plans/CROWD.md) — a popular persona served by its followers'
   nodes: a published follow makes a node a holder, the author's node (and its
   "busy" refusal) refers askers to holders, holders pass moves on, and the wake
@@ -130,15 +131,17 @@ lightly federated, unapologetically Old Internet.
 - [`EXPORT.md`](plans/EXPORT.md) — a persona, whole, as one `.zip`: notes in
   every rendering (`.mq`, `.md`, `.yml.md`, `.txt`, `.horsedrawing`), media,
   posts, profile, contacts, chats and bank, in folders by notebook and section -
-  a queued background job, one per persona, no keys.
+  a queued background job, one per persona, no keys. Built, and import beside it
+  (2026-10-09).
 - [`GROUPS.md`](plans/GROUPS.md) — groups: one roster every member sees alike,
   kept on every member's computer and folded from their own entries; owners
   ranked by appointment, CROWN-style, so no founder is needed; content served
   only to members. Replaces PROJECT_PLAN's _Groups: Identity-Shaped_ sketch. The
   roster, invites, group posts and the groups app are built (2026-10-15/16);
-  Proposed: public groups (a public roster, members posting as themselves for
-  the group, carried to their followers) beside private ones, chosen at
-  founding; and what a group owns (shared notebooks, drawings, playlists).
+  public groups (a public roster, members posting as themselves for the group,
+  carried to their followers) beside private ones, chosen at founding, built
+  2026-10-17; books in groups 2026-10-18. Proposed: more that a group owns
+  (drawings, playlists) and growing a group without being overrun.
 - [`GROUP_ROOMS.md`](plans/GROUP_ROOMS.md) — chats that belong to a group
   (GROUPS slice 5): a room posted to the group, its door the roster, its
   messages the room machinery's own; the standing room; a pile per group in the
@@ -148,7 +151,8 @@ lightly federated, unapologetically Old Internet.
   persona's own ledger that may go negative and is never rolled back, interest
   measured in HorseTicks rather than time, exact bigint balances shown in
   broken-number notation, wealth-gated posts honoured by the reader's own node,
-  and a daily public heartbeat. A design draft (2026-09-29); nothing built.
+  and a daily public heartbeat. Slices 1 to 4 (the ledger, hrseBank, bonds and
+  debt) built 2026-09-29, the commodities 2026-10-06.
 - [`MARQUEE.md`](plans/MARQUEE.md) — Marquee, upstream: what we've found in the
   markup language's libraries and handed over, each open item written up to be
   handed over as it stands (where, what, why it matters here, a suggested fix),
@@ -157,8 +161,8 @@ lightly federated, unapologetically Old Internet.
   (a cassette, a tracklist, "play now") whose songs travel with it, to the
   public, sealed, or one group; "friends' mixtapes", "shared playlists" and a
   person's loose tracks in hrseAmp; and a trash for songs thrown out of your own
-  storage. Rulings 2026-11-22; the node's half of publishing is built, nothing
-  on screen yet.
+  storage. Rulings 2026-11-22; publishing, the card, "play now" and "friends'
+  mixtapes" built 2026-11-23.
 - [`MCP.md`](plans/MCP.md) — Horse Drawing Tycoon 2 for AI agents: the node
   serves the Model Context Protocol at `/mcp`, behind the existing API key
   (never a cookie); a small set of task-shaped tools dispatched through the
@@ -177,7 +181,8 @@ lightly federated, unapologetically Old Internet.
   chain; trusting someone to moderate for you is a private checkbox on the
   contact, one hop only, and every build starts out trusting @official. Reports
   go to the moderators you trust, kept off the chains, opted into on both sides,
-  with signed evidence only. A design draft (2026-11-01); nothing built.
+  with signed evidence only. Steps 1 to 5 built 2026-11-02; private evidence
+  waits.
 - [`SEAL_AUDIT.md`](plans/SEAL_AUDIT.md) — the 2026-11-10 audit of what a third
   party can learn about a sealed chat or post: what was fixed, and the open
   list.
@@ -213,6 +218,10 @@ lightly federated, unapologetically Old Internet.
   the member's own public post claimed on their lane, followers of a member
   getting the group's posts under the rebroadcast dial, following a group
   itself, and an open page for anyone. Rulings and all five slices 2026-10-17.
+- [`PUBLISH.md`](plans/PUBLISH.md) — publishing from Writer: a document crosses
+  from private to public through the Feed's door, carrying its tags, its bucket
+  and a preferred date (a past date files it in the past, a future one schedules
+  it). Built 2026-09-02 and 2026-09-03.
 - [`QR.md`](plans/QR.md) — QR codes of a person and of a public post: the web
   address where the node has a public URL, else a `ringtome://` address only the
   Android app opens, and an "open in the app" button on a phone's web page.
@@ -224,8 +233,8 @@ lightly federated, unapologetically Old Internet.
 - [`RSS.md`](plans/RSS.md) — Horse's RSS, a feed reader: subscriptions on the
   private chain, items fetched once per node into a shared cache and translated
   to Marquee (never rendered as HTML), images through the node, a merged
-  newest-first view, and a rebroadcast that carries its source. A design draft
-  (2026-09-30); nothing built.
+  newest-first view, and a rebroadcast that carries its source. Slices 1 to 6
+  built 2026-10-27.
 - [`SCANNING.md`](plans/SCANNING.md) — pictures, CSAM and the operator, for an
   operator who is one person and not an organization: an upload-scanning CDN in
   front of the node (Bunny's, on hdt.com), quarantine and a "what to do now"
@@ -241,15 +250,17 @@ lightly federated, unapologetically Old Internet.
   us: an age screen and terms at registration on the node, per-node policy
   templates, a store-build flag on the update notice, account deletion, and
   reporting as hide + block + send, with moderation lists anyone subscribes to
-  or drops - the official one holding only what we were made to act on. A design
-  draft (2026-11-01); nothing built.
+  or drops - the official one holding only what we were made to act on. Its
+  table says what is built: the age screen, the terms, the policies, account
+  deletion, blocking, reporting and the store build flag (2026-11-01 to
+  2026-11-27).
 - [`SYNC_STATUS.md`](plans/SYNC_STATUS.md) — making a sync visible: adoption
   that answers at once and syncs in the background, instalments instead of
   timeouts, a cloud always in the task bar's corner (an arrow down or up for the
   persona's own sync, a sun when the node is busy for others, debounced to the
   chunky), each computer's sync state and a Sync now button on _Your computers_,
   and a _This computer_ tab of counts and a sync code to compare between
-  devices. A design draft (2026-10-07); nothing built.
+  devices. Steps 1 to 8 built 2026-10-07.
 - [`TEXT_HELPERS.md`](plans/TEXT_HELPERS.md) — buttons that write Marquee for
   people who don't know markup: effects, text style (font, size, colour), link
   and blocks (a quote on every line, a starter table), each acting on the
@@ -276,16 +287,15 @@ lightly federated, unapologetically Old Internet.
   root back, and only when both agree does a node serve the domain (routing by
   `Host`, certificates through Caddy's on-demand `ask`) and every node make it
   the canonical address. The claim travels with the persona; DNS decides which
-  node answers. A design draft (2026-10-15), with rulings (2026-10-16); nothing
-  built.
-- **The delivery-shape trio** — what kind of application this is, one document
-  per candidate surface. Their relationship to canon differs and each says which
-  at the top: **DESKTOP is canon-aligned** (PROJECT_PLAN's _Desktop mode: Tauri,
-  with the node embedded_ was rewritten to match it on 2026-08-11), while MOBILE
-  and GODOT still **disagree with canon on purpose** — the first correcting a
-  premise in _Phones: deferred, by design_, the second recording why an idea
-  _The Client Story_ struck keeps returning. Read them together; they constrain
-  each other.
+  node answers. A design draft (2026-10-15), with rulings (2026-10-16); slices 1
+  to 3 built, and any persona may claim and prove a domain (2026-10-20).
+- **The delivery shapes** — what kind of application this is and how it reaches
+  people: a document per candidate surface, and the papers each one ships with.
+  **DESKTOP and MOBILE are canon-aligned**: PROJECT_PLAN's _Desktop mode: Tauri,
+  with the node embedded_ was rewritten to match DESKTOP on 2026-08-11, and its
+  _Phones_ now points to MOBILE. GODOT still **disagrees with canon on
+  purpose**, recording why an idea _The client: one, carried by the web_ struck
+  keeps returning. Read them together; they constrain each other.
   - [`DESKTOP.md`](plans/DESKTOP.md) — a Tauri shell with the node **linked
     in-process**, one binary, plus the rollout and the recurring signing costs.
     The decision itself is canon as of 2026-08-11 (_Desktop mode: Tauri, with
@@ -313,12 +323,12 @@ lightly federated, unapologetically Old Internet.
     WebKitGTK window is too slow (2026-11-28). The front page's Linux download
     button links here.
   - [`MOBILE.md`](plans/MOBILE.md) — the soft shape for phones: Tauri v2, the
-    node linked in-process, a deliberately narrow UI. Corrects a factual premise
-    in _Phones: deferred, by design_ and carries the availability arithmetic for
-    a network with no always-on infrastructure.
+    node linked in-process, a deliberately narrow UI. It corrected the premise
+    PROJECT_PLAN's _Phones_ once carried, and carries the availability
+    arithmetic for a network with no always-on infrastructure.
   - [`GODOT.md`](plans/GODOT.md) — the game-engine client, still struck from the
-    roadmap by _The Client Story_, with the properly-costed argument for the day
-    a gamey product layer asks for it.
+    roadmap by _The client: one, carried by the web_, with the properly-costed
+    argument for the day a gamey product layer asks for it.
 - [`API_OLD.md`](plans/API_OLD.md) — salvage report on the prior codebase:
   patterns kept, patterns cut, cautionary tales.
 

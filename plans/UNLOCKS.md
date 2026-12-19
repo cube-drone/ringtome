@@ -1,6 +1,7 @@
 # Unlocks
 
-A design draft (2026-10-05). Nothing built.
+A design draft (2026-10-05), built the same day (HISTORY); the _As built_ notes
+say where it differs.
 
 Horse Drawing Tycoon 2 hands a newcomer everything at once: seven apps, a
 publishing model, sealing, tags, trees, chat, files. Unlocks give it to them a

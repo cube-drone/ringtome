@@ -1,7 +1,9 @@
 # Horse-Based Currencies
 
-_Design draft, 2026-09-29. Nothing here is built. Where a line says **Settled**,
-Curtis decided it; everything else is a proposal for him to cut._
+_Design draft, 2026-09-29. Built since: slices 1 to 4 (the ledger, hrseBank,
+bonds and debt) on 2026-09-29, and the commodities on 2026-10-06
+([COMMODITIES.md](COMMODITIES.md)); HISTORY has each. Where a line says
+**Settled**, Curtis decided it; everything else is a proposal for him to cut._
 
 HorseBucks are the tycoon half of Horse Drawing Tycoon 2: a number that goes up
 while you use the app, that you spend on ridiculous things, and that compounds,
