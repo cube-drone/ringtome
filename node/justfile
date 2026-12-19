@@ -800,8 +800,11 @@ integration: build
 # machine's public IP - to the public DHT. On demand only (here or the dispatch-only GitHub
 # action); never part of `just ci`.
 # The test spawns and restarts its own node processes; see test/mainline.cjs for why.
+# It binds only its own two ports (base+25 and base+26) and its own data directory, so it
+# shoots nothing else: a run left over from a crash makes this one fail on a taken port, which
+# says so, rather than taking down a dev network or another checkout on its way in.
 [doc("The mainline field test: two local nodes on the real public DHT. On demand only.")]
-mainline-smoke: build kill integration-install
+mainline-smoke: build integration-install
     #!/usr/bin/env bash
     set -uo pipefail
     cd "{{workspace}}"
