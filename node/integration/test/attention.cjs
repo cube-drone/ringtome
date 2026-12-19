@@ -216,6 +216,23 @@ const roomRoute = async (author, doc) =>
             assert.equal(held && held.value, String(latest), 'the stamp did not go backwards');
         });
 
+        it("the bell's watermark only goes forward too, so a page with an older list can't unread what another computer marked (POLISH_AUDIT, 2026-12-19)", async () => {
+            const mark = (ms) =>
+                j(
+                    ada,
+                    `api/identity/${adaRoot}/private/kv/notifications_seen/watermark`,
+                    { value: String(ms) },
+                    'PUT',
+                );
+            const now = Date.now();
+            assert.ok((await mark(now)).status < 300, 'read here');
+            assert.ok((await mark(now - 60_000)).status < 300, 'an older page marks what it holds');
+            const held = (
+                await (await ada(`api/identity/${adaRoot}/private/kv/notifications_seen`)).json()
+            ).values.find((r) => r.key === 'watermark');
+            assert.equal(held && held.value, String(now), 'the watermark did not go backwards');
+        });
+
         it('an open page hears the alert down its live stream, and opening it replays nothing (plans/TOASTS.md)', async () => {
             // The page's own session: the socket's upgrade needs the cookie itself.
             const login = await fetch(`http://${HOST}/api/auth/login`, {

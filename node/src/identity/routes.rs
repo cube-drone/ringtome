@@ -6903,13 +6903,15 @@ struct PrivateWriteResponse {
     entry_hash: String,
 }
 
-/// The registers whose values are how far a persona has read (`rooms_seen`, `rss_seen`): a
+/// The registers whose values are how far a persona has read (`rooms_seen`, `rss_seen`, and the
+/// bell's `notifications_seen`, POLISH_AUDIT 2026-12-19: "mark all read" from a page holding an
+/// older list wrote its newest time over a newer one another computer had written): a
 /// stamp that only goes forward (2026-10-31, Curtis: "the chat notification system is
 /// erroneously notifying me about the last chat message from Rob ... again and again"). A room
 /// page opens on the history it kept from last time, and wrote that page's newest stamp before
 /// the node's own read replaced it - so a line already read went back to unread for a few
 /// seconds, and the attention watcher announced it again each time.
-const READ_STAMPS: [&str; 2] = [ROOMS_SEEN, crate::feedreader::SEEN];
+const READ_STAMPS: [&str; 3] = [ROOMS_SEEN, crate::feedreader::SEEN, "notifications_seen"];
 
 /// The later of the stamp asked for and the stamp already held. A value that is not a number
 /// is written as asked.
