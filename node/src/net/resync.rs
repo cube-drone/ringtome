@@ -45,7 +45,7 @@ use crate::clock::now_ms;
 use crate::net::sync;
 use crate::AppState;
 
-/// Eager-loop cadence (registered in main.rs). The write nudge handles the local-write case
+/// Eager-loop cadence (registered in lib.rs). The write nudge handles the local-write case
 /// in ~0ms; this tick is what paces everything else - relays, retries, the follow-up pass
 /// that finds the debounce open. Write-to-peer latency floor: ~debounce rounded up to the
 /// next tick (typically just over a second at the defaults).

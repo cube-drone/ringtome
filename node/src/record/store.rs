@@ -41,11 +41,6 @@
 //! visibility - public chains go to anyone interested, private chains only to member-proven
 //! peers. There are no per-store sync knobs.
 
-// Built ahead of its consumers per STYLE.md's plan-in-hand clause: `read_public`/`PublicView`
-// and the posts `AppendLog` are Tier 4S's surface (serving strangers, the post feed). This
-// allow comes off when the first 4S route lands.
-#![allow(dead_code)]
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{LazyLock, Mutex};
 
@@ -129,7 +124,7 @@ pub struct Store {
 }
 
 /// The public slice of an identity's data, opened without credentials - for serving readers who
-/// aren't the owner (4S). Only public, read-only handles exist on it; the type is the gate.
+/// aren't the owner. Only public, read-only handles exist on it; the type is the gate.
 pub struct PublicView {
     db: Db,
 }

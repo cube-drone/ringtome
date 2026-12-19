@@ -325,25 +325,25 @@ mod tests {
     /// The three built in read as themselves; a list says what the environment says; and only a prod
     /// node outside the rig seeds without being told (2026-09-28).
     #[test]
-    fn the_starters_are_the_two_and_only_where_meant() {
-        let two = parse(BUILT_IN).expect("the built-in list parses");
-        assert_eq!(two.len(), 3, "HDT2, Cube Drone, and Tom");
+    fn the_starters_are_the_three_and_only_where_meant() {
+        let three = parse(BUILT_IN).expect("the built-in list parses");
+        assert_eq!(three.len(), 3, "HDT2, Cube Drone, and Tom");
         assert_eq!(
-            (two[2].trust.as_str(), two[2].interest.as_str(), two[2].rebroadcasts.as_str()),
+            (three[2].trust.as_str(), three[2].interest.as_str(), three[2].rebroadcasts.as_str()),
             ("low", "low", "low"),
             "Tom: there, and quiet"
         );
         assert_eq!(
-            (two[0].trust.as_str(), two[0].interest.as_str(), two[0].rebroadcasts.as_str()),
+            (three[0].trust.as_str(), three[0].interest.as_str(), three[0].rebroadcasts.as_str()),
             ("medium", "medium", "medium")
         );
         assert_eq!(
-            (two[1].trust.as_str(), two[1].interest.as_str(), two[1].rebroadcasts.as_str()),
+            (three[1].trust.as_str(), three[1].interest.as_str(), three[1].rebroadcasts.as_str()),
             ("medium", "low", "low")
         );
-        assert_eq!(two[0].via, vec!["9rZH3e1NMMVvnaM8BCtwXM4CMAaC2oYgwXD3ZCp1XVGX".to_string()]);
+        assert_eq!(three[0].via, vec!["9rZH3e1NMMVvnaM8BCtwXM4CMAaC2oYgwXD3ZCp1XVGX".to_string()]);
         assert_eq!(
-            two.iter().map(|s| s.moderates).collect::<Vec<_>>(),
+            three.iter().map(|s| s.moderates).collect::<Vec<_>>(),
             vec![true, false, false],
             "everyone starts out taking the official list, and only that one (plans/MODERATION.md)"
         );

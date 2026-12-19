@@ -4,9 +4,10 @@
 //! identity, deliberately a different animal from any identity key (the protocol never treats a
 //! signature from one as valid in the other's role; see PROJECT_PLAN, Signature domains).
 //!
-//! v1 runs `presets::Minimal`: no relays, no discovery, no external infrastructure. Peers are
-//! reached by explicit addresses carried in the add-a-node codes. `presets::N0` (relays + pkarr
-//! publishing) is the flagged upgrade path for when there is a public network to join.
+//! The discovery mode picks iroh's preset ([`build_endpoint`]). Mainline, the public network,
+//! runs `presets::N0`: relays and iroh's own discovery, so dial-by-id works anywhere. Every other
+//! mode runs `presets::Minimal`, with no external infrastructure, and reaches peers by the
+//! addresses in its own directory and in add-a-node codes.
 
 use anyhow::{anyhow, Context, Result};
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};

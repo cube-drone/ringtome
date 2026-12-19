@@ -57,7 +57,7 @@ fn evictable(
     !hosted && !dialed && !has_fragments && !demanded && !looked && rested
 }
 
-/// One pass of the sweep (registered in main.rs, slow beat): walk every database on disk,
+/// One pass of the sweep (registered in lib.rs, slow beat): walk every database on disk,
 /// keep everything anyone wants, evict the rest with their traces. Per-mirror failures are
 /// absorbed and logged - one wedged file must not stop the fleet's retention - and the next
 /// beat retries anything left behind.

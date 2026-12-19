@@ -186,8 +186,9 @@ pub fn decode_busy(reason: &[u8]) -> Option<Vec<BusyReferral>> {
 }
 
 /// One chain's held range: this peer holds entries `floor..=head` of `(author, service)`.
-/// v1 nodes always hold full chains (`floor == 0`); the wire carries the floor anyway because
-/// retrofitting shallowness into a dense-from-zero format would be a protocol break.
+/// A follow may hold only a suffix of a content chain (`floor > 0`, PROJECT_PLAN's Peeks, ruling 8);
+/// the wire carried the floor from the first build, before any node held less than a whole chain,
+/// because retrofitting shallowness into a dense-from-zero format would have been a protocol break.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frontier {
     pub author: [u8; 32],
@@ -509,7 +510,7 @@ impl SyncMessage {
                     _ => return Err(ProtoError::BadEntry("proof must be [] or [leaf, sig]")),
                 };
                 // Arity 4 is the pre-scoping shape: an unscoped Hello. Kept decodable so
-                // old frames and captures still read; encode always writes arity 5.
+                // old frames and captures still read; encode always writes every slot (`HELLO_ARITY`).
                 let wanted = if arity >= 5 {
                     let n = r.array()?;
                     if n > MAX_WANTED_SERVICES as u64 {

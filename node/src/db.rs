@@ -1506,7 +1506,7 @@ impl UserDbManager {
     }
 }
 
-/// One WAL-maintenance beat (registered in main.rs): truncate node.db's log and every OPEN
+/// One WAL-maintenance beat (registered in lib.rs): truncate node.db's log and every OPEN
 /// user db's, on the slow timer. The policy lives here beside `Db::checkpoint`, whose doc
 /// carries the why (turso's auto-checkpoint bounds work, not the file; the 568MB WAL of
 /// 2026-08-05); `open_handles` carries why the walk is the warm set and not the disk.

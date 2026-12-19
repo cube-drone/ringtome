@@ -1,8 +1,8 @@
 //! HTTP routes for identities: create one, list the caller's, and work with an identity's
 //! chains - profile get/set, view rebuild, and the raw entry log.
 //!
-//! Everything under `/api/identity/{root}/...` is owner-gated for M1: the session's account must
-//! own the identity. (Public serving of profiles is an M3/M4 concern, arriving with sync.)
+//! Everything under `/api/identity/{root}/...` is owner-gated: the session's account must own the
+//! identity. Public serving is idface.rs's, under `/api/id/` and `/id/`.
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
@@ -110,7 +110,7 @@ pub fn router(limits: BodyLimits) -> Router<AppState> {
                 .delete(clear_banner_handler)
                 .layer(axum::extract::DefaultBodyLimit::max(limits.upload)),
         )
-        // M3: multi-node.
+        // Adoption: one persona on more than one node.
         .route("/api/identity/adopt/begin", post(adopt_begin_handler))
         .route("/api/identity/adopt/complete", post(adopt_complete_handler))
         .route("/api/identity/{root}/nodes", post(authorize_node_handler))
@@ -562,7 +562,7 @@ async fn entries_handler(
     })))
 }
 
-/// Adoption codes travel as opaque strings (JSON today, QR clothing in M4).
+/// Adoption codes travel as opaque strings (JSON).
 #[derive(Serialize)]
 struct CodeResponse {
     code: String,
@@ -9654,7 +9654,7 @@ struct TaxonomyMemberEntry {
     root: String,
     doc_id: String,
     /// The docs-list summary for members whose documents this node holds; `null` for another
-    /// identity's document (representable in the list, renderable when 4S serves it) - and for
+    /// identity's document (representable in the list) - and for
     /// a member that is a taxonomy (see `taxonomy`).
     doc: Option<DocSummary>,
     /// Present when this member is one of the identity's own taxonomies: the tree, expanded in

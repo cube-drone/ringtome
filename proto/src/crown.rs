@@ -1160,7 +1160,7 @@ mod tests {
         assert!(tree.usurper_stamp_for_new_child(&[0xEE; 32]).is_none());
     }
 
-    /// The M2 exit property: arbitrary honest trees are always totally ordered, with no
+    /// The key tree's founding property: arbitrary honest trees are always totally ordered, with no
     /// tiebreaker needed, and the resolution is independent of entry arrival order. Seeded LCG
     /// instead of a proptest dependency: deterministic, replayable by seed, zero deps.
     #[test]

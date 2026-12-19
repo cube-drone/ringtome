@@ -3,8 +3,8 @@
 //! Two copy-pastes: the joining node emits a *request code* (its fresh leaf key + how to reach
 //! it); the identity's root node turns that into a signed authorization and emits a *grant code*
 //! (the root + how to reach the granter); the joining node completes by syncing the identity
-//! chains and finding its own authorization there. Codes are JSON - the M4 client dresses them
-//! as QR.
+//! chains and finding its own authorization there. Codes are JSON; a client is free to
+//! dress one as a QR code.
 //!
 //! This module owns the `pending_adoptions` table (the joining node's between-steps state).
 
@@ -208,7 +208,7 @@ pub async fn begin(state: &AppState, account_id: &Uuid) -> Result<RequestCode, A
 }
 
 /// Step 2, on the granting node: this node's leaf signs the newcomer into the tree as its own
-/// child and emits the grant code. ANY Active member may grant (the M3 root-only trim was
+/// child and emits the grant code. ANY Active member may grant (the early root-only trim was
 /// un-trimmed 2026-07-24 - `Crown::usurper_stamp_for_new_child` computes the stamp at any
 /// depth), so invitation chains daisy: A founds, B joins from A, C joins from B, and the tree
 /// records exactly who vouched for whom in its rank paths.
@@ -254,7 +254,7 @@ pub async fn authorize_node(
             "that key is already in the tree"
         )));
     }
-    // Any Active member may extend the tree (the M3 root-only trim, un-trimmed 2026-07-24:
+    // Any Active member may extend the tree (the early root-only trim, un-trimmed 2026-07-24:
     // rank-path growth was always the model - spare-key succession depends on it - and the
     // crown computes the junior stamp now). A node whose own leaf has been revoked cannot
     // grant: its authorize entries would be quarantined anyway, so refuse in words up front.

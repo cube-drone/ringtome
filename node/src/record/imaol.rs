@@ -4,7 +4,7 @@
 //! The `entries` table in each per-user DB is the local copy of the signed log - the author's
 //! exact bytes, one row per entry. Everything else in that DB is a *view*: rebuildable at any
 //! time by replaying and re-validating the log (`rebuild_views`), which is the disposability
-//! promise the per-user databases are built on. In M3 the entries table is also exactly what
+//! promise the per-user databases are built on. The entries table is also exactly what
 //! replicates between nodes; nothing in this module may trust a row without re-validating it.
 
 use crate::db::Db;
@@ -1234,7 +1234,7 @@ pub(crate) async fn refold_after_eviction(
 
 /// Wipe every materialized view and rebuild it by replaying the entries log, re-validating the
 /// full chain as it goes: strict decode, signature, dense seqs, hash links. Returns the number of
-/// entries replayed. This is the M1 exit demo and the standing proof that the views are caches,
+/// entries replayed. This is the standing proof that the views are caches,
 /// not truth.
 ///
 /// The encrypted views (doc versions, private registers/sets) cannot be refolded here - replay
@@ -1670,7 +1670,6 @@ pub(crate) async fn clone_entries_for_test(src: &Db, dst: &Db) {
 ///
 /// Deliberately tolerant of incomplete history: nothing here assumes seq 0 is present, which is
 /// the read-path posture suffix sync needs (PROJECT_PLAN, Shallow Sync).
-#[allow(dead_code)] // consumer: the store's AppendLog, routed in Tier 4S (plan-in-hand)
 pub async fn entries_page(
     db: &Db,
     service_id: u32,

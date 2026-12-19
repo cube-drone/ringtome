@@ -160,7 +160,7 @@ pub async fn create(
     // 6. The identity chain's genesis: root authorizes the recovery key as its first child,
     //    stamped with the usurper list [root]. Being first is what makes it senior to everything
     //    that ever comes after. (Steps 3-6 are not atomic; a crash between them leaves an
-    //    identity whose chain lacks its genesis. Single-process M2 accepts this; the identity is
+    //    identity whose chain lacks its genesis. That is accepted: the identity is
     //    unusable-but-recreatable, and creation is cheap by design.)
     let stamp = Authorize {
         child: recovery_pubkey,
@@ -730,7 +730,8 @@ pub async fn load_signing_key(
             "identity not found"
         )));
     };
-    // Pre-M3 rows have no leaf column value; they were created when the node key was the root.
+    // Rows from before leaf keys have no leaf column value; they were created when the node key
+    // was the root.
     let key_name = leaf.unwrap_or_else(|| root_pubkey.to_string());
     signing_key_named(keystore, &key_name)
 }
