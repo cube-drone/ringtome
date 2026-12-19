@@ -1076,6 +1076,20 @@ pub async fn follow_rename(
 /// the bucket's book facts forget the id (a tombstone is final for it - the next rollout
 /// mints a fresh book) and the pending plan, if any, is dropped. The fold is drained so the
 /// author's next read is already true - the takedown's own idiom.
+/// What [`take_down`] answers for a notebook with no book out: its own type, so the door can say
+/// so as a 400 without reading the words (STYLE: never sniff error strings; POLISH_AUDIT,
+/// 2026-12-19).
+#[derive(Debug)]
+pub struct NoPublishedBook;
+
+impl std::fmt::Display for NoPublishedBook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("this notebook has no published book")
+    }
+}
+
+impl std::error::Error for NoPublishedBook {}
+
 pub async fn take_down(
     state: &AppState,
     data: &store::Store,
@@ -1095,7 +1109,7 @@ pub async fn take_down(
         .and_then(|h| hex::decode(h).ok())
         .and_then(|b| <[u8; 16]>::try_from(b.as_slice()).ok())
     else {
-        return Err(anyhow!("this notebook has no published book"));
+        return Err(NoPublishedBook.into());
     };
     let book_key = facts
         .key

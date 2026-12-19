@@ -4582,7 +4582,7 @@ async fn book_takedown_handler(
 ) -> Result<Json<crate::books::Takedown>, AppError> {
     let data = store::open(&state, &session.account.id, &root).await?;
     let took = crate::books::take_down(&state, &data, &root, &bucket).await.map_err(|e| {
-        if e.to_string().contains("no published book") {
+        if e.downcast_ref::<crate::books::NoPublishedBook>().is_some() {
             AppError::BadRequest(crate::msg!(
                 "identity.routes.this-notebook-has-no-published",
                 "this notebook has no published book"

@@ -532,6 +532,12 @@ describe('books: a notebook rolls out as one book', function () {
             404,
             'the book is gone',
         );
+        // And taking down what is already down says so (POLISH_AUDIT, 2026-12-19: the door found
+        // this 400 by reading its error's words).
+        const downAgain = await ada(`api/identity/${adaRoot}/books/${bucket}`, {
+            method: 'DELETE',
+        });
+        assert.equal(downAgain.status, 400, await downAgain.text());
         for (const p of pagePosts)
             assert.equal((await ada(`api/id/${adaRoot}/posts/${p}`)).status, 404, 'a page is gone');
         if (updatePost)
