@@ -668,12 +668,10 @@ pub async fn bind(config: Config) -> anyhow::Result<Bound> {
         let state = state.clone();
         std::sync::Arc::new(move |hash| Box::pin(quarantine::arrived(state.clone(), hash)))
     });
+    // What this node's moderation refuses, before the first exchange is answered (moderation.rs):
+    // known before the accept loop starts, where it used to be worked out beside it.
+    moderation::load_at_boot(&state).await;
     net::p2p::spawn_accept_loop(endpoint, state.clone());
-    // What this node's moderation refuses, before the first exchange is answered (moderation.rs).
-    tokio::spawn({
-        let state = state.clone();
-        async move { moderation::recompute(&state).await }
-    });
     // Arm the blob reaper: until this line, the store's GC aborts every run. From here, each
     // round marks from the node's own reference ledgers (reaper::live_set) and sweeps the rest.
     reaper::arm(&state);

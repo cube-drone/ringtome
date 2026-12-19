@@ -83,8 +83,49 @@ pub fn refuses_node(endpoint: &[u8; 32]) -> bool {
 /// Work out again what the node refuses - at boot, when a list moves, when an administrator
 /// changes whose lists they take - and clear out what a newly refused persona left here.
 pub async fn recompute(state: &AppState) {
-    if let Err(e) = recompute_inner(state).await {
-        tracing::warn!(error = ?e, "could not work out what this node's moderation refuses");
+    match recompute_inner(state).await {
+        Ok(newly) => clear_out_all(state, newly).await,
+        Err(e) => {
+            tracing::warn!(error = ?e, "could not work out what this node's moderation refuses")
+        }
+    }
+}
+
+/// At boot (POLISH_AUDIT, 2026-12-19): what the node refuses is known before the accept loop
+/// answers anyone, and what those refusals clear out goes on in the background. A boot whose
+/// lists can't be read tries again each minute until they can, rather than running with no
+/// refusals until some list happens to move.
+pub async fn load_at_boot(state: &AppState) {
+    match recompute_inner(state).await {
+        Ok(newly) => {
+            let state = state.clone();
+            tokio::spawn(async move { clear_out_all(&state, newly).await });
+        }
+        Err(e) => {
+            tracing::error!(error = ?e, "could not work out what this node's moderation refuses; trying again each minute");
+            let state = state.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    match recompute_inner(&state).await {
+                        Ok(newly) => {
+                            tracing::info!("this node's moderation refusals are read at last");
+                            clear_out_all(&state, newly).await;
+                            return;
+                        }
+                        Err(e) => {
+                            tracing::warn!(error = ?e, "the moderation refusals still can't be read")
+                        }
+                    }
+                }
+            });
+        }
+    }
+}
+
+async fn clear_out_all(state: &AppState, newly: Vec<String>) {
+    for root in newly {
+        clear_out(state, &root).await;
     }
 }
 
@@ -108,7 +149,9 @@ pub async fn administrator_roots(state: &AppState) -> Result<BTreeSet<String>> {
     Ok(admins)
 }
 
-async fn recompute_inner(state: &AppState) -> Result<()> {
+/// What the node refuses, worked out and put in force; the answer is the personas newly refused,
+/// whose holdings the caller clears out.
+async fn recompute_inner(state: &AppState) -> Result<Vec<String>> {
     let _one = RECOMPUTING.lock().await;
     let admins = administrator_roots(state).await?;
     let mut next = Refused::default();
@@ -140,7 +183,7 @@ async fn recompute_inner(state: &AppState) -> Result<()> {
     next.personas.retain(|r| !own.contains(r));
     let before = REFUSED.read().map(|r| r.clone()).unwrap_or_default();
     if before == next {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let newly: Vec<String> = next.personas.difference(&before.personas).cloned().collect();
     tracing::info!(
@@ -160,10 +203,7 @@ async fn recompute_inner(state: &AppState) -> Result<()> {
     if let Ok(mut r) = REFUSED.write() {
         *r = next;
     }
-    for root in newly {
-        clear_out(state, &root).await;
-    }
-    Ok(())
+    Ok(newly)
 }
 
 /// A newly refused persona: everything this node held of them goes, through each table's owner.
