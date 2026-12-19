@@ -22,9 +22,6 @@ export const LEFT_OUT = {
     tags: 'notTags',
 };
 
-/// Whose tags count (ruling 12): everyone's you can see, or only the author's and yours.
-export const TAG_SCOPES = ['all', 'ours'];
-
 /// The ranges (Curtis, 2026-10-12): a year from and to, and a length from and to, in seconds - each
 /// null when unset. A song with no year is outside any year range.
 export const RANGES = ['yearMin', 'yearMax', 'lengthMin', 'lengthMax'];

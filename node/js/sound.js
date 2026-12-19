@@ -33,8 +33,6 @@ let on = (() => {
     }
 })();
 
-export const soundOn = () => on;
-
 export const setSoundOn = (next) => {
     on = !!next;
     try {

@@ -16,9 +16,6 @@
 // `#rrggbb`, whole numbers everywhere - so the two languages can never disagree about escaping or
 // number formatting.
 
-/// The format name a drawing document carries (the version header's `format`).
-export const DRAWING_FORMAT = 'drawing';
-
 /// The canvas every drawing is made on, in its own units: points are stored in these, and the
 /// display scales to fit. Fixed so a drawing looks the same on every screen.
 /// 800 wide because that is the most the node keeps of any picture (media/image.rs, MAIN_BOUND): a

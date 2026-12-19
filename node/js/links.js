@@ -9,7 +9,7 @@ import htm from 'htm';
 
 import { toBase58 } from './speakable.js';
 import { ringtomePath, withHints, PREFIX, localOfAnswer } from './pure/ringtome.js';
-import { bucketHref, bucketHint } from './pure/naming.js';
+import { bucketHint } from './pure/naming.js';
 import { appById, appPath } from './pure/apps.js';
 import { api } from './net.js';
 import { Chip } from './doc/chips.js';
@@ -237,9 +237,6 @@ export const quarantineHref = (hash) =>
 
 /// Import/export's two tabs (plans/EXPORT.md): `export` (the default) and `import`.
 export const importExportHref = (tab = 'export') => settingsHref(`import-export/${tab}`);
-
-/// A notebook's own list.
-export const notebookHref = (bucketName, roster) => bucketHref(bucketName, roster);
 
 /// A chat room, or one line in it.
 export const roomHref = (authorHex, doc, line = null) =>
