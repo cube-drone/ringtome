@@ -393,7 +393,9 @@ names a PROJECT_PLAN section.
 cd node && just install && just start       # server + UI watchers in one terminal (Ctrl-C stops everything)
 ```
 
-Other useful commands (from `node/`, unless cargo):
+Other useful commands (from `node/`, unless cargo). The node bakes its UI in, so
+bare `cargo` needs `just install` (or `just ui-ready`) to have built it once;
+the `just` recipes that compile do that themselves.
 
 ```sh
 cargo build                 # everything

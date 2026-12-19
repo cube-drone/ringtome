@@ -13,6 +13,7 @@ fn main() {
     store_build();
     let manifest =
         PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"));
+    ui_built(&manifest);
     let root = manifest.join("../default_media");
     // A directory here is scanned whole by cargo: an added, removed or changed file reruns this.
     println!("cargo:rerun-if-changed={}", root.display());
@@ -31,6 +32,29 @@ fn main() {
     let dest = PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"))
         .join("default_media.rs");
     std::fs::write(dest, out).expect("writing the default media table");
+}
+
+/// The UI the node bakes in (src/ui.rs `include_str!`s the bundles, `include_bytes!`s the AV1
+/// player) is built by npm and `just`, not cargo, so a fresh clone has none of it. Said here, in
+/// words, rather than as three "couldn't read file" errors from deep in ui.rs (2026-12-17,
+/// POLISH_AUDIT item 20). Watched, so a build after they're made, or after they're gone, asks again.
+fn ui_built(manifest: &Path) {
+    let missing: Vec<&str> =
+        ["js/target/js/bundle.js", "js/target/css/bundle.css", "js/target/wasm/av1play.wasm"]
+            .into_iter()
+            .filter(|f| {
+                let path = manifest.join(f);
+                println!("cargo:rerun-if-changed={}", path.display());
+                !path.is_file()
+            })
+            .collect();
+    if !missing.is_empty() {
+        panic!(
+            "the node bakes in its UI, which isn't built yet ({}). Run `just ui-ready` in node/ \
+             (or `just install`, which runs it), then build again.",
+            missing.join(", ")
+        );
+    }
 }
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {

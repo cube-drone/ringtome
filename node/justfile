@@ -78,17 +78,17 @@ default:
 # Install every dependency the app needs to run (assumes node and rust already
 # exist): npm packages for the UI and the integration harness, and the Rust
 # workspace's crates via cargo fetch (downloads only - `just build` compiles).
-install: ui-install integration-install
+install: ui-install integration-install ui-ready
     cd "{{workspace}}" && cargo fetch
 
 # --- build / check ---------------------------------------------------------
 
 # Compile the workspace (debug).
-build:
+build: ui-ready
     cd "{{workspace}}" && cargo build
 
 # Fast type-check without producing a binary.
-check:
+check: ui-ready
     cd "{{workspace}}" && cargo check
 
 # Clippy lints, warnings-as-errors - ALL targets, tests included (2026-08-08). Test code is
@@ -96,7 +96,7 @@ check:
 # failures had accumulated in test modules without CI ever looking. Genuinely exceptional
 # cases carry an inline `#[allow]` with the reason, which is a decision on the record rather
 # than a silence.
-lint:
+lint: ui-ready
     cd "{{workspace}}" && cargo clippy --all-targets -- -D warnings
 
 # Every workflow builds with the Rust rust-toolchain.toml names (2026-12-17): the file is the one
@@ -134,7 +134,7 @@ prettier_globs := "'node/{js,integration,harness,tools}/**/*.{js,cjs,mjs}' '**/*
 # pipe or scrolled terminal eats it. (Installed to hunt the once-in-many-runs phantom flake,
 # which it caught on 2026-07-25: a temp-dir clock collision in db tests, since fixed. Kept -
 # it costs nothing and the next phantom won't announce itself either.)
-test-unit:
+test-unit: ui-ready
     #!/usr/bin/env bash
     set -uo pipefail
     cd "{{workspace}}"
@@ -394,6 +394,19 @@ ui-wasm:
     mkdir -p "{{justfile_directory()}}/js/target/wasm"
     cp "{{workspace}}/target/wasm32-wasip1/release/av1play.wasm" "{{justfile_directory()}}/js/target/wasm/av1play.wasm"
 
+# The UI the node bakes in, built if any of it is missing (2026-12-17, POLISH_AUDIT item 20): the
+# node `include_str!`s the bundles and `include_bytes!`s the AV1 player (src/ui.rs), so on a fresh
+# clone nothing compiles until they exist. Every recipe that compiles the node runs this first; it
+# costs a stat when they're there, and never rebuilds one that is - `just ui-build` does that.
+ui-ready:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{justfile_directory()}}/js"
+    [ -d node_modules ] || npm install
+    for f in target/js/bundle.js target/css/bundle.css target/wasm/av1play.wasm; do
+        [ -f "$f" ] || exec "{{just_executable()}}" --justfile "{{justfile()}}" ui-build
+    done
+
 # Production build of the Preact UI (JS + CSS bundles, and the AV1 player beside them).
 ui-build: ui-wasm
     cd "{{justfile_directory()}}/js" && mkdir -p target/js target/css && npx esbuild index.js --bundle --tree-shaking=true --metafile=target/js/meta.json --outfile=target/js/bundle.js --platform=browser --minify && npx esbuild index.css --bundle --outfile=target/css/bundle.css --external:'*.woff2' --external:'*.woff' --external:'*.ttf' --external:'*.png'
@@ -503,7 +516,7 @@ test-data personas="15" actions="15" seed="":
 # Boot a throwaway probe node on this checkout's scratch slot N (1-3).
 # `keep=1` boots on the slot's existing data instead of wiping it - a reboot, for timing what a
 # node does at boot over a persona it already holds.
-scratch n="3" keep="":
+scratch n="3" keep="": ui-ready
     #!/usr/bin/env bash
     set -uo pipefail
     case "{{n}}" in
