@@ -35,6 +35,8 @@
 //!    Retirement (self-issuable) honors all anchored history and leaves the subtree alive;
 //!    repudiation (strictly-senior-issuable) quarantines everything beyond the anchored prefixes
 //!    and kills the subtree, because a hostile key's child authorizations can be backdated.
+//!    A revocation too long for one entry is written as several of one disposition; their
+//!    anchors are joined, the first-applied word kept for any chain two of them anchor.
 //!    Anchors become per-(key, service) **ceilings** the content layer consults - and the
 //!    anchor's *hash*, not just its seq, is what a ceiling enforces: the sealed prefix is the
 //!    exact hash-linked chain culminating in `head_hash`. A revoked key is still attacker-held,
@@ -482,6 +484,32 @@ impl Crown {
                 (KeyStatus::Active, _) | (KeyStatus::Retired, Disposition::Repudiation)
             );
             if !apply {
+                // A revocation can need more anchors than one entry holds (a device that has
+                // written in a hundred rooms has a hundred room chains), so a node writes it as
+                // several revokes of one disposition, each repeating the identity anchor. A
+                // later one of the same disposition adds ceilings for chains not yet anchored;
+                // what is already anchored keeps the first-applied (most senior) word, and the
+                // identity seal is never moved. Found 2026-12-17 (plans/POLISH_AUDIT.md, item
+                // 5): past 64 chains a "now" revoke could not be written at all.
+                let same = matches!(
+                    (current, revocation.disposition),
+                    (KeyStatus::Retired, Disposition::Retirement)
+                        | (KeyStatus::Repudiated, Disposition::Repudiation)
+                );
+                if same {
+                    for Anchor { service: svc, instance, seq, head_hash } in &revocation.anchors {
+                        if *svc == service::IDENTITY_PUBLIC && instance.is_none() {
+                            continue;
+                        }
+                        self.ceilings.entry((revocation.target, *svc, *instance)).or_insert(
+                            Ceiling {
+                                final_seq: *seq,
+                                disposition: revocation.disposition,
+                                head_hash: *head_hash,
+                            },
+                        );
+                    }
+                }
                 continue;
             }
 
@@ -1426,6 +1454,40 @@ mod tests {
         assert_eq!(tree.rank_path(&tablet.pk()).unwrap(), &[1]);
         assert_eq!(tree.rejected().len(), 1);
         assert_eq!(tree.rejected()[0].entry_hash, *e3.hash());
+    }
+
+    #[test]
+    fn a_revocation_split_across_entries_anchors_every_chain() {
+        // Root repudiates the laptop in two entries: more chains than one revoke holds. Each
+        // repeats the identity anchor; together they anchor both room chains, whichever is
+        // applied first, and a retirement's anchors never join a repudiation's.
+        let (mut root, _recovery, laptop, phone, entries) = family();
+        let identity = laptop.head_anchor();
+        let room = |n: u8| Anchor {
+            service: service::CHAT,
+            instance: Some([n; 16]),
+            seq: 3,
+            head_hash: [n; 32],
+        };
+        let first = root.revoke(laptop.pk(), Disposition::Repudiation, vec![identity, room(1)]);
+        let second = root.revoke(laptop.pk(), Disposition::Repudiation, vec![identity, room(2)]);
+        let friendly = root.revoke(laptop.pk(), Disposition::Retirement, vec![identity, room(3)]);
+        for batch in [
+            vec![first.clone(), second.clone(), friendly.clone()],
+            vec![friendly.clone(), second.clone(), first.clone()],
+        ] {
+            let mut all = entries.clone();
+            all.extend(batch);
+            let tree = Crown::build(root.pk(), &all).unwrap();
+            assert_eq!(tree.status(&laptop.pk()), KeyStatus::Repudiated);
+            assert_eq!(tree.status(&phone.pk()), KeyStatus::Invalid);
+            for n in [1, 2] {
+                let c = tree.ceiling_of(&laptop.pk(), service::CHAT, Some([n; 16])).unwrap();
+                assert_eq!(c.head_hash, [n; 32]);
+                assert_eq!(c.disposition, Disposition::Repudiation);
+            }
+            assert!(tree.ceiling_of(&laptop.pk(), service::CHAT, Some([3; 16])).is_none());
+        }
     }
 
     #[test]

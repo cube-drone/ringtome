@@ -1079,7 +1079,10 @@ pub struct Revoke {
 }
 
 impl Revoke {
-    /// One anchor per (key, service) chain; the service registry is small.
+    /// One anchor per chain - per (key, service), and per instance for room chains, so a busy
+    /// device can have more chains than this; the node then writes several revokes and the
+    /// crown joins their anchors (`crown::Crown::build`, step 4). Bounded so one revoke stays
+    /// well inside `MAX_INLINE_PAYLOAD`.
     pub const MAX_ANCHORS: usize = 64;
 
     pub fn encode(&self) -> Result<Vec<u8>, ProtoError> {

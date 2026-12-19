@@ -3106,6 +3106,7 @@ export default {
     'identity.recovery-failed': 'recovery failed',
     'identity.identity-not-found': 'identity not found',
     'identity.this-nodes-key-is-not': "this node's key is not senior to the target",
+    'identity.too-many-chains-to-retire-yourself': 'this computer has written too many chains to retire itself, so retire it from another of your computers',
 
     // --- node/src/identity/adoption.rs ---
     'identity.adoption.unreadable-what': 'unreadable {what}',

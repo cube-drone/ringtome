@@ -810,17 +810,36 @@ pub async fn revoke_key(
             .collect(),
     };
 
-    let payload = Revoke { target, disposition, anchors }
-        .encode()
-        .map_err(|e| AppError::Internal(anyhow!("encoding revocation: {e}")))?;
-    let signed = crate::record::imaol::append(
-        &db,
-        &signer,
-        service::IDENTITY_PUBLIC,
-        entry_type::REVOKE,
-        Payload::Inline(payload),
-    )
-    .await?;
+    // One revoke holds `Revoke::MAX_ANCHORS`; a device that has written in many rooms has a chain
+    // per room, so a long list is split across several revokes, each repeating the identity
+    // anchor, and the crown joins their anchors (POLISH_AUDIT item 5). A self-retirement can't
+    // be split: the target's own chain is sealed by the first one, so a second would lie beyond
+    // the seal it set.
+    let chunks = revoke_chunks(anchors);
+    if chunks.len() > 1 && signer_pub == target {
+        return Err(AppError::BadRequest(crate::msg!(
+            "identity.too-many-chains-to-retire-yourself",
+            "this computer has written too many chains to retire itself, so retire it from another of your computers"
+        )));
+    }
+    let mut signed = None;
+    // one at a time: each revoke is appended to this signer's own chain, in order
+    for chunk in chunks {
+        let payload = Revoke { target, disposition, anchors: chunk }
+            .encode()
+            .map_err(|e| AppError::Internal(anyhow!("encoding revocation: {e}")))?;
+        signed = Some(
+            crate::record::imaol::append(
+                &db,
+                &signer,
+                service::IDENTITY_PUBLIC,
+                entry_type::REVOKE,
+                Payload::Inline(payload),
+            )
+            .await?,
+        );
+    }
+    let signed = signed.expect("revoke_chunks always yields at least one revoke");
 
     // The forward-secrecy boundary: a revoked key's server still holds its epoch keys, so every
     // revocation - retirement included, however friendly - rotates to a fresh epoch sealed to
@@ -872,6 +891,61 @@ pub async fn revoke_key(
 
     tracing::info!(root = %root_hex, target = %target_hex, ?disposition, "revoked key");
     Ok(hex::encode(signed.hash()))
+}
+
+/// A revocation's anchors as the revokes that carry them: one revoke while they fit, otherwise
+/// as many as it takes, the identity-chain anchor (if any) in every one so whichever the crown
+/// applies first seals the same identity prefix. Pure; never empty (a genesis cut is one revoke
+/// with no anchors).
+fn revoke_chunks(anchors: Vec<Anchor>) -> Vec<Vec<Anchor>> {
+    if anchors.len() <= Revoke::MAX_ANCHORS {
+        return vec![anchors];
+    }
+    let (identity, rest): (Vec<Anchor>, Vec<Anchor>) = anchors
+        .into_iter()
+        .partition(|a| a.service == service::IDENTITY_PUBLIC && a.instance.is_none());
+    let room = Revoke::MAX_ANCHORS - identity.len();
+    rest.chunks(room)
+        .map(|chunk| identity.iter().copied().chain(chunk.iter().copied()).collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod revoke_chunk_tests {
+    use super::*;
+
+    fn anchor(svc: u32, n: u8) -> Anchor {
+        let instance = (svc == service::CHAT).then_some([n; 16]);
+        Anchor { service: svc, instance, seq: u64::from(n), head_hash: [n; 32] }
+    }
+
+    #[test]
+    fn a_long_anchor_list_splits_with_the_identity_anchor_in_every_revoke() {
+        let mut anchors = vec![anchor(service::POSTS, 0), anchor(service::IDENTITY_PUBLIC, 0)];
+        anchors.extend((0..150).map(|n| anchor(service::CHAT, n)));
+        let chunks = revoke_chunks(anchors.clone());
+        assert_eq!(chunks.len(), 3);
+        for chunk in &chunks {
+            assert!(chunk.len() <= Revoke::MAX_ANCHORS);
+            assert_eq!(chunk[0], anchor(service::IDENTITY_PUBLIC, 0));
+            Revoke {
+                target: [9; 32],
+                disposition: Disposition::Repudiation,
+                anchors: chunk.clone(),
+            }
+            .encode()
+            .expect("every chunk fits one entry");
+        }
+        let carried: usize = chunks.iter().map(|c| c.len() - 1).sum();
+        assert_eq!(carried, anchors.len() - 1, "every other anchor is carried exactly once");
+    }
+
+    #[test]
+    fn a_short_list_or_a_genesis_cut_is_one_revoke() {
+        assert_eq!(revoke_chunks(Vec::new()), vec![Vec::<Anchor>::new()]);
+        let few = vec![anchor(service::IDENTITY_PUBLIC, 0), anchor(service::POSTS, 1)];
+        assert_eq!(revoke_chunks(few.clone()), vec![few]);
+    }
 }
 
 #[cfg(test)]
