@@ -23,7 +23,9 @@
 //!    **rank path** is its parent's rank path plus its birth index among the parent's children
 //!    (root = `[]`). The stamped usurper list is cross-checked against the list recomputed from
 //!    the parent's own history; a mismatch invalidates the authorization - this is what makes
-//!    truncated-lineage forgery unrepresentable rather than merely detectable.
+//!    truncated-lineage forgery unrepresentable rather than merely detectable. A child two
+//!    parents both authorize belongs to the more senior one (a junior claimant could otherwise
+//!    adopt a senior's new device just by being met first); the junior claim is struck.
 //! 3. **Order.** Authority is lexicographic comparison of rank paths: a prefix is an ancestor
 //!    (senior), and at a divergence the smaller branch index is senior. Total, local, stable
 //!    under partition - a brand-new child of the senior branch outranks an old child of the
@@ -119,6 +121,9 @@ struct Node {
     /// root. A ceiling on the parent's identity chain consults this: children born beyond the
     /// sealed prefix are phantoms.
     birth_seq: u64,
+    /// Hash of that authorize entry; the zero hash for the root. A more senior parent claiming
+    /// the same child strikes exactly this entry (`Crown::grow`).
+    birth_entry: [u8; HASH_LEN],
     /// Entry hash of the revocation this tree credited against the key, if any. A revoke can
     /// never anchor itself, so a *self*-retirement sits where seal-or-nothing would refuse it
     /// (one seq beyond its own anchor - or an anchorless chain's only entry); this names the
@@ -193,6 +198,7 @@ impl Crown {
                 rank_path: Vec::new(),
                 status: KeyStatus::Active,
                 birth_seq: 0,
+                birth_entry: [0; HASH_LEN],
                 revocation: None,
             },
         );
@@ -204,25 +210,14 @@ impl Crown {
             chains.insert(*author, tree.linearize(*author, candidates));
         }
 
-        // Grow the tree to fixpoint: processing an author's chain may admit new keys, whose
-        // chains then become processable. Usurper stamps are cross-checked as we go.
-        let mut usurpers: BTreeMap<Pubkey, Vec<Pubkey>> = BTreeMap::new();
-        usurpers.insert(root, Vec::new());
-        let mut processed: BTreeSet<Pubkey> = BTreeSet::new();
-        loop {
-            let ready: Vec<Pubkey> = tree
-                .nodes
-                .keys()
-                .filter(|k| !processed.contains(*k) && chains.contains_key(*k))
-                .copied()
-                .collect();
-            if ready.is_empty() {
-                break;
-            }
-            for author in ready {
-                tree.process_authorizations(&author, &chains[&author], &mut usurpers);
-                processed.insert(author);
-            }
+        // Grow the tree. A child authorized by two parents belongs to the more senior one: rank,
+        // never processing order, decides (rule 3). Growth runs by depth and then by pubkey, so
+        // a junior claimant can be met first; when the senior one turns up, its rival's
+        // authorization is struck and growth starts over without it. Each restart strikes one
+        // more entry, so this ends.
+        let mut struck: BTreeSet<[u8; HASH_LEN]> = BTreeSet::new();
+        while let Some(junior_claim) = tree.grow(&chains, &struck) {
+            struck.insert(junior_claim);
         }
 
         // Apply revocations most-senior-first (then lowest entry hash), so a senior's word about
@@ -271,13 +266,61 @@ impl Crown {
         accepted
     }
 
-    /// Walk one accepted chain and admit its validly-stamped children.
+    /// Grow the tree to fixpoint from the root: processing an author's chain may admit new keys,
+    /// whose chains then become processable. Usurper stamps are cross-checked as we go.
+    ///
+    /// Returns the hash of a junior claim to a child when a more senior parent's authorization
+    /// of the same child turns up: the caller strikes it and grows again from scratch, because
+    /// everything grown beneath the wrong parent (rank paths, the junior's later stamps) has to
+    /// be recomputed. Authorizations in `struck` are refused as evidence.
+    ///
+    /// Found 2026-12-17 (plans/POLISH_AUDIT.md, item 1): first-come admission let a junior key,
+    /// or a same-depth key with a smaller pubkey, adopt a senior parent's new device, outrank
+    /// it, and repudiate its subtree.
+    fn grow(
+        &mut self,
+        chains: &BTreeMap<Pubkey, Vec<&SignedEntry>>,
+        struck: &BTreeSet<[u8; HASH_LEN]>,
+    ) -> Option<[u8; HASH_LEN]> {
+        let root = self.root;
+        self.nodes.retain(|k, _| *k == root);
+        self.children.clear();
+        // Linearize records forks and nothing else, so every rejection belongs to this pass.
+        self.rejected.clear();
+
+        let mut usurpers: BTreeMap<Pubkey, Vec<Pubkey>> = BTreeMap::new();
+        usurpers.insert(root, Vec::new());
+        let mut processed: BTreeSet<Pubkey> = BTreeSet::new();
+        loop {
+            let ready: Vec<Pubkey> = self
+                .nodes
+                .keys()
+                .filter(|k| !processed.contains(*k) && chains.contains_key(*k))
+                .copied()
+                .collect();
+            if ready.is_empty() {
+                return None;
+            }
+            for author in ready {
+                let junior_claim =
+                    self.process_authorizations(&author, &chains[&author], &mut usurpers, struck);
+                if junior_claim.is_some() {
+                    return junior_claim;
+                }
+                processed.insert(author);
+            }
+        }
+    }
+
+    /// Walk one accepted chain and admit its validly-stamped children. Returns the hash of the
+    /// standing authorization of a child this (more senior) author also claims - see `grow`.
     fn process_authorizations(
         &mut self,
         author: &Pubkey,
         chain: &[&SignedEntry],
         usurpers: &mut BTreeMap<Pubkey, Vec<Pubkey>>,
-    ) {
+        struck: &BTreeSet<[u8; HASH_LEN]>,
+    ) -> Option<[u8; HASH_LEN]> {
         for e in chain {
             if e.entry().entry_type != entry_type::AUTHORIZE {
                 continue;
@@ -293,17 +336,30 @@ impl Crown {
                     continue;
                 }
             };
-            if authorization.child == self.root || self.nodes.contains_key(&authorization.child) {
+            if struck.contains(e.hash()) {
+                self.reject(e, "child claimed by a more senior parent");
+                continue;
+            }
+            if authorization.child == self.root {
                 self.reject(e, "child key already present in tree");
                 continue;
             }
-
             // Recompute the expected stamp: parent's usurpers + parent + parent's prior children.
             let mut expected = usurpers[author].clone();
             expected.push(*author);
             expected.extend(self.children.get(author).into_iter().flatten().copied());
             if authorization.usurpers != expected {
                 self.reject(e, "usurper stamp does not match parent history");
+                continue;
+            }
+
+            // A senior claim must be well-stamped before it can unseat anyone.
+            if let Some(existing) = self.nodes.get(&authorization.child) {
+                let standing_parent = existing.parent.expect("only the root has no parent");
+                if self.nodes[author].rank_path < self.nodes[&standing_parent].rank_path {
+                    return Some(existing.birth_entry);
+                }
+                self.reject(e, "child key already present in tree");
                 continue;
             }
 
@@ -318,12 +374,14 @@ impl Crown {
                     rank_path,
                     status: KeyStatus::Active,
                     birth_seq: e.entry().seq,
+                    birth_entry: *e.hash(),
                     revocation: None,
                 },
             );
             self.children.entry(*author).or_default().push(authorization.child);
             usurpers.insert(authorization.child, authorization.usurpers);
         }
+        None
     }
 
     fn apply_revocations(&mut self, chains: &BTreeMap<Pubkey, Vec<&SignedEntry>>) {
@@ -1313,6 +1371,61 @@ mod tests {
         // was never credited (fork loser -> Unknown; fork winner -> disproven by the anchor).
         assert_ne!(baseline.status(&phantom.pk()), KeyStatus::Active);
         assert_eq!(baseline.forks().len(), 1, "the equivocation is on the record");
+    }
+
+    #[test]
+    fn a_child_claimed_twice_belongs_to_the_senior_parent() {
+        // root -> laptop [0] -> phone [0, 0]; root -> thief [1]. The phone adds a tablet; the
+        // thief (a compromised junior that sits shallower, so growth meets it first) authorizes
+        // the same tablet to adopt it. Rank decides, not processing order: the tablet is the
+        // phone's, and the phone's next child - whose stamp names the tablet - stands too.
+        let mut root = TestKey::new(1, vec![]);
+        let (mut laptop, e0) = root.authorize(2);
+        let (mut thief, e1) = root.authorize(3);
+        let (mut phone, e2) = laptop.authorize(4);
+        let (tablet, e3) = phone.authorize(5);
+        let (watch, e4) = phone.authorize(6);
+        let (stolen, e5) = thief.authorize(5);
+        assert_eq!(stolen.pk(), tablet.pk());
+
+        let entries = vec![e0, e1, e2, e3, e4, e5.clone()];
+        for perm in 0..entries.len() {
+            let mut shuffled = entries.clone();
+            shuffled.rotate_left(perm);
+            if perm % 2 == 1 {
+                shuffled.reverse();
+            }
+            let tree = Crown::build(root.pk(), &shuffled).unwrap();
+            assert_eq!(tree.rank_path(&tablet.pk()).unwrap(), &[0, 0, 0], "perm {perm}");
+            assert_eq!(tree.rank_path(&watch.pk()).unwrap(), &[0, 0, 1], "perm {perm}");
+            assert_eq!(tree.status(&watch.pk()), KeyStatus::Active, "perm {perm}");
+            assert!(tree.children_of(&thief.pk()).is_empty(), "perm {perm}");
+            assert_eq!(
+                tree.rejected(),
+                &[Rejected {
+                    entry_hash: *e5.hash(),
+                    reason: "child claimed by a more senior parent"
+                }],
+                "perm {perm}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_junior_claim_to_a_seniors_child_is_refused_when_met_second() {
+        // The same theft, with the junior deeper than the senior parent: growth meets the
+        // senior claim first, and the junior one is refused outright.
+        let mut root = TestKey::new(1, vec![]);
+        let (mut laptop, e0) = root.authorize(2);
+        let (mut phone, e1) = laptop.authorize(3);
+        let (tablet, e2) = root.authorize(4);
+        let (stolen, e3) = phone.authorize(4);
+        assert_eq!(stolen.pk(), tablet.pk());
+
+        let tree = Crown::build(root.pk(), &[e0, e1, e2, e3.clone()]).unwrap();
+        assert_eq!(tree.rank_path(&tablet.pk()).unwrap(), &[1]);
+        assert_eq!(tree.rejected().len(), 1);
+        assert_eq!(tree.rejected()[0].entry_hash, *e3.hash());
     }
 
     #[test]
