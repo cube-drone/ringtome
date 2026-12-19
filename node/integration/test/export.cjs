@@ -101,6 +101,13 @@ describe('exports: a persona as one zip', function () {
         assert.ok(['queued', 'running', 'ready'].includes(started.status), started.status);
         const done = await ready();
         assert.ok(done.bytes > 0 && done.made_ms > 0, JSON.stringify(done));
+        const dataDir = process.env.RINGTOME_TEST_DATA_DIR;
+        if (dataDir && process.platform !== 'win32') {
+            // The whole persona, decrypted: its owner's alone on the server's disk (POLISH_AUDIT
+            // item 10).
+            const kept = path.join(dataDir, 'exports', `${adaRoot}.zip`);
+            assert.equal(fs.statSync(kept).mode & 0o777, 0o600, 'readable by its owner only');
+        }
         const res = await ada(`api/identity/${adaRoot}/export/download`);
         assert.equal(res.status, 200);
         assert.equal(res.headers.get('content-type'), 'application/zip');

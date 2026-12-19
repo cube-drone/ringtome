@@ -167,11 +167,12 @@ async fn run(state: &AppState, id: &str) -> Result<(PathBuf, u64)> {
     tokio::fs::create_dir_all(&out_dir)
         .await
         .with_context(|| format!("creating the backup directory {}", out_dir.display()))?;
+    // One backup runs at a time, so whatever a failed or killed earlier one left - a staged tree
+    // of loose keys, a half-packed archive - is nobody's now (POLISH_AUDIT item 10).
+    sweep_leftovers(&out_dir).await;
     let staging = out_dir.join(format!(".staging-{id}"));
-    if staging.exists() {
-        tokio::fs::remove_dir_all(&staging).await.ok();
-    }
-    tokio::fs::create_dir_all(&staging).await.context("creating the staging directory")?;
+    // Owner-only: the staged tree is the keys and databases, loose, until it is packed.
+    crate::keystore::create_private_dir(&staging).context("creating the staging directory")?;
     say(format!("backing up {} into {}", data.display(), out_dir.display()));
 
     let result = async {
@@ -229,6 +230,22 @@ async fn run(state: &AppState, id: &str) -> Result<(PathBuf, u64)> {
     .await;
     tokio::fs::remove_dir_all(&staging).await.ok();
     result
+}
+
+/// Remove what earlier runs left in the backup directory: `.staging-*` trees and `*.partial`
+/// archives. Finished archives (`backup_<UTC>.tar.gz`) are never touched here.
+async fn sweep_leftovers(out_dir: &Path) {
+    let Ok(mut read) = tokio::fs::read_dir(out_dir).await else { return };
+    while let Ok(Some(entry)) = read.next_entry().await {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(".staging-") {
+            if let Err(e) = tokio::fs::remove_dir_all(entry.path()).await {
+                tracing::warn!(path = %entry.path().display(), "clearing an old staging tree: {e}");
+            }
+        } else if name.starts_with("backup_") && name.ends_with(".partial") {
+            let _ = tokio::fs::remove_file(entry.path()).await;
+        }
+    }
 }
 
 /// `(data file, staged copy)` for files under the data directory.
@@ -295,7 +312,8 @@ fn is_database_file(path: &Path) -> bool {
 
 /// Pack the staged tree as a gzipped tarball.
 fn pack(staging: &Path, out: &Path) -> Result<()> {
-    let file = std::fs::File::create(out).with_context(|| format!("creating {}", out.display()))?;
+    let file = crate::keystore::create_private(out)
+        .with_context(|| format!("creating {}", out.display()))?;
     let gz = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut tar = tar::Builder::new(gz);
     tar.append_dir_all(".", staging).context("packing the backup")?;

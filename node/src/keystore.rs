@@ -151,6 +151,32 @@ fn load_or_create_envelope_key_file(data_directory: &Path) -> Result<chacha20pol
     Ok(key)
 }
 
+/// Create (or truncate) a file only its owner can read - 0600 on Unix, from the moment it exists,
+/// so no other user on the machine ever gets a window on it; plain `File::create` elsewhere. For
+/// files that carry keys or decrypted persona data: backups and exports (POLISH_AUDIT item 10,
+/// 2026-12-17: both were made with the default mode, usually 0644).
+pub fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+
+/// Make a directory (and its parents) that only its owner can enter - 0700 on Unix.
+pub fn create_private_dir(path: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
 /// Write a file with owner-only permissions (0600 on Unix; best-effort elsewhere).
 fn write_private_file(path: &Path, contents: &[u8]) -> Result<()> {
     std::fs::write(path, contents)?;

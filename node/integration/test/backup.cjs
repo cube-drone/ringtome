@@ -89,6 +89,10 @@ describe('backups: the node packs itself, and the archive restores', function ()
             !fs.existsSync(`${archive}.partial`),
             'and nothing half-written is left beside it',
         );
+        if (process.platform !== 'win32') {
+            // It holds every key the node has: its owner's alone (POLISH_AUDIT item 10).
+            assert.equal(fs.statSync(archive).mode & 0o777, 0o600, 'readable by its owner only');
+        }
         const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).split('\n');
         const has = (name) => listing.some((l) => l.replace(/^\.\//, '') === name);
         assert.ok(has('envelope.key'), 'the key that unlocks the rest');

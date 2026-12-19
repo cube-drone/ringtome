@@ -384,7 +384,8 @@ fn writer(
     mut entries: tokio::sync::mpsc::Receiver<Entry>,
     finished: std::sync::mpsc::Receiver<bool>,
 ) -> Result<()> {
-    let file = std::fs::File::create(&partial)
+    // Owner-only: the zip is the whole persona, decrypted (POLISH_AUDIT item 10).
+    let file = crate::keystore::create_private(&partial)
         .with_context(|| format!("creating {}", partial.display()))?;
     let mut zip = zip::ZipWriter::new(std::io::BufWriter::new(file));
     // Stored, not deflated, for what is already compressed: pictures, video and sound.
