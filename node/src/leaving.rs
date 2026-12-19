@@ -228,12 +228,33 @@ async fn leave(state: &AppState, account: &Uuid, root: &str) -> Result<(usize, u
         }
     };
 
-    crate::identity::detach(&state.node_db, account, root).await?;
-    if let Err(e) = crate::webpush::forget_persona(state, root).await {
-        tracing::warn!(root = %root, error = ?e, "could not drop a deleted persona's push subscriptions");
-    }
-    // The key last: everything above that signs or proves membership needed it.
-    state.keystore.remove(&me).map_err(AppError::Internal)?;
+    let_go(state, account, root, Some(&me)).await?;
     tracing::info!(root = %root, told, tried, "a persona was deleted from this computer");
     Ok((told, tried))
+}
+
+/// What this node keeps for a persona, let go: the account's link to it, its push subscriptions,
+/// its export (a decrypted copy of the whole persona), the ePub cache (private notebooks in the
+/// clear), and this computer's key file, if the caller knows which it is. The one teardown both
+/// ways out take - this computer leaving the persona (`leave`), and an administrator evicting the
+/// account (accounts.rs) - because they had drifted: eviction only unlinked, and neither removed
+/// the export (POLISH_AUDIT item 9, 2026-12-17). What the node held of the persona's chains is
+/// an ordinary mirror from here, which the mirror sweep collects.
+pub async fn let_go(
+    state: &AppState,
+    account: &Uuid,
+    root: &str,
+    key: Option<&str>,
+) -> Result<(), AppError> {
+    crate::identity::detach(&state.node_db, account, root).await?;
+    if let Err(e) = crate::webpush::forget_persona(state, root).await {
+        tracing::warn!(root = %root, error = ?e, "could not drop a departing persona's push subscriptions");
+    }
+    crate::export::forget(state, root);
+    crate::epub::forget_cache(state);
+    // The key last: everything before this that signs or proves membership needed it.
+    if let Some(key) = key {
+        state.keystore.remove(key).map_err(AppError::Internal)?;
+    }
+    Ok(())
 }

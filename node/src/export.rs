@@ -229,6 +229,26 @@ fn zip_path(state: &AppState, root: &str) -> PathBuf {
     exports_dir(state).join(format!("{root}.zip"))
 }
 
+/// Forget a persona's export, for a persona leaving this node: the running one is cancelled and
+/// the zip - a decrypted copy of the whole persona - its status file and any partial file go
+/// (POLISH_AUDIT item 9, 2026-12-17: eviction and deletion both left the zip behind).
+pub fn forget(state: &AppState, root: &str) {
+    if let Some(old) = state.exports.jobs.lock().expect("exports poisoned").remove(root) {
+        old.task.abort();
+    }
+    let _ = std::fs::remove_file(zip_path(state, root));
+    let _ = std::fs::remove_file(state_path(state, root));
+    let partial_prefix = format!("{root}.");
+    if let Ok(read) = std::fs::read_dir(exports_dir(state)) {
+        for entry in read.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with(&partial_prefix) && name.ends_with(".partial") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
 /// Start a persona's export, replacing whatever it had: the queued or running one is cancelled and
 /// the last zip deleted, so there is only ever the one on its way.
 pub fn start(state: &AppState, root: &str, choice: Choice) -> Report {

@@ -1293,6 +1293,17 @@ fn cache_dir(state: &AppState) -> PathBuf {
     state.config.data_directory.join("epubs")
 }
 
+/// Empty the ePub cache, for a persona leaving this node. Its files are named for the book, not
+/// the persona, and a private notebook's book is its words in the clear, so the whole cache goes:
+/// it is a cache, and anyone else's book is made again on its next download (POLISH_AUDIT item
+/// 9, 2026-12-17).
+pub fn forget_cache(state: &AppState) {
+    let Ok(read) = std::fs::read_dir(cache_dir(state)) else { return };
+    for entry in read.flatten() {
+        let _ = std::fs::remove_file(entry.path());
+    }
+}
+
 fn building() -> &'static tokio::sync::Semaphore {
     static PERMITS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
     PERMITS.get_or_init(|| tokio::sync::Semaphore::new(BUILDING))

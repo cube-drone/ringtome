@@ -166,8 +166,9 @@ struct Evicted {
     personas: Vec<String>,
 }
 
-/// DELETE `/api/admin/accounts/{id}` - evict the account: every persona it manages detached, then
-/// the account and what other modules keep for it.
+/// DELETE `/api/admin/accounts/{id}` - evict the account: every persona it manages let go
+/// (`leaving::let_go`, the teardown deletion uses too), then the account and what other modules
+/// keep for it.
 async fn evict_handler(
     State(state): State<AppState>,
     admin: NodeAdminSession,
@@ -179,7 +180,20 @@ async fn evict_handler(
     crate::auth::set_sign_in_off(&state.node_db, &id, true).await?;
     let mut personas = Vec::new();
     for persona in crate::identity::list_for_account(&state.node_db, &account.id).await? {
-        crate::identity::detach(&state.node_db, &account.id, &persona.root_pubkey).await?;
+        let root = &persona.root_pubkey;
+        // No retirement is signed (the person isn't here to say goodbye), but the key file goes
+        // all the same: an evicted persona has nobody on this node to speak for it.
+        let key = crate::identity::load_signing_key(
+            &state.node_db,
+            &state.keystore,
+            &account.id,
+            root,
+        )
+        .await
+        .map(|k| hex::encode(k.verifying_key().to_bytes()))
+        .map_err(|e| tracing::warn!(root = %root, "an evicted persona's key would not open: {e:?}"))
+        .ok();
+        crate::leaving::let_go(&state, &account.id, root, key.as_deref()).await?;
         personas.push(persona.root_pubkey);
     }
     crate::auth::keys::forget_account(&state.node_db, &id).await?;

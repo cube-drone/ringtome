@@ -7,6 +7,8 @@
     Neither is done to the administrator's own account or to another administrator's.
 */
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const { makeUserFetch } = require('./helpers.cjs');
 const { makeFetch, sql } = require('./fetch.cjs');
 
@@ -29,7 +31,7 @@ const keyed = (k) => {
 const signIn = (username, password) => j(makeFetch(), 'api/auth/login', { username, password });
 
 describe('an account, as a node administrator sees it', function () {
-    this.timeout(30000);
+    this.timeout(120000);
 
     let admin, person, first, second;
     before(async () => {
@@ -37,6 +39,15 @@ describe('an account, as a node administrator sees it', function () {
         person = await makeUserFetch({ prefix: 'acctperson' });
         first = await (await person('api/identity', { method: 'POST' })).json();
         second = await (await person('api/identity', { method: 'POST' })).json();
+        // An export of the first, for the eviction to clear away (POLISH_AUDIT item 9).
+        const started = await j(person, `api/identity/${first.root_pubkey}/export`, {});
+        assert.equal(started.status, 200, await started.clone().text());
+        for (let i = 0; i < 300; i++) {
+            const r = await (await person(`api/identity/${first.root_pubkey}/export`)).json();
+            if (r.status === 'ready') break;
+            assert.notEqual(r.status, 'failed', `the export failed: ${r.error}`);
+            await new Promise((res) => setTimeout(res, 250));
+        }
     });
 
     it('is found from any persona it manages, and lists them all - for an administrator only', async function () {
@@ -165,6 +176,16 @@ describe('an account, as a node administrator sees it', function () {
     });
 
     it('evicted, its personas leave this node and the account is gone', async function () {
+        // What it kept on disk goes too (POLISH_AUDIT item 9, 2026-12-17): the export - a
+        // decrypted copy of the whole persona - and the key file that speaks for it here.
+        const dataDir = process.env.RINGTOME_TEST_DATA_DIR;
+        const zip = dataDir && path.join(dataDir, 'exports', `${first.root_pubkey}.zip`);
+        const key = dataDir && path.join(dataDir, 'keys', `${first.root_pubkey}.key`);
+        if (dataDir) {
+            assert.ok(fs.existsSync(zip), 'the export is made');
+            assert.ok(fs.existsSync(key), "the persona's key is here");
+        }
+
         const out = await admin(`api/admin/accounts/${person.account.id}`, { method: 'DELETE' });
         assert.equal(out.status, 200, await out.clone().text());
         assert.deepEqual(
@@ -183,5 +204,9 @@ describe('an account, as a node administrator sees it', function () {
             `SELECT COUNT(*) AS n FROM api_keys WHERE account_id = '${person.account.id}'`,
         );
         assert.equal(Number(keys.rows[0].n), 0, 'nor keeps its keys');
+        if (dataDir) {
+            assert.ok(!fs.existsSync(zip), 'nor its export');
+            assert.ok(!fs.existsSync(key), 'nor the key that spoke for it');
+        }
     });
 });
