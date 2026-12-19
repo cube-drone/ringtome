@@ -1397,7 +1397,7 @@ fn prune(dir: &Path) {
         let abandoned = path.extension().is_some_and(|e| e == "partial") && age.as_secs() > 3600;
         if stale || abandoned {
             let _ = std::fs::remove_file(&path);
-        } else if !path.extension().is_some_and(|e| e == "partial") {
+        } else if path.extension().is_none_or(|e| e != "partial") {
             kept.push((modified, meta.len(), path));
         }
     }

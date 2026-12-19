@@ -1,0 +1,11 @@
+# The one Rust every build uses (2026-12-17, POLISH_AUDIT item 18): a local `just ci` ran the
+# machine's stable (1.96) and its clippy found lints CI's 1.99.1 didn't, so "green locally is green
+# on the action" wasn't true. rustup reads this file on every machine, CI's included; each workflow
+# still names the version for dtolnay/rust-toolchain, which installs the targets, and
+# `just toolchain-check` (part of `just ci`) fails when any of them differs from this.
+#
+# 1.99.1, not stable: stable 1.100.0 doesn't compile turso_core 0.8.3 (node/Cargo.toml pins it;
+# index_method/fts/directory.rs, E0308). Move it when a turso that builds there is taken.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]

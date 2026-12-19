@@ -5700,7 +5700,7 @@ async fn retract_handler(
     let doc = doc_of(&doc)?;
     let (roster, _) = current(&state, &group, &me).await?;
     let (versions, _) = documents_of(&state, &group, &roster).await?;
-    if !versions.get(&doc).and_then(|l| l.first()).is_some_and(|v| v.persona == me) {
+    if versions.get(&doc).and_then(|l| l.first()).is_none_or(|v| v.persona != me) {
         return Err(AppError::Forbidden(crate::msg!(
             "roster.your-own-posts-only",
             "you can take down only your own posts"

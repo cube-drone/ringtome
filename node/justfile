@@ -99,6 +99,19 @@ check:
 lint:
     cd "{{workspace}}" && cargo clippy --all-targets -- -D warnings
 
+# Every workflow builds with the Rust rust-toolchain.toml names (2026-12-17): the file is the one
+# place the version lives, and this fails, naming the line, when a workflow's pin has drifted.
+toolchain-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{workspace}}"
+    pin=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+    [ -n "$pin" ] || { echo "rust-toolchain.toml names no channel"; exit 1; }
+    if grep -n "toolchain: '" .github/workflows/*.yml | grep -v "toolchain: '$pin'"; then
+        echo "these workflows don't build with $pin, which rust-toolchain.toml names"; exit 1
+    fi
+    echo "every workflow builds with Rust $pin"
+
 # Format everything a formatter owns (2026-10-02): Rust by rustfmt, JS and Markdown by prettier,
 # each to the config at the workspace root (rustfmt.toml, .prettierrc.json, .prettierignore). Run it
 # last, before handing work over for review, so a diff carries the change and never a reflow.
@@ -1005,4 +1018,4 @@ release-dry part="minor":
 # `strings-check` sits after it: a broken build is more urgent than an un-catalogued sentence.
 #
 # The whole gate: UI, strings, clippy, Rust tests, integration. What CI runs.
-ci: ui-check strings-check lint test-unit integration
+ci: toolchain-check ui-check strings-check lint test-unit integration
