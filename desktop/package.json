@@ -1,6 +1,9 @@
 {
     "name": "horse-drawing-tycoon-2-shell",
     "private": true,
+    "engines": {
+        "node": ">=24"
+    },
     "description": "The Tauri CLI, pinned, for the Android build: the generated Android project calls back into it through `npm run tauri` (.github/workflows/android.yml).",
     "scripts": {
         "tauri": "tauri"
