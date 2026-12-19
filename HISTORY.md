@@ -30526,3 +30526,20 @@ is now made from Android's square master - the logo at 72% on the house beige
 which the App Store refuses in an icon even when every pixel is opaque. Same 18
 files, same `Contents.json`; branding/README.md's recipe now remakes iOS's set
 with the rest.
+
+## A polish audit: broken windows and rough edges (2026-12-17)
+
+Curtis: "a comprehensive report of broken windows and rough edges… Don't fix
+them yet". Eight passes - a new user's walkthrough of the running app on two
+scratch nodes in headless Chrome, the client code, the words on screen, the
+node's Rust (`identity/routes.rs` on its own), the protocol and sync layers, the
+documents against the code, and the tooling, tests and CI - made
+[`plans/POLISH_AUDIT.md`](plans/POLISH_AUDIT.md), a list with nothing fixed,
+each item marked live, checked, read or suspected. Its _Fix first_ section leads
+with four re-checked in the code: a key in the tree can claim another parent's
+new child (`crown.rs`), leaving a chat room stops its live connection for every
+other persona on the server (`chat.rs` keys live rooms by room alone), an open
+redirect on custom domains (`domainsite.rs`), and identity-chain forks that
+don't converge across nodes (`net/sync.rs`). Gates at the time: `just ui-check`
+and `just strings-check` green; local clippy red on two `nonminimal_bool`s that
+CI's newer toolchain doesn't flag (item 18).

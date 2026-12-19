@@ -202,6 +202,11 @@ lightly federated, unapologetically Old Internet.
   check, one date rule and plan, one media pre-pass, each destination's sink,
   and one `publishTo` in the client; with a poll worked as the next kind.
   Rulings and all five slices 2026-10-18.
+- [`POLISH_AUDIT.md`](plans/POLISH_AUDIT.md) — the 2026-12-17 audit of broken
+  windows and rough edges: a new user's walkthrough of the running app, the
+  client, the words on screen, the node, the protocol and sync, the documents
+  and the tooling, each item marked by how far it was checked. A list; nothing
+  fixed.
 - [`PUBLIC_GROUPS.md`](plans/PUBLIC_GROUPS.md) — a group whose membership is
   public and whose members post in public as it: two lanes per member device (a
   public roster lane, a members-only content lane), a post as the group that is
