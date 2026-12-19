@@ -1176,6 +1176,10 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at, pinned, onPi
     // old one. Deleting asks first, then says the one word "deleted" naming the line.
     const [editingLine, setEditingLine] = useState(null);
     const [deletingLine, setDeletingLine] = useState(null);
+    // A delete on its way: the confirm's button stays pressed, so a double click is one delete
+    // entry, not two (POLISH_AUDIT, 2026-12-19).
+    const lineDeleting = useRef(false);
+    const [deleteBusy, setDeleteBusy] = useState(false);
     const [chatters, setChatters] = useState(null);
     const chattersRef = useRef(null); // the `@` picker reads the latest roster per pop
     const socket = useRef(null);
@@ -1695,7 +1699,9 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at, pinned, onPi
     };
     const deleteLine = async () => {
         const m = deletingLine;
-        if (!m) return;
+        if (!m || lineDeleting.current) return;
+        lineDeleting.current = true;
+        setDeleteBusy(true);
         try {
             await api(`/api/identity/${root}/rooms/${author}/${doc}/messages`, {
                 method: 'POST',
@@ -1706,6 +1712,8 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at, pinned, onPi
             setSendError(e.message || String(e));
         } finally {
             setDeletingLine(null);
+            lineDeleting.current = false;
+            setDeleteBusy(false);
         }
     };
     const leave = async () => {
@@ -2336,7 +2344,7 @@ const Room = ({ current, author, doc, onSeen, onChanged, admin, at, pinned, onPi
             >
                 <p class="feed-unpublish-warn">${t('apps.chat.delete-this-line-question', 'Whoa there, delete this line? It may take a while to disappear everywhere.')}</p>
                 <div class="feed-unpublish-acts">
-                    <button class="feed-unpublish-go jag-line" onClick=${deleteLine}>${t('apps.chat.delete', 'delete')}</button>
+                    <button class="feed-unpublish-go jag-line" disabled=${deleteBusy} onClick=${deleteLine}>${t('apps.chat.delete', 'delete')}</button>
                     <button class="feed-unpublish-no" onClick=${() => setDeletingLine(null)}>${t('apps.chat.keep-it', 'keep it')}</button>
                 </div>
             </${Modal}>`
