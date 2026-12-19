@@ -220,7 +220,7 @@ pub struct Config {
     /// the node to whoever signs up first.
     pub admin_persona: Option<[u8; 32]>,
     /// Starter contacts (starters.rs, 2026-09-28): the people every persona created here begins
-    /// knowing. The two built in on a prod node outside the test rig; `RINGTOME_STARTER_CONTACTS`
+    /// knowing. The three built in on a prod node outside the test rig; `RINGTOME_STARTER_CONTACTS`
     /// replaces them (`none` empties the list). A list that will not parse refuses to boot.
     pub starter_contacts: Vec<crate::starters::Starter>,
     /// `RINGTOME_PUBLIC_URL`: the base URL this node is publicly reachable at
