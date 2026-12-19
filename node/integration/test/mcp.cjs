@@ -1245,6 +1245,30 @@ describe('MCP: connecting an assistant with OAuth', function () {
         assert.equal((await register({ redirect_uris: ['javascript:alert(1)'] })).status, 400);
         assert.equal((await register({ redirect_uris: ['http://example.com/cb'] })).status, 400);
     });
+
+    // POLISH_AUDIT item 11 (2026-12-17): at the key cap the consent page approved, the token door
+    // spent the code, and only then was there no room for the key.
+    it('a full set of keys is said on the consent page, before any yes', async () => {
+        const full = await makeUserFetch({ prefix: 'mcpfull' });
+        for (let n = 0; n < 25; n++) {
+            const made = await j(full, 'api/auth/keys', { name: `key ${n}` });
+            assert.equal(made.status, 200, await made.clone().text());
+        }
+        const reg = await register({ client_name: 'Late', redirect_uris: [REDIRECT] });
+        const { challenge } = pkce();
+        const ask = {
+            response_type: 'code',
+            client_id: reg.body.client_id,
+            redirect_uri: REDIRECT,
+            code_challenge: challenge,
+            code_challenge_method: 'S256',
+        };
+        const asked = await full(`api/oauth/request?${new URLSearchParams(ask)}`);
+        assert.equal(asked.status, 400);
+        assert.match((await asked.json()).message, /25 keys already/);
+        const yes = await j(full, 'api/oauth/consent', { ...ask, approve: true });
+        assert.equal(yes.status, 400, 'and no code is minted');
+    });
 });
 
 // Pictures, through an upload link (uploadlink.rs, mcp/upload.rs, plans/MCP.md _Pictures_,

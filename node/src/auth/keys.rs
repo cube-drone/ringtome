@@ -247,18 +247,11 @@ pub async fn forget_account(db: &Db, account: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Make a key for an account, named `name`. The settings page's door makes them, and so does an
-/// AI assistant's connection, consented to from a signed-in browser (oauth.rs) - either way an
-/// ordinary key, listed and revoked with the rest. Whoever calls this has already established
-/// that a signed-in browser asked.
-pub async fn mint(db: &Db, account: &str, name: &str) -> Result<Minted, AppError> {
-    let name = name.trim().to_string();
-    if name.is_empty() || name.chars().count() > NAME_MAX {
-        return Err(AppError::BadRequest(crate::msg!(
-            "auth.keys.name-the-key",
-            "give the key a name, up to 80 characters"
-        )));
-    }
+/// Refuse when the account holds `KEYS_MAX` keys already. `mint` asks it, and so does the AI
+/// assistant's connection before anything is spent: on the consent page, before the person says
+/// yes, and at the token door, before the code is redeemed (POLISH_AUDIT item 11, 2026-12-17:
+/// the 25th reconnect was approved, spent its code, and only then failed to make the key).
+pub async fn room_for_a_key(db: &Db, account: &str) -> Result<(), AppError> {
     let (held,): (i64,) = db
         .fetch_one(
             "SELECT COUNT(*) FROM api_keys WHERE account_id = ?1 AND parent_id IS NULL",
@@ -273,6 +266,22 @@ pub async fn mint(db: &Db, account: &str, name: &str) -> Result<Minted, AppError
             "that's 25 keys already, so revoke one first"
         )));
     }
+    Ok(())
+}
+
+/// Make a key for an account, named `name`. The settings page's door makes them, and so does an
+/// AI assistant's connection, consented to from a signed-in browser (oauth.rs) - either way an
+/// ordinary key, listed and revoked with the rest. Whoever calls this has already established
+/// that a signed-in browser asked.
+pub async fn mint(db: &Db, account: &str, name: &str) -> Result<Minted, AppError> {
+    let name = name.trim().to_string();
+    if name.is_empty() || name.chars().count() > NAME_MAX {
+        return Err(AppError::BadRequest(crate::msg!(
+            "auth.keys.name-the-key",
+            "give the key a name, up to 80 characters"
+        )));
+    }
+    room_for_a_key(db, account).await?;
     let key = new_key();
     let id = hex::encode(&blake3::hash(key.as_bytes()).as_bytes()[..8]);
     let created_ms = now_ms();

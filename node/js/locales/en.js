@@ -2984,8 +2984,8 @@ export default {
     // --- node/src/auth/keys.rs ---
     'auth.keys.manage-keys-from-a-browser': 'API keys are managed from a signed-in browser, not with a key',
     'auth.keys.identity-by-browser': "a persona's keys and homes are changed from a signed-in browser, not with an API key",
-    'auth.keys.name-the-key': 'give the key a name, up to 80 characters',
     'auth.keys.too-many-keys': "that's 25 keys already, so revoke one first",
+    'auth.keys.name-the-key': 'give the key a name, up to 80 characters',
     'auth.keys.hour-from-a-key': "an hour's key is made with a key; a browser makes keys in settings",
     'auth.keys.hour-makes-none': "an hour's key can't make another",
     'auth.keys.hour-too-many': "this key has {n} hour's keys working already, so use one of them",

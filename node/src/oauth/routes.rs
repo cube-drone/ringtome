@@ -165,7 +165,8 @@ fn for_a_person(refusal: Refusal) -> AppError {
 }
 
 /// GET `/api/oauth/request` - the consent page asks what it is being asked: which client, sending
-/// the person back where. Checked here before anyone is shown a button.
+/// the person back where. Checked here before anyone is shown a button, and so is room for the key
+/// a yes would make.
 async fn request_handler(
     session: Session,
     State(state): State<AppState>,
@@ -173,6 +174,8 @@ async fn request_handler(
 ) -> Result<Json<serde_json::Value>, AppError> {
     crate::auth::keys::by_browser(&session)?;
     let client = super::check(&state, &ask).await.map_err(for_a_person)?;
+    // A yes that could make no key is refused before the button (POLISH_AUDIT item 11).
+    crate::auth::keys::room_for_a_key(&state.node_db, &session.account.id.to_string()).await?;
     let goes_to = url::Url::parse(&ask.redirect_uri)
         .ok()
         .and_then(|u| u.host_str().map(str::to_string))
@@ -208,6 +211,9 @@ async fn consent_handler(
     })?;
     // The code is minted before the query is touched: its editor holds the URL, and must not be
     // held across an await.
+    if consent.approve {
+        crate::auth::keys::room_for_a_key(&state.node_db, &session.account.id.to_string()).await?;
+    }
     let code = match consent.approve {
         true => Some(
             super::issue(&state.node_db, &client, &ask, &session.account.id.to_string())
