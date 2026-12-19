@@ -66,16 +66,20 @@ pub fn is_private_service(svc: u32) -> bool {
 }
 
 /// Services whose chains may be admitted as a SUFFIX - starting above seq 0, or jumping past a
-/// gap - because their holders prune by policy (PROJECT_PLAN, Tiered inbox chains: retention is
-/// count-based, and "nobody plays deep archive for inbox chains").
+/// gap - because their holders prune by policy: the inbox tiers (PROJECT_PLAN, Tiered inbox
+/// chains: retention is count-based, and "nobody plays deep archive for inbox chains") and room
+/// chains (CHAT.md, ruling 6: each speaker's chain is pruned beneath the room's budget).
 ///
-/// The list is exactly the inbox tiers, and the narrowness is the security argument. Identity
-/// chains are authority and MUST linearize from genesis (a truncated lineage is the forgery the
-/// usurper stamp exists to catch); content chains generally still promise "the prefix you are
-/// missing exists and is committed to" (Shallow Sync's lazy backfill). An inbox chain promises
-/// neither: its prefix is *deliberately destroyed*, the entries are the persona's own nodes
-/// talking to each other behind the member-proof gate, and the worst a gap can hide is a
-/// notice nobody kept. Widening this list is a design act, not a convenience.
+/// The narrowness is the security argument. Identity chains are authority and MUST linearize
+/// from genesis (a truncated lineage is the forgery the usurper stamp exists to catch); content
+/// chains generally still promise "the prefix you are missing exists and is committed to"
+/// (Shallow Sync's lazy backfill). An inbox chain promises neither: its prefix is
+/// *deliberately destroyed*, the entries are the persona's own nodes talking to each other
+/// behind the member-proof gate, and the worst a gap can hide is a notice nobody kept. A room
+/// chain is pruned the same way on the nodes that only cache the room, but the gate drops held
+/// history for one only there: a hosted speaker's lane stays full-fat and the room's archivist
+/// keeps it whole (`ingest_batch_in`, POLISH_AUDIT item 6). Widening this list is a design act,
+/// not a convenience.
 pub fn service_allows_suffix(svc: u32) -> bool {
     svc == service::INBOX_TRUSTED || svc == service::INBOX_STRANGER || svc == service::CHAT
 }
@@ -1152,11 +1156,26 @@ pub(crate) async fn ingest_batch_in(
                                 Some(p) => e.entry().seq > p.entry().seq + 1,
                                 None => e.entry().seq > 0,
                             };
-                            if gap && suffix_ok && e.verify().is_ok() {
+                            // A room chain is only a cache to trim on a node that holds the
+                            // speaker as a guest and isn't the room's archivist: a hosted
+                            // persona's own lanes stay full-fat, and the archivist keeps the
+                            // room whole (CHAT.md, ruling 6). There a gap is refused, and the
+                            // middle comes from someone who has it. Found 2026-12-17
+                            // (plans/POLISH_AUDIT.md, item 6): any peer holding a suffix could
+                            // empty those.
+                            let may_drop_prefix = svc != service::CHAT
+                                || (identity_ceiling.is_some()
+                                    && match (instance, db.memo()) {
+                                        (Some(room), Some(node_db)) => {
+                                            !crate::chat::kept_whole_here(node_db, &room).await
+                                        }
+                                        _ => false,
+                                    });
+                            if gap && suffix_ok && may_drop_prefix && e.verify().is_ok() {
                                 // Contiguity is an invariant of the holdings, not just the
                                 // wire: drop the stale prefix so [floor..head] stays a range
                                 // rather than a range with a hole the pager would mis-serve.
-                                db.execute(
+                                let dropped = db.execute(
                                     "DELETE FROM entries INDEXED BY sqlite_autoindex_entries_1
                                      WHERE author_pubkey = ?1 AND service = ?2 AND instance = ?3 AND seq < ?4",
                                     (
@@ -1168,6 +1187,12 @@ pub(crate) async fn ingest_batch_in(
                                 )
                                 .await
                                 .context("discarding a stale prefix under an adopted suffix")?;
+                                // What those rows fed is refolded with the rest of the batch's
+                                // evictions.
+                                if dropped > 0 {
+                                    evicted_rows += dropped;
+                                    evicted_services.insert(svc);
+                                }
                                 store_entry(db, &e).await?;
                                 apply_content_views(db, &e).await?;
                                 received += 1;
@@ -4002,6 +4027,84 @@ mod tests {
         let outcome =
             ingest_batch(&unheld, root, raw, false, None, Some(ROOM_SCOPE)).await.unwrap();
         assert_eq!(outcome.received, 2, "a lane not held to rooms takes both, as before");
+    }
+
+    /// POLISH_AUDIT item 6 (2026-12-17): a gap on a room chain adopts the suffix and drops the
+    /// held prefix only where the room is a cache - a guest speaker, on a node that isn't the
+    /// room's archivist. A hosted speaker's lane and an archivist's copy keep what they hold.
+    #[tokio::test]
+    async fn a_room_chain_gap_drops_held_history_only_on_a_cache() {
+        let node_db = crate::db::test_node_db().await;
+        let sk = SigningKey::from_bytes(&[23u8; 32]);
+        let root = sk.verifying_key().to_bytes();
+        let room = [6u8; 16];
+        let room_author = hex::encode([9u8; 32]);
+        crate::chat::open_room(&node_db, &hex::encode([5u8; 32]), &room_author, &hex::encode(room))
+            .await
+            .unwrap();
+        let source = crate::db::test_user_db().await;
+        for _ in 0..5 {
+            let msg = ringtome_proto::registry::ChatMessage {
+                room_author: [9u8; 32],
+                body: b"hi".to_vec(),
+                sealed: false,
+                refs: Vec::new(),
+                mentions: Vec::new(),
+                reacts_to: None,
+                retracts: None,
+                edits: None,
+                notice: None,
+                made_with: None,
+            };
+            crate::record::imaol::append_on(
+                &source,
+                &sk,
+                service::CHAT,
+                Some(room),
+                entry_type::CHAT_MESSAGE,
+                Payload::Inline(msg.encode().unwrap()),
+            )
+            .await
+            .unwrap();
+        }
+        let chain = stored_chain(&source, &root, service::CHAT, Some(room)).await.unwrap();
+        let raw = |range: std::ops::Range<usize>| -> Vec<Vec<u8>> {
+            chain[range].iter().map(|e| e.bytes().to_vec()).collect()
+        };
+        let held_seqs = |db: Db| async move {
+            stored_chain(&db, &root, service::CHAT, Some(room))
+                .await
+                .unwrap()
+                .iter()
+                .map(|e| e.entry().seq)
+                .collect::<Vec<_>>()
+        };
+        let holder = || async {
+            crate::db::test_user_db()
+                .await
+                .with_memo(std::sync::Arc::new(node_db.clone()))
+                .with_root(hex::encode(root))
+        };
+
+        // A guest speaker on a node that only caches the room: the suffix is adopted.
+        let cache = holder().await;
+        ingest_batch(&cache, root, raw(0..2), false, Some(1000), None).await.unwrap();
+        ingest_batch(&cache, root, raw(4..5), false, Some(1000), None).await.unwrap();
+        assert_eq!(held_seqs(cache).await, vec![4]);
+
+        // The same speaker hosted here: the gap is refused.
+        let hosted = holder().await;
+        ingest_batch(&hosted, root, raw(0..2), false, None, None).await.unwrap();
+        let outcome = ingest_batch(&hosted, root, raw(4..5), false, None, None).await.unwrap();
+        assert_eq!(outcome.rejected, 1);
+        assert_eq!(held_seqs(hosted).await, vec![0, 1]);
+
+        // A guest speaker in a room this node keeps whole (full-sync): refused too.
+        crate::chat::set_archived(&node_db, &room_author, &hex::encode(room), true).await.unwrap();
+        let archive = holder().await;
+        ingest_batch(&archive, root, raw(0..2), false, Some(1000), None).await.unwrap();
+        ingest_batch(&archive, root, raw(4..5), false, Some(1000), None).await.unwrap();
+        assert_eq!(held_seqs(archive).await, vec![0, 1]);
     }
 
     async fn stored_hashes(db: &Db, author: &[u8; 32], svc: u32) -> Vec<[u8; 32]> {

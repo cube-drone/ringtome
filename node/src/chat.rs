@@ -885,7 +885,7 @@ pub async fn im_other(
 
 /// The room a chain instance names, as this node knows it: the author of a hosted
 /// persona's room post (the node shelf memo), else a room a hosted persona opened.
-async fn room_author_of(node_db: &Db, instance: &[u8; 16]) -> Result<Option<String>> {
+pub(crate) async fn room_author_of(node_db: &Db, instance: &[u8; 16]) -> Result<Option<String>> {
     let doc_hex = hex::encode(instance);
     if let Some(author) = crate::nodeshelf::room_author(node_db, &doc_hex).await? {
         return Ok(Some(author));
@@ -1825,6 +1825,18 @@ pub async fn archivist_here(state: &AppState, author_hex: &str, doc_hex: &str) -
         }
     }
     archived(&state.node_db, author_hex, doc_hex).await.unwrap_or(false)
+}
+
+/// Does this node keep a room whole (ruling 6), judged from the node database alone - the sync
+/// gate holds no `AppState`: the creator is hosted here, or the operator pressed full-sync. An
+/// unknown room or a failed read answers yes, because the gate asks this before dropping held
+/// history, and keeping rows a cache could have dropped is the cheap mistake.
+pub(crate) async fn kept_whole_here(node_db: &Db, instance: &[u8; 16]) -> bool {
+    let Ok(Some(author)) = room_author_of(node_db, instance).await else { return true };
+    if crate::identity::is_hosted(node_db, &author).await.unwrap_or(true) {
+        return true;
+    }
+    archived(node_db, &author, &hex::encode(instance)).await.unwrap_or(true)
 }
 
 /// The full-sync mark (ruling 6).
