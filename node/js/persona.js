@@ -68,8 +68,10 @@ export function usePersona(account) {
     // A persona brought from another computer lands on its computers, where its first sync shows
     // (2026-10-19) - the app selector would be empty while everything is still arriving.
     const loc = useLocation();
-    // checking | none | look | ceremony | naming | join | open | farewell
+    // checking | unreachable | none | look | ceremony | naming | join | open | farewell
     const [state, setState] = useState('checking');
+    // Bumped to ask for the persona list again, after it failed (`retry`).
+    const [attempt, setAttempt] = useState(0);
     const [current, setCurrent] = useState(null); // { root, name, avatar }
     const [look, setLook] = useState(null); // { root, back }: a rolled persona, not yet made
     const [ceremony, setCeremony] = useState(null); // { root, secret }
@@ -218,11 +220,14 @@ export function usePersona(account) {
                 setState('none');
             })
             .catch((e) => {
+                // Not knowing who lives here is not nobody living here (POLISH_AUDIT item 17,
+                // 2026-12-17): a failed list used to show "Nobody lives here yet" and offer to make
+                // a persona, a duplicate of whoever the list would have named.
                 setError(e.message);
-                setState('none');
+                setState('unreachable');
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [account]);
+    }, [account, attempt]);
 
     // The live half of the same discovery: any surface's write bouncing with "revoked-signer"
     // (net.js announces it) means this computer's key was revoked while the tab was open.
@@ -427,6 +432,13 @@ export function usePersona(account) {
         }
     };
 
+    // Ask again for the persona list that failed to load.
+    const retry = () => {
+        setError(null);
+        setState('checking');
+        setAttempt((n) => n + 1);
+    };
+
     return {
         state,
         current,
@@ -434,6 +446,7 @@ export function usePersona(account) {
         deleted,
         switchTo,
         refreshPersonas,
+        retry,
         ceremony,
         join,
         farewell,
@@ -515,6 +528,18 @@ export const FarewellScreen = ({ persona }) => {
 
 // The null state: a signed-in account with nobody in it yet. Two doors: make someone new,
 // or bring an existing you from another computer.
+// The persona list didn't load: said so, with another try, instead of the empty house (which
+// offers to make a persona the list may well already hold).
+export const PersonasUnreachable = ({ persona }) => html`
+    <div class="null-state">
+        <p class="null-title">${t('persona.couldnt-load-title', "We couldn't load your personas.")}</p>
+        ${persona.error && html`<p class="form-error">${persona.error}</p>`}
+        <button class="welcome-go" onClick=${persona.retry}>
+            ${t('persona.try-again', 'try again')}
+        </button>
+    </div>
+`;
+
 export const NullState = ({ persona }) => {
     const [busy, setBusy] = useState(false);
     const run = (fn) => async () => {

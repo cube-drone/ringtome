@@ -20,6 +20,7 @@ import { HitCounter } from './census.js';
 import {
     usePersona,
     NullState,
+    PersonasUnreachable,
     PersonaLook,
     SpareKeyCeremony,
     NamePicker,
@@ -773,6 +774,9 @@ const Inside = ({ session }) => {
     }
     if (persona.state === 'farewell') {
         return stage(html`<${FarewellScreen} persona=${persona} />`);
+    }
+    if (persona.state === 'unreachable') {
+        return stage(html`<${PersonasUnreachable} persona=${persona} />`);
     }
     if (persona.state === 'none') {
         return stage(html`<${NullState} persona=${persona} />`);

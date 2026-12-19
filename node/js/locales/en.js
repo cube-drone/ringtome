@@ -2143,6 +2143,8 @@ export default {
     'persona.this-computer-has-left-the-persona': 'This computer has left the persona.',
     'persona.the-persona-itself-is-fine': "The persona itself is fine and lives on its other computers. All that's left here is to let it go.",
     'persona.okay-let-it-go': 'okay, let it go',
+    'persona.couldnt-load-title': "We couldn't load your personas.",
+    'persona.try-again': 'try again',
     'persona.nobody-lives-here-yet': 'Nobody lives here yet.',
     'persona.a-persona-is-who-you': 'A persona is who you are around here, meaning your name, your pages and your stuff. You can have more than one later.',
     'persona.create-a-persona': 'create a persona',
