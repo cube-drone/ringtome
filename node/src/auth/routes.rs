@@ -109,9 +109,6 @@ async fn register_handler(
     ctx: RequestContext,
     Json(creds): Json<Credentials>,
 ) -> Result<Json<AccountInfo>, AppError> {
-    state.rate_limiter.check_ctx("register", &ctx, REGISTER_LIMIT, HOUR_MS).await?;
-    // Who may sign up here at all (registration.rs): open, a shared password, or nobody new.
-    crate::registration::admit(&state, creds.registration_password.as_deref()).await?;
     if !creds.agreed {
         return Err(AppError::BadRequest(crate::msg!(
             "auth.routes.agree-to-the-terms-first",
@@ -136,6 +133,23 @@ async fn register_handler(
             )));
         }
     }
+    // The refusals that cost nothing and tell nobody anything new come before the limit
+    // (POLISH_AUDIT, 2026-12-19): the limit is two sign-ups an hour, and a person who tried two
+    // names already taken was locked out for the hour. Whether a name is taken is public anyway
+    // (`check-username`). Everything that could be guessed at - the shared registration password
+    // - stays behind it.
+    let name = crate::auth::normalize_username(&creds.username)?;
+    crate::auth::check_password_len(&creds.password, state.config.password_min_len(&ctx))?;
+    if is_username_taken(&state.node_db, &name).await? {
+        return Err(AppError::BadRequest(crate::msg!(
+            "auth.username-username-is-taken",
+            "username \"{username}\" is taken",
+            username = name
+        )));
+    }
+    state.rate_limiter.check_ctx("register", &ctx, REGISTER_LIMIT, HOUR_MS).await?;
+    // Who may sign up here at all (registration.rs): open, a shared password, or nobody new.
+    crate::registration::admit(&state, creds.registration_password.as_deref()).await?;
 
     let account = register(
         &state.node_db,

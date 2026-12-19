@@ -14,6 +14,10 @@ use std::sync::Arc;
 use crate::clock::now_ms;
 use crate::error::AppError;
 
+/// The longest window any limit may count over: a counter is forgotten this long after it was
+/// made, so a window longer than this would quietly reset early.
+pub const MAX_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
+
 #[derive(Clone)]
 pub struct RateLimiter {
     enabled: bool,
@@ -28,8 +32,13 @@ impl RateLimiter {
         Self {
             enabled,
             proxy_hops,
-            // Generous ceiling; entries are tiny and expire implicitly via bucket rollover.
-            counters: moka::future::Cache::new(100_000),
+            // Generous ceiling, and a bucket kept no longer than the longest window can use it
+            // (POLISH_AUDIT, 2026-12-19: rolled-over buckets used to stay until the ceiling pushed
+            // them out).
+            counters: moka::future::Cache::builder()
+                .max_capacity(100_000)
+                .time_to_live(std::time::Duration::from_millis(MAX_WINDOW_MS as u64))
+                .build(),
         }
     }
 
@@ -61,6 +70,7 @@ impl RateLimiter {
         limit: u32,
         window_ms: i64,
     ) -> Result<(), AppError> {
+        debug_assert!(window_ms <= MAX_WINDOW_MS, "a window longer than the counters are kept");
         if !self.enabled {
             return Ok(());
         }
