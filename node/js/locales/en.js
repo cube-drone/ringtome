@@ -749,6 +749,8 @@ export default {
     'audience.in-public-as-a-group': 'in public, as a group',
 
     // --- node/js/auth.js ---
+    'auth.name-available': 'available!',
+    'auth.name-taken-here': 'someone already has that name here',
     'auth.running-in-local-server-mode': 'Running in Local Server Mode:',
     'auth.local-address': 'localhost:{port}',
     'auth.warning': 'Warning:',
@@ -884,13 +886,21 @@ export default {
     'commodities.calm': 'calm',
 
     // --- node/js/computers.js ---
+    'computers.the-spare-key': 'the spare key',
+    'computers.kept-somewhere-safe': 'kept somewhere safe, we hope',
+    'computers.computer-code': 'computer {code}',
+    'computers.your-first-computer': 'your first computer',
     'computers.this-computers-key': "this computer's key: {p0}",
+    'computers.leave-this-persona': 'leave this persona',
+    'computers.lock-out-label': 'lock out {label}',
+    'computers.remove-label': 'remove {label}',
     'computers.how-should-go': 'How should {label} go?',
     'computers.have-this-computer-leave': 'have this computer leave',
     'computers.a-graceful-goodbye-everything-it': 'Use this for a graceful goodbye. Everything it wrote stays good, and any computers it invited stay too.',
     'computers.lock-this-computer-out': 'lock this computer out',
     'computers.for-a-computer-you-dont': "Use this for a computer you don't trust anymore. It is shut out, and every computer it invited is shut out with it.",
-    'computers.leave-this-persona': 'leave this persona',
+    'computers.this-computer-stops-being-you': 'This computer stops being you. Everything it already wrote stays good, and your other computers carry on without it, but this one is left out of everything new, for keeps.',
+    'computers.label-stops-being-you': '{label} stops being you, gracefully. Everything it wrote stays good, and any computers it invited stay too.',
     'computers.have-it-leave': 'have it leave',
     'computers.was-this-computer-really-you': 'Was this computer really you?',
     'computers.it-was-me-until-now': 'it was me, until now',
@@ -1583,6 +1593,10 @@ export default {
     'doc.turbolinks.untitled': 'untitled',
 
     // --- node/js/doc/upload.js ---
+    'upload.next-up-in-the-queue': 'next up in the processing queue…',
+    'upload.n-ahead-in-the-queue': 'waiting in the processing queue, {n} ahead of it…',
+    'upload.waiting-in-the-queue': 'waiting in the processing queue…',
+    'upload.processing': 'processing…',
     'doc.upload.processing-failed': 'processing failed',
     'doc.upload.couldnt-ask-the-queue': "couldn't ask where this file is: {error}",
     'doc.upload.looking-for-it': 'looking for it…',
@@ -1597,6 +1611,8 @@ export default {
     'doc.upload.describe-title': "read aloud in the picture's place for people who can't see it, and found by search",
     'doc.upload.waiting-its-turn': 'waiting its turn…',
     'doc.upload.already-had-it': 'You already had this one: {title}.',
+    'upload.ok-returns-to-the-document': 'OK returns to the document, and the upload keeps going and lands on its own.',
+    'upload.ok': 'OK',
     'doc.upload.one-page-holds-embedded-files': 'this page already embeds {distinct} files and one page holds {cap}, so start another page for the rest',
     'doc.upload.drag-files-or-a-folder-here-or': 'drag files or a folder here, or',
     'doc.upload.upload-a-file': 'upload a file',
@@ -1976,6 +1992,9 @@ export default {
     'moderation.list-empty': 'empty',
 
     // --- node/js/net.js ---
+    'net.couldnt-reach-status': "couldn't reach this place just now ({status}), so try again in a moment",
+    'net.request-failed-status': "that didn't work ({status})",
+    'net.didnt-finish': "that didn't finish",
     'net.upload-too-large': 'that file is {size}, which is more than this place takes ({max})',
     'net.upload-too-large-plain': 'that file is larger than this place takes',
     'net.upload-failed-status': 'the upload failed ({status})',

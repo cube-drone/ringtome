@@ -155,8 +155,14 @@ function useAvailability(username, enabled) {
                 .then((r) =>
                     setState(
                         r.available
-                            ? { ok: true, note: 'available!' }
-                            : { ok: false, note: 'someone already has that name here' },
+                            ? { ok: true, note: t('auth.name-available', 'available!') }
+                            : {
+                                  ok: false,
+                                  note: t(
+                                      'auth.name-taken-here',
+                                      'someone already has that name here',
+                                  ),
+                              },
                     ),
                 )
                 // 400 means the name isn't a valid slug; the server message says why.

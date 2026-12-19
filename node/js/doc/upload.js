@@ -62,18 +62,21 @@ function uploadVideoParts(root, videoBlob, audioBlob, title, onPct) {
     return xhrUpload(titled(root, 'binary/video', title), parts, onPct);
 }
 
-const QUEUE_WORD = {
-    pending: 'waiting in the processing queue…',
-    processing: 'processing…',
-};
-
 /// The queue in human terms: "next up" beats "0 ahead of it".
 const queueLabel = (r) =>
     r.queueStatus === 'pending' && r.queuePos != null
         ? r.queuePos === 0
-            ? 'next up in the processing queue…'
-            : `waiting in the processing queue — ${r.queuePos} ahead of it…`
-        : QUEUE_WORD[r.queueStatus] || 'processing…';
+            ? t('upload.next-up-in-the-queue', 'next up in the processing queue…')
+            : t(
+                  'upload.n-ahead-in-the-queue',
+                  'waiting in the processing queue, {n} ahead of it…',
+                  {
+                      n: r.queuePos,
+                  },
+              )
+        : r.queueStatus === 'pending'
+          ? t('upload.waiting-in-the-queue', 'waiting in the processing queue…')
+          : t('upload.processing', 'processing…');
 
 /// The documents uploaded in this page's life, by id, from the moment the node hands one back - long
 /// before its transcode lands and it reaches the document list. A page asked for one of these that
@@ -622,10 +625,16 @@ const UploadFlow = ({
             ${
                 anyInFlight &&
                 html`<span class="upload-note">
-                ${okNote || 'OK returns to the document - the upload keeps going and lands on its own.'}
+                ${
+                    okNote ||
+                    t(
+                        'upload.ok-returns-to-the-document',
+                        'OK returns to the document, and the upload keeps going and lands on its own.',
+                    )
+                }
             </span>`
             }
-            <button class="modal-ok" onClick=${onClose}>OK</button>
+            <button class="modal-ok" onClick=${onClose}>${t('upload.ok', 'OK')}</button>
         </div>
     </${Modal}>`;
 };

@@ -45,9 +45,16 @@ function roleOf(key) {
 
 function describe(key) {
     const role = roleOf(key);
-    if (role === 'spare') return { label: 'the spare key', detail: 'kept somewhere safe, we hope' };
-    const name = key.name || `computer ${shortcode(key.pubkey)}`;
-    if (role === 'crown') return { label: name, detail: 'your first computer' };
+    if (role === 'spare')
+        return {
+            label: t('computers.the-spare-key', 'the spare key'),
+            detail: t('computers.kept-somewhere-safe', 'kept somewhere safe, we hope'),
+        };
+    const name =
+        key.name ||
+        t('computers.computer-code', 'computer {code}', { code: shortcode(key.pubkey) });
+    if (role === 'crown')
+        return { label: name, detail: t('computers.your-first-computer', 'your first computer') };
     return { label: name, detail: null };
 }
 
@@ -91,10 +98,10 @@ const RemovalFlow = ({ current, target, keys, onDone, onClose }) => {
     </p>`;
 
     const title = isSelf
-        ? 'leave this persona'
+        ? t('computers.leave-this-persona', 'leave this persona')
         : step === 'lockout'
-          ? `lock out ${d.label}`
-          : `remove ${d.label}`;
+          ? t('computers.lock-out-label', 'lock out {label}', { label: d.label })
+          : t('computers.remove-label', 'remove {label}', { label: d.label });
 
     return html`<${Modal} title=${title} onClose=${onClose}>
         ${
@@ -118,11 +125,15 @@ const RemovalFlow = ({ current, target, keys, onDone, onClose }) => {
             html`<p class="null-sub">
                 ${
                     isSelf
-                        ? `This computer stops being you. Everything it already wrote stays good,
-                       your other computers carry on without it - and this one is left out of
-                       everything new, for keeps.`
-                        : `${d.label} stops being you, gracefully. Everything it wrote stays good,
-                       and any computers it invited stay too.`
+                        ? t(
+                              'computers.this-computer-stops-being-you',
+                              'This computer stops being you. Everything it already wrote stays good, and your other computers carry on without it, but this one is left out of everything new, for keeps.',
+                          )
+                        : t(
+                              'computers.label-stops-being-you',
+                              '{label} stops being you, gracefully. Everything it wrote stays good, and any computers it invited stay too.',
+                              { label: d.label },
+                          )
                 }
             </p>
             ${fingerprint}

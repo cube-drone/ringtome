@@ -49,6 +49,17 @@ function authHeaders() {
     return token ? { 'X-Ringtome-Window': token } : {};
 }
 
+/// What a failed request says when the server said nothing of its own (POLISH_AUDIT item 22,
+/// 2026-12-17): a proxy's 502 or a node mid-restart was "request failed (502)", in English only.
+export const requestFailed = (status) =>
+    status >= 502 && status <= 504
+        ? t(
+              'net.couldnt-reach-status',
+              "couldn't reach this place just now ({status}), so try again in a moment",
+              { status },
+          )
+        : t('net.request-failed-status', "that didn't work ({status})", { status });
+
 /// Save a file this page made - `blob`, suggesting `name` - to the person's own disk. In a browser,
 /// the ordinary way: a link to it, clicked. In the desktop app that does nothing (a webview
 /// downloads nothing from a `blob:` link - Curtis, 2026-09-28, the spare key going nowhere), so the
@@ -93,7 +104,7 @@ export async function downloadFile(path, fallback, onPending = () => {}, body = 
         if (res.status !== 202) break;
         const made = await res.json().catch(() => ({}));
         if (made.status === 'failed')
-            throw new Error(made.error || `request failed (${res.status})`);
+            throw new Error(made.error || t('net.didnt-finish', "that didn't finish"));
         onPending(made);
         await new Promise((r) => setTimeout(r, 1500));
     }
@@ -102,7 +113,7 @@ export async function downloadFile(path, fallback, onPending = () => {}, body = 
         throw new Error(
             body.key
                 ? t(body.key, body.message || '', body.params)
-                : body.message || `request failed (${res.status})`,
+                : body.message || requestFailed(res.status),
         );
     }
     const named = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '');
@@ -167,7 +178,7 @@ async function apiOnce(path, options = {}) {
         const err = new Error(
             body.key
                 ? t(body.key, body.message || '', body.params)
-                : body.message || `request failed (${res.status})`,
+                : body.message || requestFailed(res.status),
         );
         err.status = res.status;
         // Which sentence it was (error.rs `key`), for a caller that answers one refusal its own way.
@@ -203,7 +214,7 @@ export async function apiTextTitled(path, options = {}) {
     });
     const text = await res.text().catch(() => '');
     if (!res.ok) {
-        const err = new Error(`request failed (${res.status})`);
+        const err = new Error(requestFailed(res.status));
         err.status = res.status;
         throw err;
     }
@@ -229,7 +240,7 @@ export async function apiText(path, options = {}) {
     });
     const text = await res.text().catch(() => '');
     if (!res.ok) {
-        const err = new Error(`request failed (${res.status})`);
+        const err = new Error(requestFailed(res.status));
         err.status = res.status;
         throw err;
     }
@@ -241,7 +252,7 @@ export async function apiText(path, options = {}) {
 export async function apiBytes(path) {
     const res = await fetch(path, { credentials: 'same-origin', headers: authHeaders() });
     if (!res.ok) {
-        const err = new Error(`request failed (${res.status})`);
+        const err = new Error(requestFailed(res.status));
         err.status = res.status;
         throw err;
     }
