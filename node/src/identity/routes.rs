@@ -8569,6 +8569,8 @@ async fn docs_thumb_handler(
     session: Session,
     State(state): State<AppState>,
     Path((root, doc_id)): Path<(String, String)>,
+    Query(q): Query<BodyVersion>,
+    headers: axum::http::HeaderMap,
 ) -> Result<Response, AppError> {
     let doc_id = hex_fixed::<16>(&doc_id, "doc id")?;
     let data = store::open(&state, &session.account.id, &root).await?;
@@ -8590,6 +8592,21 @@ async fn docs_thumb_handler(
             "document has no thumbnail"
         ))
     })?;
+    // Kept as a body is (POLISH_AUDIT, 2026-12-19): for good only when `?v=` names the head
+    // served - the image picker asks so, and a list of fifty media rows then costs fifty requests
+    // once - and otherwise asked about at every use, by the thumbnail's own hash. It was kept for
+    // a year whatever was asked, so hrseAmp's cover (player.js `soundThumb`, no `v`) showed the
+    // old picture for a year after "choose thumbnail".
+    let etag = format!("\"{}\"", hex::encode(thumb_hash));
+    let cache = if q.v.as_deref() == Some(hex::encode(head.hash).as_str()) {
+        PRIVATE_VERSION_CACHE
+    } else {
+        PRIVATE_BODY_CACHE
+    };
+    if if_none_match(&headers).is_some_and(|inm| crate::idface::etag_matches(&inm, &etag)) {
+        return Ok((StatusCode::NOT_MODIFIED, [(ETAG, etag.as_str()), (CACHE_CONTROL, cache)])
+            .into_response());
+    }
     let bytes = data.documents().blob(thumb_hash).await?.ok_or_else(|| {
         AppError::NotFound(crate::msg!(
             "identity.routes.thumbnail-not-on-this-node",
@@ -8601,10 +8618,8 @@ async fn docs_thumb_handler(
             (CONTENT_TYPE, crate::record::documents::Format::Avif.mime()),
             (X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (CONTENT_SECURITY_POLICY, "sandbox"),
-            // The sidebar requests thumbs as `/thumb?v=<head>` - the URL changes when the
-            // display head does - so the response is safely immutable: a list of fifty media
-            // rows costs fifty requests once, then none.
-            (CACHE_CONTROL, "private, max-age=31536000, immutable"),
+            (ETAG, etag.as_str()),
+            (CACHE_CONTROL, cache),
         ],
         bytes,
     )
@@ -8700,7 +8715,8 @@ async fn docs_preview_handler(
     session: Session,
     State(state): State<AppState>,
     Path((root, doc_id)): Path<(String, String)>,
-) -> Result<impl IntoResponse, AppError> {
+    headers: axum::http::HeaderMap,
+) -> Result<Response, AppError> {
     let doc_id = hex_fixed::<16>(&doc_id, "doc id")?;
     let data = store::open(&state, &session.account.id, &root).await?;
     let doc = data.documents().one(&doc_id).await?.ok_or_else(|| {
@@ -8718,6 +8734,17 @@ async fn docs_preview_handler(
             "document has no preview clip"
         ))
     })?;
+    // Kept as an unversioned body is (POLISH_AUDIT, 2026-12-19: it said nothing, so a browser
+    // kept nothing and every hover fetched the clip again): asked about at every use, by the
+    // clip's own hash.
+    let etag = format!("\"{}\"", hex::encode(preview_hash));
+    if if_none_match(&headers).is_some_and(|inm| crate::idface::etag_matches(&inm, &etag)) {
+        return Ok((
+            StatusCode::NOT_MODIFIED,
+            [(ETAG, etag.as_str()), (CACHE_CONTROL, PRIVATE_BODY_CACHE)],
+        )
+            .into_response());
+    }
     let bytes = data.documents().blob(preview_hash).await?.ok_or_else(|| {
         AppError::NotFound(crate::msg!(
             "identity.routes.preview-not-on-this-node",
@@ -8729,9 +8756,12 @@ async fn docs_preview_handler(
             (CONTENT_TYPE, crate::record::documents::Format::WebmAv1.mime()),
             (X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (CONTENT_SECURITY_POLICY, "sandbox"),
+            (ETAG, etag.as_str()),
+            (CACHE_CONTROL, PRIVATE_BODY_CACHE),
         ],
         bytes,
-    ))
+    )
+        .into_response())
 }
 
 /// The media facts a client needs to render a document's body: the element to emit (`<img>` vs

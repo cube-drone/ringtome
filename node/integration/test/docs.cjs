@@ -259,6 +259,27 @@ describe('versioned documents (notes)', function () {
         assert.equal(thumb.status, 200);
         assert.equal(thumb.headers.get('content-type'), 'image/avif');
         assertIsAvif(Buffer.from(await thumb.arrayBuffer()), 'served thumbnail');
+        // Kept as the body is (POLISH_AUDIT, 2026-12-19): for good only asked by its head, and
+        // otherwise asked about at each use - it was kept a year whatever was asked, so a cover
+        // chosen again stayed the old one.
+        assert.equal(thumb.headers.get('cache-control'), 'private, no-cache');
+        const thumbTag = thumb.headers.get('etag');
+        assert.ok(
+            /^"[0-9a-f]{64}"$/.test(thumbTag || ''),
+            `an ETag of the thumbnail's hash: ${thumbTag}`,
+        );
+        const thumbAgain = await user(`api/identity/${root}/docs/${queued.doc_id}/thumb`, {
+            headers: { 'If-None-Match': thumbTag },
+        });
+        assert.equal(thumbAgain.status, 304);
+        const thumbPinned = await user(
+            `api/identity/${root}/docs/${queued.doc_id}/thumb?v=${head}`,
+        );
+        assert.equal(
+            thumbPinned.headers.get('cache-control'),
+            'private, max-age=31536000, immutable',
+        );
+        await thumbPinned.arrayBuffer();
     });
 
     it('surfaces a failed transcode in the queue, never as a ghost document', async function () {
