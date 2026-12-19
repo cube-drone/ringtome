@@ -12,6 +12,7 @@ mod extractor;
 pub mod keys;
 mod routes;
 
+pub(crate) use extractor::refuse_key;
 pub use extractor::{
     renew_cookie, session_cookie_name, window_offered, ByAgent, NodeAdminSession, Session,
     WINDOW_HEADER,

@@ -431,12 +431,17 @@ fn owns_everything(state: &AppState, owned: &HashMap<String, i64>) -> bool {
     everything_unlocked(state) || owned.contains_key(EVERYTHING) || owned.contains_key(COMMUNISM)
 }
 
-/// Is this account a node administrator - the one "Unlock everything" is offered to?
+/// Is this session a node administrator's - the one "Unlock everything" is offered to? Never an API
+/// key's, whoever holds it: the server is administered from a signed-in browser (auth::refuse_key;
+/// POLISH_AUDIT, 2026-12-19: an administrator's key, an MCP agent's included, could mint the gift
+/// and unlock everything).
 async fn node_admin(
     state: &AppState,
-    account: &uuid::Uuid,
+    session: &crate::auth::Session,
 ) -> Result<bool, crate::error::AppError> {
-    crate::auth::has_tag(&state.node_db, account, crate::auth::TAG_NODE_ADMIN).await
+    Ok(session.key.is_none()
+        && crate::auth::has_tag(&state.node_db, &session.account.id, crate::auth::TAG_NODE_ADMIN)
+            .await?)
 }
 
 /// Has this persona uploaded an image? A private document whose current head is a picture - a
@@ -2219,7 +2224,7 @@ async fn unlock_everything(
     root: &str,
 ) -> Result<axum::Json<serde_json::Value>, crate::error::AppError> {
     use crate::error::AppError;
-    if !node_admin(state, &session.account.id).await? {
+    if !node_admin(state, session).await? {
         return Err(AppError::Forbidden(crate::msg!(
             "bank.only-node-admins-unlock-everything",
             "only a node administrator can unlock everything"
@@ -2248,7 +2253,7 @@ pub async fn gift_handler(
     axum::extract::Path(root): axum::extract::Path<String>,
 ) -> Result<axum::Json<serde_json::Value>, crate::error::AppError> {
     use crate::error::AppError;
-    if !(state.config.is_dev() || node_admin(&state, &session.account.id).await?) {
+    if !(state.config.is_dev() || node_admin(&state, &session).await?) {
         return Err(AppError::Forbidden(crate::msg!(
             "bank.only-developers-get-gifts",
             "only a node administrator, or anyone on a development build, gets gifts"
@@ -2510,7 +2515,7 @@ pub async fn bank_handler(
     let mut unlocks: Vec<serde_json::Value> = Vec::new();
     // "Unlock everything" first, for a node administrator - or for a persona that bought it while
     // its account was one, so the Unlocked list still says when.
-    if owned.contains_key(EVERYTHING) || node_admin(&state, &session.account.id).await? {
+    if owned.contains_key(EVERYTHING) || node_admin(&state, &session).await? {
         unlocks.push(json!({ "id": EVERYTHING, "name": "Unlock everything", "pennies": "0", "requires": [], "bought_ms": owned.get(EVERYTHING) }));
     }
     // One another persona of this account owns sells for 5% (`owned_elsewhere`), and says so.

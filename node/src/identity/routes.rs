@@ -1726,6 +1726,8 @@ async fn room_archive_handler(
     Path((root, author, doc)): Path<(String, String, String)>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let _data = store::open(&state, &session.account.id, &root).await?;
+    // The operator's, from a signed-in browser, never an API key's (POLISH_AUDIT, 2026-12-19).
+    crate::auth::refuse_key(&session)?;
     if !crate::auth::has_tag(&state.node_db, &session.account.id, crate::auth::TAG_NODE_ADMIN)
         .await?
     {
@@ -1750,6 +1752,8 @@ async fn room_unarchive_handler(
     Path((root, author, doc)): Path<(String, String, String)>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let _data = store::open(&state, &session.account.id, &root).await?;
+    // The operator's, from a signed-in browser, never an API key's (POLISH_AUDIT, 2026-12-19).
+    crate::auth::refuse_key(&session)?;
     if !crate::auth::has_tag(&state.node_db, &session.account.id, crate::auth::TAG_NODE_ADMIN)
         .await?
     {

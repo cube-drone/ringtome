@@ -352,6 +352,9 @@ async fn allowed(
         return Ok(());
     }
     if let Some(s) = session {
+        // Never by API key (POLISH_AUDIT, 2026-12-19): the server is administered from a
+        // signed-in browser.
+        crate::auth::refuse_key(s)?;
         if crate::auth::has_tag(&state.node_db, &s.account.id, crate::auth::TAG_NODE_ADMIN).await? {
             return Ok(());
         }

@@ -95,6 +95,14 @@ describe('API keys: an outside program, as you', function () {
         );
         assert.equal((await me('api/admin/registration')).status, 200, 'the browser administers');
         assert.equal((await prog('api/admin/registration')).status, 403, 'the key does not');
+        // Nor through the doors that check the tag by hand (POLISH_AUDIT, 2026-12-19): the
+        // administrator's "unlock everything", and the operator's room archive.
+        const unlock = await j(prog, `api/identity/${root}/bank/unlocks`, { id: 'everything' });
+        assert.equal(unlock.status, 403, `no unlocking everything by key: ${await unlock.text()}`);
+        const archive = await prog(`api/identity/${root}/rooms/${root}/${'0'.repeat(32)}/archive`, {
+            method: 'POST',
+        });
+        assert.equal(archive.status, 403, `no archiving a room by key: ${await archive.text()}`);
     });
 
     it('may not reshape a persona: no making, detaching, rebuilding, adopting, adding a node, revoking (2026-10-01)', async () => {
