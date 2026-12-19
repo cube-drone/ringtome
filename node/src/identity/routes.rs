@@ -3581,12 +3581,11 @@ pub(crate) async fn chat_rooms_with_seen(
     root: &str,
 ) -> Result<Vec<(String, String, i64)>, AppError> {
     let mut rooms: Vec<(String, String)> = Vec::new();
-    for p in crate::record::documents::public_docs(data.db(), None, 500).await? {
-        if crate::record::documents::Format::from_wire(p.format)
-            == crate::record::documents::Format::Room
-        {
-            rooms.push((root.to_string(), hex::encode(p.doc_id)));
-        }
+    // Every room on the shelf, not the rooms among the newest 500 posts (POLISH_AUDIT item 13,
+    // 2026-12-17: a busy poster's older rooms stopped ringing - the chats list was fixed for
+    // exactly this on 2026-09-27, and this copy wasn't).
+    for p in crate::record::documents::public_rooms(data.db()).await? {
+        rooms.push((root.to_string(), hex::encode(p.doc_id)));
     }
     let (joined, left) = rooms_by_standing(data).await?;
     for (author, doc) in joined {
@@ -5957,11 +5956,8 @@ async fn sync_held_handler(
     let (replies, _) = crate::record::documents::public_replies_fingerprint(db).await?;
     let replies = replies.max(0) as u64;
     let shares = data.rebroadcasts().all().await?.iter().filter(|r| !r.is_retracted()).count();
-    let rooms = crate::record::documents::public_docs(db, None, 500)
-        .await?
-        .iter()
-        .filter(|p| Format::from_wire(p.format) == Format::Room)
-        .count();
+    // Every room, not those among the newest 500 posts (POLISH_AUDIT item 13).
+    let rooms = crate::record::documents::public_rooms(db).await?.len();
     let lines =
         crate::chat::lines_by(&state.node_db, &root).await.map_err(AppError::Internal)?.len();
     let contacts = data.contacts().await?;
