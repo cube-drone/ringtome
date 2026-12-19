@@ -555,19 +555,32 @@ const Telling = ({ words, mark, children }) => {
 };
 
 /// Today's game, kept on this device so a refresh picks it up where it was, and so the day's game
-/// is played once. A kept game for another day, or another word, is nobody's.
+/// is played once. A kept game for another day, or another word, is nobody's. Kept per persona
+/// (POLISH_AUDIT item 15, 2026-12-17: one browser's second persona opened the first one's board):
+/// `{ day, games: { [root]: game } }` under the key it always had. A game kept before that, as
+/// `{ day, game }`, is whoever opens it first today; the next keep writes the new shape.
 const KEPT = 'wordaga-today';
-const keptGame = (day, word) => {
+const readKept = () => {
     try {
-        const kept = JSON.parse(localStorage.getItem(KEPT));
-        return kept && kept.day === day && kept.game?.word === word ? kept.game : null;
+        return JSON.parse(localStorage.getItem(KEPT));
     } catch {
         return null;
     }
 };
-const keepGame = (day, game) => {
+const keptGame = (day, word, root) => {
+    const kept = readKept();
+    if (!kept || kept.day !== day) return null;
+    const game = kept.games ? kept.games[root || ''] : kept.game;
+    return game?.word === word ? game : null;
+};
+const keepGame = (day, game, root) => {
+    const kept = readKept();
+    const games = kept && kept.day === day && kept.games ? kept.games : {};
     try {
-        localStorage.setItem(KEPT, JSON.stringify({ day, game }));
+        localStorage.setItem(
+            KEPT,
+            JSON.stringify({ day, games: { ...games, [root || '']: game } }),
+        );
     } catch {
         /* no storage, or full: the game lives for the page */
     }
@@ -747,7 +760,7 @@ const Board = ({ word, seed, day, specials = [], onWon, streak, root }) => {
     // A game picked up from storage lies as it was left: only throws after `quiet` tumble. One
     // kept from before the daily specials is dealt today's as it is picked up.
     const [start] = useState(() => {
-        const kept = day !== undefined && keptGame(day, word);
+        const kept = day !== undefined && keptGame(day, word, root);
         return {
             game: kept ? { specials, ...kept } : newGame(word, seed, specials),
             quiet: kept ? (kept.throws ?? 0) : 0,
@@ -761,7 +774,7 @@ const Board = ({ word, seed, day, specials = [], onWon, streak, root }) => {
         if (!dealt || (game.specials ?? []).length > 0 || game.won) return;
         const next = { ...game, specials: dealt.split(',') };
         setGame(next);
-        if (day !== undefined) keepGame(day, next);
+        if (day !== undefined) keepGame(day, next, root);
         // Only when the day's specials are learned: the game is read as it stands then.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dealt]);
@@ -811,7 +824,7 @@ const Board = ({ word, seed, day, specials = [], onWon, streak, root }) => {
         if (heard) playSound(heard);
         setGame(next);
         setMoves((n) => n + 1);
-        if (day !== undefined) keepGame(day, next);
+        if (day !== undefined) keepGame(day, next, root);
         setPicked([]);
         setMarked([]);
         setPending(null);
@@ -1089,6 +1102,10 @@ export const Wordaga = ({ current }) => {
     const writing = useRef(new Set());
     useEffect(() => {
         setRecords(null);
+        // A game won on this page was the persona's who won it: another persona switched to must
+        // not have it recorded as theirs (POLISH_AUDIT item 15).
+        setWon(null);
+        writing.current = new Set();
         if (!root) return undefined;
         let live = true;
         api(`/api/identity/${root}/private/kv/${RECORDS}`)
@@ -1132,7 +1149,7 @@ export const Wordaga = ({ current }) => {
     const specials = useMemo(() => (played ? dailySpecials(day) : []), [played, day]);
     const today = records && records.find((r) => r.day === day);
     // Won elsewhere, and not on the table here: shown as it went, not dealt again.
-    const elsewhere = today && !keptGame(day, word) ? today : null;
+    const elsewhere = today && !keptGame(day, word, root) ? today : null;
     // The history: every earlier day's game, newest first, shown once today's is done - until
     // then the page is today's game and nothing else.
     // The streak today's game is on: the days won straight before it.
@@ -1158,7 +1175,7 @@ export const Wordaga = ({ current }) => {
                         share=${root ? { root, day } : null}
                     />`
                   : html`<${Board}
-                        key=${`day-${day}`}
+                        key=${`day-${root}-${day}`}
                         word=${word}
                         seed=${day}
                         day=${day}
