@@ -1090,6 +1090,26 @@ async fn recount_stale_publications(data: &Store) -> Result<()> {
     Ok(())
 }
 
+/// One spending act at a time per persona: a purchase or sale checks the balance or the holding,
+/// then writes, and two at once on this computer (a double click, two tabs) both passed the
+/// check before either wrote - a commodity lot sold twice paid twice (POLISH_AUDIT item 8,
+/// 2026-12-17). Held from the check through the write; separate from `CATCHING_UP`, which the
+/// act's own catch-ups take inside it. Two computers acting at once can still both pass: the
+/// ledger fold caps what a lot pays (`instruments`), and debt charges the rest.
+static SPENDING: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Wait for this persona's turn to spend (`SPENDING`), and hold it until the guard drops.
+pub async fn spending_turn(root_hex: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    let lane = SPENDING
+        .lock()
+        .expect("spending lanes poisoned")
+        .entry(root_hex.to_string())
+        .or_default()
+        .clone();
+    lane.lock_owned().await
+}
+
 /// One catch-up at a time per persona. The corner polls its balance, and a slow pass used to
 /// meet the next poll's pass, and the next: three walks of the same shelf at once, each holding
 /// the persona's database (2026-10-01). A second caller waits for the first, then finds its work
@@ -1873,17 +1893,53 @@ async fn instruments(data: &Store) -> Result<()> {
             });
         }
     }
+    // A lot pays out for no more units than it holds (POLISH_AUDIT item 8, 2026-12-17: two sales
+    // of one lot at once each paid in full, minting money). The spending turn keeps that from
+    // happening on one computer; two computers selling at once each write a sale, and the second
+    // to be folded here pays only for what the lot had left. What a folded sale paid for is in
+    // its line, so the cap holds whatever order the sales arrive in. A sale of a lot this
+    // computer doesn't hold yet waits for the lot.
+    let folded_units: HashMap<String, BigInt> = data
+        .db()
+        .fetch_all::<(String, String)>(
+            "SELECT source, detail FROM bank_lines WHERE kind = 'commodity_sale'",
+            (),
+        )
+        .await?
+        .into_iter()
+        .filter_map(|(source, detail)| {
+            let d: serde_json::Value = serde_json::from_str(&detail).ok()?;
+            Some((source, d["units"].as_str()?.parse().ok()?))
+        })
+        .collect();
+    let mut units_left: HashMap<&str, BigInt> =
+        lots.iter().map(|l| (l.id.as_str(), l.units.clone())).collect();
     for sale in &sales {
-        if is_new("commodity_sale", &sale.id) {
-            let commodity = lots.iter().find(|l| l.id == sale.lot).map(|l| l.commodity.clone());
-            lines.push(Line {
-                kind: "commodity_sale",
-                source: sale.id.clone(),
-                pennies: &sale.units * &sale.price,
-                at_ms: sale.sold_ms,
-                detail: json!({ "commodity": commodity, "units": sale.units.to_string(), "price": sale.price.to_string() }),
-            });
+        if let (Some(paid), Some(left)) =
+            (folded_units.get(&sale.id), units_left.get_mut(sale.lot.as_str()))
+        {
+            *left -= paid;
         }
+    }
+    let mut new_sales: Vec<&crate::commodities::Sale> =
+        sales.iter().filter(|s| is_new("commodity_sale", &s.id)).collect();
+    new_sales.sort_by(|a, b| a.sold_ms.cmp(&b.sold_ms).then_with(|| a.id.cmp(&b.id)));
+    for sale in new_sales {
+        let Some(lot) = lots.iter().find(|l| l.id == sale.lot) else { continue };
+        let left = units_left.get_mut(sale.lot.as_str()).expect("every held lot has a count");
+        let units = sale.units.clone().min(left.clone().max(BigInt::from(0)));
+        *left -= &units;
+        let mut detail = json!({ "commodity": lot.commodity, "units": units.to_string(), "price": sale.price.to_string() });
+        if units != sale.units {
+            detail["asked"] = json!(sale.units.to_string());
+        }
+        lines.push(Line {
+            kind: "commodity_sale",
+            source: sale.id.clone(),
+            pennies: &units * &sale.price,
+            at_ms: sale.sold_ms,
+            detail,
+        });
     }
     for bond in bonds(data).await? {
         if is_new("bond", &bond.id) {
@@ -2012,9 +2068,11 @@ pub async fn buy_handler(
         )));
     }
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
+    let _turn = spending_turn(&root).await;
     // No overdraft (Curtis, 2026-09-30: "should not allow any transaction that would spend more
     // money than the user has: overdraft is for special cases, not the average case"). Debt still
-    // happens - two computers buying at once, each affording it alone - and is still charged.
+    // happens - two computers buying at once, each affording it alone - and is still charged; on
+    // one computer the spending turn above keeps two buys from both passing the check.
     catch_up(&state, &data, &root).await.map_err(AppError::Internal)?;
     if balance(&data).await.map_err(AppError::Internal)? < BigInt::from(pennies) {
         return Err(AppError::BadRequest(crate::msg!(
@@ -2045,6 +2103,7 @@ pub async fn sell_handler(
 ) -> Result<axum::Json<serde_json::Value>, crate::error::AppError> {
     use crate::error::AppError;
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
+    let _turn = spending_turn(&root).await;
     catch_up(&state, &data, &root).await.map_err(AppError::Internal)?;
     if !balance(&data).await.map_err(AppError::Internal)?.is_negative() {
         return Err(AppError::BadRequest(crate::msg!(
@@ -2115,6 +2174,7 @@ pub async fn unlock_handler(
         return Err(AppError::BadRequest(crate::msg!("bank.no-such-unlock", "no such unlock")));
     };
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
+    let _turn = spending_turn(&root).await;
     let owned = unlocks_owned(&data).await.map_err(AppError::Internal)?;
     if owned.contains_key(u.id) {
         return Err(AppError::BadRequest(crate::msg!(

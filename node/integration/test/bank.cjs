@@ -825,6 +825,32 @@ describe('HorseBucks: bonds and debt', function () {
         );
     });
 
+    // POLISH_AUDIT item 8 (2026-12-17): the sell door checked what the lot held, then wrote, and
+    // the ledger paid every sale it found - three sells of one lot at once each paid in full.
+    it('a lot sold three times at once is sold, and paid for, once', async () => {
+        const { who, root, bank } = await persona('lotbea');
+        await j(rig, 'test/credit', { root, pennies: 10000000 });
+        const bought = await j(who, `api/identity/${root}/bank/commodities`, {
+            commodity: 'hay',
+            units: '2',
+        });
+        assert.equal(bought.status, 200, await bought.clone().text());
+        const { id: lot } = await bought.json();
+        assert.equal((await j(rig, 'test/age-lot', { root, lot, days: 3 })).status, 200);
+        const sells = await Promise.all(
+            [1, 2, 3].map(() =>
+                j(who, `api/identity/${root}/bank/commodities/${lot}/sell`, { units: '2' }),
+            ),
+        );
+        assert.deepEqual(
+            sells.map((r) => r.status).sort(),
+            [200, 400, 400],
+            'one sale; the others find the lot empty',
+        );
+        const sales = (await bank()).lines.filter((l) => l.kind === 'commodity_sale');
+        assert.equal(sales.length, 1, 'and the ledger pays it once');
+    });
+
     it('debt compounds, day by day', async () => {
         const { root, bank } = await persona('debtcal');
         await j(rig, 'test/credit', { root, pennies: -100000 });

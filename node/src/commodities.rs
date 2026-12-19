@@ -463,6 +463,7 @@ pub async fn buy_handler(
         )));
     };
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
+    let _turn = crate::bank::spending_turn(&root).await;
     let price = quotes(&state)
         .await
         .map_err(AppError::Internal)?
@@ -507,6 +508,7 @@ pub async fn sell_handler(
         )));
     };
     let data = crate::record::store::open(&state, &session.account.id, &root).await?;
+    let _turn = crate::bank::spending_turn(&root).await;
     let (lots, sales) = holdings(&data).await.map_err(AppError::Internal)?;
     let Some(lot) = lots.iter().find(|l| l.id == lot_id) else {
         return Err(AppError::NotFound(crate::msg!("commodities.no-such-lot", "no such lot")));
