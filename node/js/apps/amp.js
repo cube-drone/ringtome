@@ -279,30 +279,38 @@ const Reaction = ({ root, row, onLayer }) => {
 
 /// Delete your own songs among `rows` (Curtis, 2026-10-12: one or many, from the panel's head): out
 /// of every list at once, and back if the node refuses, as hrseFiles deletes. Someone else's songs
-/// aren't yours to delete, and the ones that came with the app stay.
+/// aren't yours to delete: they go to hrseAmp's trash instead (`trashSongs`), and in a selection
+/// holding both, one question covers both and the toast counts both (POLISH_AUDIT item 16,
+/// 2026-12-17: the others were silently skipped). The ones that came with the app stay.
 async function deleteSongs(root, rows, onDeleted) {
     const own = rows.filter((r) => r.own && !r.builtin);
+    const theirs = songTrashItems(rows.filter((r) => !r.own));
     if (!own.length) {
         await trashSongs(root, rows, onDeleted);
         return;
     }
+    const ownBody =
+        own.length === 1
+            ? t('amp.delete-one', 'Delete "{title}"? It leaves every list right away.', {
+                  title: own[0].title,
+              })
+            : t('amp.delete-many', 'Delete your {n} songs? They leave every list right away.', {
+                  n: own.length,
+              });
+    const total = own.length + theirs.length;
     const sure = await askYes({
         title:
-            own.length === 1
+            total === 1
                 ? t('amp.delete-song-title', 'delete the song')
-                : t('amp.delete-songs-title', 'delete {n} songs', { n: own.length }),
-        body:
-            own.length === 1
-                ? t('amp.delete-one', 'Delete "{title}"? It leaves every list right away.', {
-                      title: own[0].title,
-                  })
-                : t('amp.delete-many', 'Delete your {n} songs? They leave every list right away.', {
-                      n: own.length,
-                  }),
-        yes:
-            own.length === 1
-                ? t('amp.delete-it', 'delete it')
-                : t('amp.delete-them', 'delete them'),
+                : t('amp.delete-songs-title', 'delete {n} songs', { n: total }),
+        body: theirs.length
+            ? `${ownBody} ${t(
+                  'amp.and-trash-theirs',
+                  "The other {n} aren't yours, so they go to hrseAmp's trash, where you can undelete them.",
+                  { n: theirs.length },
+              )}`
+            : ownBody,
+        yes: total === 1 ? t('amp.delete-it', 'delete it') : t('amp.delete-them', 'delete them'),
         danger: true,
     });
     if (!sure) return;
@@ -320,12 +328,22 @@ async function deleteSongs(root, rows, onDeleted) {
             failed += 1;
         }
     }
+    if (theirs.length) {
+        try {
+            await api(`/api/identity/${root}/amp/trash`, {
+                method: 'POST',
+                body: JSON.stringify({ items: theirs }),
+            });
+        } catch {
+            failed += theirs.length;
+        }
+    }
     if (failed) {
         toast(t('amp.n-not-deleted', "{n} couldn't be deleted", { n: failed }), { kind: 'error' });
     } else {
-        toast(t('amp.deleted-n', 'deleted {n}', { n: own.length }));
+        toast(t('amp.deleted-n', 'deleted {n}', { n: total }));
     }
-    onDeleted();
+    onDeleted(theirs.length > 0);
 }
 
 /// What deleting somebody else's song or mixtape does, said the same wherever it is asked: the
