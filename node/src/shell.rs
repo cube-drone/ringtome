@@ -99,15 +99,21 @@ pub struct SaveQuery {
 /// something the page made itself. Only a device node has a shell to ask; anywhere else the
 /// page downloads the ordinary way, so this answers 404 there. The name is only a suggestion to
 /// a save dialog, but it is cut to its last path component all the same.
+///
+/// Asked of the window alone, as its siblings are (POLISH_AUDIT, 2026-12-19): a session was
+/// enough, so an API key, or a page in a browser on this computer, could put a save dialog up in
+/// the app. The window always sends its header (js/net.js `authHeaders`).
 pub async fn save_handler(
     axum::extract::State(state): axum::extract::State<crate::AppState>,
     _session: crate::auth::Session,
+    headers: axum::http::HeaderMap,
     axum::extract::Query(q): axum::extract::Query<SaveQuery>,
     body: bytes::Bytes,
 ) -> Result<axum::http::StatusCode, crate::error::AppError> {
     let name = file_name(&q.name);
     let size = body.len();
-    if !crate::registration::is_device(&state)
+    if !crate::auth::window_offered(&headers, &state)
+        || !crate::registration::is_device(&state)
         || !state.shell.ask(ShellRequest::Save { name, bytes: body, size })
     {
         return Err(crate::error::AppError::NotFound(crate::msg!(

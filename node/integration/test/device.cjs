@@ -369,12 +369,25 @@ const DEVICE_PORT = process.env.RINGTOME_TEST_DEVICE_PORT;
     it('a file the page made is saved through the app, named but never echoed', async () => {
         const before = (await shellAsked()).length;
         const key = 'spare key: not for any log';
-        const r = await owner(`api/shell/save?name=${encodeURIComponent('../../spare-key.txt')}`, {
+        // Only the app's own window asks (POLISH_AUDIT, 2026-12-19): the same session without the
+        // window's header puts up no dialog.
+        const unwindowed = await owner(`api/shell/save?name=x.txt`, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain' },
-            body: key,
+            body: 'x',
             file: true,
         });
+        assert.equal(unwindowed.status, 404, await unwindowed.text());
+        assert.equal((await shellAsked()).length, before, 'and the shell was asked nothing');
+        const r = await windowed(
+            `api/shell/save?name=${encodeURIComponent('../../spare-key.txt')}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: key,
+                file: true,
+            },
+        );
         assert.equal(r.status, 204);
         const asked = (await shellAsked()).slice(before);
         assert.deepEqual(
