@@ -427,8 +427,8 @@ ui-watch:
 # Rebuilding is half the value. esbuild is the only thing type-checking the UI - there is no
 # tsc, and eslint reads style rather than types - and `src/ui.rs` bakes the bundles in with `include_str!` while
 # `js/target/` is gitignored, so until this has run NOTHING Rust compiles on a fresh clone and a
-# stale bundle silently compiles on an old one. That is why the GitHub action builds the UI before
-# `just ci`, and why `ci` now depends on this instead of assuming someone did.
+# stale bundle silently compiles on an old one. That is why `ci` depends on this instead of
+# assuming someone built the UI first.
 #
 # `integration/test/pure/` is the home for tests that need nothing - no browser, no node, no HTTP -
 # which is exactly the UI's pure core. Living in their own directory means this gate is glob-driven:
@@ -1061,10 +1061,12 @@ release-dry part="minor":
 
 # --- everything ------------------------------------------------------------
 
-# Full local check: UI bundles + UI pure tests, then clippy, Rust unit tests, and the
-# integration suite. No separate `cargo check`: clippy over all targets does all of its work
-# (2026-11-05, development speed: a minute of every CI run). `ui-check` runs FIRST because the Rust build embeds its output.
-# `strings-check` sits after it: a broken build is more urgent than an un-catalogued sentence.
+# Full local check: the toolchain pins, UI bundles + UI pure tests, strings, formatting, then
+# clippy, Rust unit tests, and the integration suite. No separate `cargo check`: clippy over all
+# targets does all of its work (2026-11-05, development speed: a minute of every CI run).
+# `ui-check` runs FIRST because the Rust build embeds its output. `strings-check` sits after it:
+# a broken build is more urgent than an un-catalogued sentence. `format-check` (2026-12-19,
+# POLISH_AUDIT) is fifteen seconds that keep `just format` from being a thing one remembers.
 #
-# The whole gate: UI, strings, clippy, Rust tests, integration. What CI runs.
-ci: toolchain-check ui-check strings-check lint test-unit integration
+# The whole gate: UI, strings, format, clippy, Rust tests, integration. What CI runs.
+ci: toolchain-check ui-check strings-check format-check lint test-unit integration

@@ -1,7 +1,7 @@
-# CI is `just ci`, verbatim - the same recipe a developer runs locally (node/justfile:
-# check, clippy -D warnings, unit tests, then the two-node JS integration suite). Keeping the
-# push gate identical to the local gate means the two cannot drift; everything above the last
-# step is just toolchain setup.
+# CI is `just ci`, verbatim - the same recipe a developer runs locally (node/justfile: the
+# toolchain pins, the UI build and its tests, strings, formatting, clippy -D warnings, unit tests,
+# then the JS integration suite against its rig of nodes). Keeping the push gate identical to the
+# local gate means the two cannot drift; every step around it is setup or diagnosis.
 
 name: CI
 
@@ -63,9 +63,11 @@ jobs:
             node/js/package-lock.json
             node/integration/package-lock.json
 
-      - name: Build UI assets
+      # Dependencies only: `just ci` builds the UI itself (its ui-check depends on ui-build), and
+      # building it here as well built it twice.
+      - name: Install UI dependencies
         working-directory: node
-        run: just ui-install && just ui-build
+        run: just ui-install
 
       - name: Install integration-test dependencies
         working-directory: node
