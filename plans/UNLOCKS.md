@@ -187,9 +187,8 @@ The registry (`pure/apps.js` `APPS`) gains `unlock: '<id>'` on every app that
 needs one; `appsFor` and `consoleCellsFor`, which already filter `admin`, filter
 on it too - that covers the dock and the launcher. The narrow dock hardcodes
 hrseChat (`index.js` `narrowSlot`, beside Nags's bell), so it reads the gate
-directly. The routes (`index.js` `<Router>`, `AppRoute`, `DocRoute`,
-`RoomRoute`, and the always-mounted feed beside the router) show the locked card
-for an unowned app.
+directly. The routes (`index.js` `<Router>`, `DocsRoute`, `RoomRoute`, and the
+always-mounted feed beside the router) show the locked card for an unowned app.
 
 | App        | Unlock        |
 | ---------- | ------------- |

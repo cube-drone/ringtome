@@ -14,6 +14,7 @@ import htm from 'htm';
 import { api } from '../net.js';
 import { openMirror, useLive, optimisticDoc } from '../mirror.js';
 import { useDocDetail } from './detail.js';
+import { lastRow } from './docapp.js';
 import { Chip, NavChips, useChipMenu } from './chips.js';
 import { MarqueeBody } from './marqueebody.js';
 import { decoratedBodyUrl, FileDropper, PendingUpload, isLanding } from './upload.js';
@@ -375,7 +376,9 @@ export const RightColumn = ({
         return dropper
             ? html`<${FileDropper} root=${root} onOpen=${onSelect} />`
             : html`<${Reader} root=${root} docId=${null} />`;
-    const row = (docs || []).find((d) => d.doc_id === docId);
+    // One just made is in the last read before it is in the list (doc/docapp.js `holdDocToOpen`): a
+    // new drawing opens on its canvas, never on a text editor first.
+    const row = (docs || []).find((d) => d.doc_id === docId) || lastRow(root, docId);
     // An upload still on its way (doc/upload.js `PendingUpload`): not in the list until its transcode
     // lands, and not the text document the fallback below would open an editor on.
     if (!row && isLanding(docId))

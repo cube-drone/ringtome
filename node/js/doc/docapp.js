@@ -10,7 +10,7 @@
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 
-import { openMirror, useLive } from '../mirror.js';
+import { holdNewDoc, openMirror, useLive } from '../mirror.js';
 import { bucketHolds } from '../pure/apps.js';
 import { slugify } from '../pure/naming.js';
 import { docHref, appHref } from '../links.js';
@@ -46,16 +46,24 @@ export function forgetLastDoc(root, docId) {
  *   pane has no way to notice on its own.
  */
 /// The documents as the app last read them, per persona (Curtis, 2026-11-12: a delete hid the list
-/// for a second or two, and so did the next note opened). A note at its own address and the
-/// notebook's list are different routes (index.js), so a delete - and the next note opened - mounts
-/// a fresh app, whose live query answers a moment later; until it does, the app shows what the last
-/// one held. Per tab, and never the truth for longer than that moment.
+/// for a second or two): a fresh mount of an app - from the launcher, from another app - shows these
+/// until its own live query answers a moment later. Per tab, and never the truth for longer than
+/// that moment.
 const lastDocs = new Map();
 
 /// This document's row in the last read, or null: a document's own route and the shell ask, so
 /// neither says "looking that up…" over a list that was on screen a moment ago.
 export const lastRow = (root, docId) =>
     (lastDocs.get(root) || []).find((d) => d.doc_id === docId) || null;
+
+/// `holdNewDoc` for a document about to be opened: `lastRow` knows it too, so its address places it
+/// at once - no live query has read it yet, and "looking that up…" would take the app down for it.
+export async function holdDocToOpen(root, made, filing) {
+    await holdNewDoc(root, made, filing);
+    const row = await openMirror(root).docs.get(made.doc_id);
+    const held = lastDocs.get(root);
+    if (row && held) lastDocs.set(root, [...held.filter((d) => d.doc_id !== made.doc_id), row]);
+}
 
 export function useDocApp(root, app, docId, bucket, { resume = true } = {}) {
     const loc = useLocation();

@@ -29,7 +29,7 @@ import { RightColumn } from '../doc/reader.js';
 import { Snippet } from '../doc/snippet.js';
 import { DownloadButton } from '../doc/download.js';
 import { listViewKey, recentOpensKey, readPref, setPref, usePref } from '../mirror/prefs.js';
-import { useDocApp, useDocNav } from '../doc/docapp.js';
+import { holdDocToOpen, useDocApp, useDocNav } from '../doc/docapp.js';
 import { useSearch } from '../search.js';
 import { hasClaimedDate, formatClaimed, DISPLAY_DATE_FIELD } from '../pure/docdate.js';
 import { featuresOf, itemNoun, itemPlural, bucketHolds, FILES_BUCKET } from '../pure/apps.js';
@@ -46,7 +46,7 @@ import { Icons, formatIcon } from '../icons.js';
 import { DrawingThumb } from '../doc/drawing.js';
 import { blankDrawing, writeBody } from '../pure/drawing.js';
 import { t } from '../i18n.js';
-import { holdNewDoc, openMirror, useLive } from '../mirror.js';
+import { openMirror, useLive } from '../mirror.js';
 import { docStatus, isTextDoc } from '../pure/feed.js';
 import { BookColumn, useBookFacts, useBookTree } from '../doc/bookcol.js';
 import { isBookBucket, hiddenDocsOf, pageStanding, titlePageOf } from '../pure/books.js';
@@ -439,11 +439,10 @@ const FileBrowser = ({
 // `searchQuery`, not `query` - preact-iso's Router injects its OWN `query` prop (parsed URL search
 // params, an object), which would shadow a prop of that name and break the string search.
 /// The list's own view of things - its tag filters, hrseFiles's notebook and kind picks, how far it
-/// is scrolled - per persona and app, kept outside the app (Curtis, 2026-10-10: deleting a note
-/// "forced what felt like a page refresh", clearing the tags and the list's scroll). A note at its
-/// own address and the notebook's list are drawn under different routes (index.js `DocRoute`,
-/// `AppRoute`), so going from one to the other - a delete, opening the first note - mounts a fresh
-/// app; this is what it finds again. Per tab, like the last note open (doc/docapp.js).
+/// is scrolled - per persona and app, kept outside the app: leaving for another app unmounts this
+/// one, and this is what it finds again on the way back (Curtis, 2026-10-10). Per tab, like the last
+/// note open (doc/docapp.js). Moving between a note and its list keeps the app mounted (index.js
+/// `DocsRoute`).
 const listViews = new Map();
 
 export const DocsApp = ({
@@ -521,8 +520,8 @@ export const DocsApp = ({
         return () => document.removeEventListener('keydown', onKey);
     }, [picked.length]);
     // A tag filter for a tag no document carries any more goes (Curtis, 2026-10-10: deleting the
-    // last note with a tag left it picked - kept, now, across the remount - over a list showing
-    // nothing). Judged once the mirror holds the documents, never on the empty first read.
+    // last note with a tag left it picked, over a list showing nothing). Judged once the mirror
+    // holds the documents, never on the empty first read.
     useEffect(() => {
         if (!docs || !docs.length || !tagFilter.length) return;
         const carried = new Set(docs.flatMap((d) => d.tags || []));
@@ -765,7 +764,7 @@ export const DocsApp = ({
             });
             // Open it now (2026-10-01: "that isn't here" until the stream brought the row): the
             // row is stated ahead of the stream, filed where it's going, and the filing follows.
-            await holdNewDoc(root, made, { title: named, format, bucket });
+            await holdDocToOpen(root, made, { title: named, format, bucket });
             select(made.doc_id);
             // File it into the CURRENT bucket - the notebook you're looking at is the notebook
             // a new page lands in.

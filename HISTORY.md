@@ -30617,3 +30617,38 @@ fourth); and a conventions test for misplaced docs (a grep can't tell a seam
 from a second paragraph). Left for Curtis: six editor tooltips still outside
 `t()`; registration's "UNIQUE constraint failed" sniff; REFACTOR's idle-CPU
 entry, which wants a re-measure; and CLAUDE.md's layered testing rules.
+
+## Opening or deleting a note no longer rebuilds hrseWriter (2026-12-28)
+
+Curtis: clicking a document in hrseWriter was sometimes "a noticeable blip, a
+full page reload, which also resets my position within the NOTES app",
+"particularly noticeable after I delete a page". Two faults, measured in Chrome
+on a scratch node (sixty notes, every frame sampled):
+
+- **The app was rebuilt between a note and its list.** The router unmounts
+  everything under a route whose component changes, and since the `/ringtome/`
+  addresses (2026-09-28) the list was `AppRoute` and a note was `DocRoute` - so
+  the first note opened, and every delete, mounted a fresh app. July's "one
+  route for every document path" had fixed exactly this; the move undid it, and
+  2026-10-10 and 2026-11-12 kept the tags, the list's scroll, its rows and its
+  width across the remount without removing it. The tree tab still emptied and
+  went back to the top. Now one component, `DocsRoute`, draws every address of a
+  documents app, keyed by persona and app.
+- **A note was placed by the note before it.** For a frame, the shell read the
+  last document's row for the new address. After a note filed in two notebooks,
+  the next one was placed in the other notebook: the list flipped there and back
+  (60 rows, 1, 60) and lost its scroll - the "sometimes". The row must now be
+  the document's own.
+
+Browser Back from a note to its list works again, too: the fresh app used to
+resume the last note open, which was the one just left. A new note's row is
+known before its address opens (`doc/docapp.js` `holdDocToOpen`), so "+ new"
+from the bare list doesn't pass through "looking that up…".
+
+A conventions test holds the four addresses to one component, seen red on the
+old `index.js`. After the fix: the same app and the same scroll through open,
+note to note, delete and open again, in the list and the tree; and Back, resume,
+deep links, a missing note, hrseFiles, a new drawing and a narrow window checked
+in Chrome. Found and left: `tree-delete-probe` and `tree-optimistic-probe` wait
+for a "show tree" rail that went when the tree became a tab (2026-10-22), and
+fail on the old code as well.

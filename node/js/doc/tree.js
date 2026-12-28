@@ -11,7 +11,8 @@ import htm from 'htm';
 
 import { api } from '../net.js';
 import { DownloadButton } from './download.js';
-import { openMirror, useLive, holdNewDoc } from '../mirror.js';
+import { openMirror, useLive } from '../mirror.js';
+import { holdDocToOpen } from './docapp.js';
 import { usePrefMap, flagsOf, setFlag, foldKey, FOLD_PREFIX } from '../mirror/prefs.js';
 import { cachedTree, rememberTree, rosterFingerprint } from '../mirror/doccache.js';
 import { useSearch } from '../search.js';
@@ -697,7 +698,7 @@ export const WikiTree = ({
             });
             // Open it now, the row stated ahead of the stream (pure/optimistic.js), and in its
             // section ahead of the node.
-            await holdNewDoc(root, made, { title: 'untitled', format: 'marquee', bucket });
+            await holdDocToOpen(root, made, { title: 'untitled', format: 'marquee', bucket });
             onSelect(made.doc_id);
             const member = { doc_id: made.doc_id, doc: { title: 'untitled', format: 'marquee' } };
             show(

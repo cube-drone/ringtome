@@ -150,16 +150,6 @@ const NotFound = () => html`
     </div>
 `;
 
-// EVERY document-app path renders here - /home/<app>, /home/<app>/<hex>, /home/<app>/<slug>,
-// and the deep cozy forms alike - as the Router's default, so navigating between documents
-// (whatever the URL's shape) reconciles ONE mounted component instead of bouncing between
-// routes. That's the anti-jitter: the list, tags, tree, and column widths hold still while
-// only the document pane changes; per-app routes used to lose the whole structure the moment
-// a cozy path picked up a taxonomy segment. App-id + hex (and bare-app) paths resolve
-// SYNCHRONOUSLY - no intermediate frame at all; cozy forms resolve async while the PREVIOUS
-// view stays painted, so "looking that up" shows only on a cold deep link. The doc apps are
-// keyed by app id: same app reconciles (state holds), switching apps remounts (state resets -
-// deliberately, the per-app guards assume it).
 // The search-options dropdown: a funnel beside the search box holding the extra dials. Today
 // exactly one - the kind dial, a button that rotates "all files / only documents / only
 // media" - but the dropdown is the socket later options plug into. The funnel tints while any
@@ -347,9 +337,16 @@ const Inside = ({ session }) => {
         () => (ownDoc ? openMirror(root).docs.get(ownDoc) : null),
         [root, ownDoc],
     );
-    // Until the query answers for a document just opened from a list, the row that list held
-    // (doc/docapp.js `lastRow`) places it.
-    const ownDocRow = ownDocLive || (ownDoc ? lastRow(root, ownDoc) : null);
+    // Until the query answers for a document just opened, the row the list held (doc/docapp.js
+    // `lastRow`) places it - never the query's last answer, which is the document before it: a note
+    // filed in two notebooks placed the next one in the wrong notebook for a frame, and the list
+    // flipped there and back, its scroll gone (Curtis, 2026-12-28).
+    const ownDocRow =
+        ownDocLive && ownDocLive.doc_id === ownDoc
+            ? ownDocLive
+            : ownDoc
+              ? lastRow(root, ownDoc)
+              : null;
     const placed = ownDoc && ownDocRow ? docPlacement(ownDocRow, roster, ref.bucket) : null;
     const cozyBucketRow = notebookSlug
         ? (roster || []).find((b) => slugify(b.name) === notebookSlug) || null
@@ -860,12 +857,12 @@ const Inside = ({ session }) => {
             <${PostPage} path="/ringtome/user/:seg/post/:doc/page/:page" current=${persona.current} onTitle=${setIdTitle} />
             <${PostPage} path="/ringtome/user/:seg/post/:doc" current=${persona.current} onTitle=${setIdTitle} />
             <${PostHistory} path="/ringtome/user/:seg/post/:doc/history" />
-            <${DocRoute} path="/ringtome/user/:seg/doc/:doc" current=${persona.current} appHere=${appHere} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
+            <${DocsRoute} path="/ringtome/user/:seg/doc/:doc" current=${persona.current} appHere=${appHere} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
             <${KeptRoute} path="/ringtome/user/:seg" />
             <${PersonOrPath} path="/ringtome/user/:seg/*" current=${persona.current} persona=${persona} session=${session} onTitle=${setIdTitle} searchQuery=${query} />
-            <${AppRoute} path="/ringtome/:app" current=${persona.current} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
-            <${AppRoute} path="/ringtome/:app/notebook/:notebook" current=${persona.current} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
-            <${AppRoute} path="/ringtome/:app/:doc" current=${persona.current} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
+            <${DocsRoute} path="/ringtome/:app" current=${persona.current} appHere=${appHere} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
+            <${DocsRoute} path="/ringtome/:app/notebook/:notebook" current=${persona.current} appHere=${appHere} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
+            <${DocsRoute} path="/ringtome/:app/:doc" current=${persona.current} appHere=${appHere} searchQuery=${query} searchKind=${searchKind} bucket=${bucket} />
             <${OAuthConsent} path="/oauth/authorize" />
             <${LegacyId} path="/id/:seg" />
             <${LegacyId} path="/id/:seg/*" />
@@ -974,33 +971,6 @@ const HomeBounce = () => {
     return null;
 };
 
-/// A document app at its `/ringtome/` address (2026-09-28): the app's own list at `/ringtome/<app>`,
-/// one of its notebooks at `…/notebook/<slug>` (the shell reads the notebook off the address), and -
-/// the everything-view alone, which is no notebook's - a document at `/ringtome/<app>/<doc>`.
-const AppRoute = ({ app: seg, doc, current, searchQuery, searchKind, bucket }) => {
-    const app = appByPath(seg);
-    const loc = useLocation();
-    // An older address - an app by its id where it now has a path of its own (/ringtome/lost-found,
-    // hrseFiles' until 2026-11-01) - goes on to the same place at the new one.
-    const moved = app && appPath(app) !== seg;
-    useEffect(() => {
-        if (!moved) return;
-        const rest = loc.url.slice(`/ringtome/${seg}`.length);
-        loc.route(`${appHref(app.id)}${rest}`, true);
-    }, [moved, seg]); // eslint-disable-line react-hooks/exhaustive-deps
-    if (moved) return null;
-    if (!app || !(app.style || app.everything)) return html`<${NotFound} />`;
-    return html`<${DocsApp}
-        key=${app.id}
-        app=${app}
-        current=${current}
-        docId=${doc && HEX_ID.test(doc) ? doc : null}
-        searchQuery=${searchQuery}
-        searchKind=${searchKind}
-        bucket=${bucket}
-    />`;
-};
-
 /// The ledger's poll (unlocks.js `useLedgerPoll`), in a component that renders nothing: it wakes on
 /// every save of the persona's documents, and in the shell that woke the whole app (2026-10-08).
 const LedgerPoll = ({ root }) => {
@@ -1012,29 +982,74 @@ const LedgerPoll = ({ root }) => {
 /// document isn't there says so in that notebook, beside its list (2026-10-03), not on a bare page.
 let lastPlace = null; // { root, app, bucket }
 
-/// A document's own address (2026-09-28). Yours opens in the app of the notebook the shell placed
-/// it in (`appHere`); anyone else's goes to the resolver - a public post, or private.
-const DocRoute = ({ seg, doc, current, appHere, searchQuery, searchKind, bucket }) => {
-    const parsed = parseSpeakable(seg);
-    const mine = !!(current && parsed && parsed.ok && parsed.root === current.root);
-    // The row, null once the mirror holds documents and this isn't among them (deleted, or not on
-    // this computer yet) - a missing row used to read as still loading, forever (2026-10-01).
-    // An empty mirror is still filling, so there it keeps looking.
-    // Here, as a primitive (2026-10-08, the frontend audit): `true`, null or undefined. The row
-    // itself is a fresh object on every save of the open document, which re-rendered this route and
-    // the whole app under it every few seconds while you typed; presence is all this route asks.
-    const asked = useLive(() => {
-        if (!mine) return null;
-        const docs = openMirror(current.root).docs;
+/// EVERY address of a documents app, as one route:
+///   - the app's own list at `/ringtome/<app>`, one of its notebooks at `…/notebook/<slug>` (the
+///     shell reads the notebook off the address), and - the everything-view alone, which is no
+///     notebook's - a document at `/ringtome/<app>/<doc>`;
+///   - a document's own address, `/ringtome/user/<you>/doc/<doc>` (`seg`): yours opens in the app
+///     of the notebook the shell placed it in (`appHere`); anyone else's goes to the resolver - a
+///     public post, or private.
+///
+/// One component, and it must stay one: the router unmounts everything under a route whose
+/// COMPONENT changes, and keeps it under one whose component doesn't. As two (2026-09-28 to
+/// 2026-12-28), opening a note from the list and deleting one each rebuilt the whole app - a blip,
+/// the tree emptied and its scroll lost (Curtis: "what feels like... a full page reload"). For the
+/// same reason every `DocsApp` below is returned bare, under the one key: per persona and app, so
+/// switching either starts afresh.
+const DocsRoute = ({
+    app: appSeg,
+    seg,
+    doc,
+    current,
+    appHere,
+    searchQuery,
+    searchKind,
+    bucket,
+}) => {
+    const loc = useLocation();
+    const root = current && current.root;
+    const docsApp = (app, props) =>
+        html`<${DocsApp}
+            key=${`${root}:${app.id}`}
+            app=${app}
+            current=${current}
+            searchQuery=${searchQuery}
+            searchKind=${searchKind}
+            bucket=${bucket}
+            ...${props}
+        />`;
+
+    // An older address - an app by its id where it now has a path of its own (/ringtome/lost-found,
+    // hrseFiles' until 2026-11-01) - goes on to the same place at the new one.
+    const app = appSeg ? appByPath(appSeg) : null;
+    const moved = !!app && appPath(app) !== appSeg;
+    useEffect(() => {
+        if (!moved) return;
+        const rest = loc.url.slice(`/ringtome/${appSeg}`.length);
+        loc.route(`${appHref(app.id)}${rest}`, true);
+    }, [moved, appSeg]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const parsed = seg ? parseSpeakable(seg) : null;
+    const mine = !!(root && parsed && parsed.ok && parsed.root === root);
+    // Whether the mirror holds the document: absent once it holds documents and this isn't among
+    // them (deleted, or not on this computer yet) - a missing row used to read as still loading,
+    // forever (2026-10-01). An empty mirror is still filling, so there it keeps looking.
+    // A word, not the row (2026-10-08, the frontend audit): the row is a fresh object on every save
+    // of the open document, which re-rendered this route and the whole app under it every few
+    // seconds while you typed; presence is all this route asks. And the word names its document,
+    // since the answer about the last one is still in hand when the address moves to the next.
+    const answer = useLive(() => {
+        if (!mine) return undefined;
+        const docs = openMirror(root).docs;
         return Promise.all([docs.get(doc), docs.count()]).then(([r, held]) =>
-            r ? true : held > 0 ? null : undefined,
+            r ? `here ${doc}` : held > 0 ? `absent ${doc}` : undefined,
         );
-    }, [mine, current && current.root, doc]);
-    // Coming from the notebook's list - a different route, so this one is freshly mounted and its
-    // query hasn't answered - the list that was just on screen held the document (doc/docapp.js
+    }, [mine, root, doc]);
+    const absent = mine && answer === `absent ${doc}`;
+    // Until it answers, the list that was just on screen held the document (doc/docapp.js
     // `lastRow`): it is there, with no "looking that up…" over the app in between (Curtis,
     // 2026-11-12).
-    const row = asked === undefined && mine && lastRow(current.root, doc) ? true : asked;
+    const here = mine && (answer === `here ${doc}` || (!absent && !!lastRow(root, doc)));
     // The mirror not holding it is not the document not existing (Curtis, 2026-10-03: a flash of
     // "that isn't here", then the whole page): a mirror carried over from the last visit holds the
     // documents it held then, and one made since arrives with the stream a moment later. So the node
@@ -1043,48 +1058,35 @@ const DocRoute = ({ seg, doc, current, appHere, searchQuery, searchKind, bucket 
     const [gone, setGone] = useState(false);
     useEffect(() => {
         setGone(false);
-        if (!mine || row !== null) return undefined;
+        if (!absent) return undefined;
         let live = true;
         // A deleted document still reads (delete hides, it never erases), and says so.
-        api(`/api/identity/${current.root}/docs/${doc}`)
+        api(`/api/identity/${root}/docs/${doc}`)
             .then((d) => live && d && d.deleted && setGone(true))
             .catch((e) => live && e && e.status === 404 && setGone(true));
         return () => {
             live = false;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mine, current && current.root, doc, row === null]);
+    }, [absent, root, doc]);
+
+    if (!seg) {
+        if (moved) return null;
+        if (!app || !(app.style || app.everything)) return html`<${NotFound} />`;
+        return docsApp(app, { docId: doc && HEX_ID.test(doc) ? doc : null });
+    }
     if (!mine) return html`<${DocResolve} seg=${seg} doc=${doc} current=${current} />`;
-    if (row === null && gone) {
-        const place = lastPlace && lastPlace.root === current.root ? lastPlace : null;
-        if (place)
-            return html`<${DocsApp}
-                key=${place.app.id}
-                app=${place.app}
-                current=${current}
-                docId=${null}
-                missing=${true}
-                searchQuery=${searchQuery}
-                searchKind=${searchKind}
-                bucket=${place.bucket}
-            />`;
+    if (absent && gone) {
+        const place = lastPlace && lastPlace.root === root ? lastPlace : null;
+        if (place) return docsApp(place.app, { docId: null, missing: true, bucket: place.bucket });
         return html`<div class="null-state">
             <p class="null-title">${t('index.not-here', "that isn't here, because it was deleted or hasn't reached this computer yet.")}</p>
         </div>`;
     }
-    if (!row)
+    if (!here)
         return html`<div class="console"><p class="null-sub"><span class="status-spin"><${Icons.spinner} /></span> ${t('index.looking-that-up', 'looking that up…')}</p></div>`;
-    if (!row || !appHere) return html`<${PrivateDoc} />`;
-    lastPlace = { root: current.root, app: appHere, bucket };
-    return html`<${DocsApp}
-        key=${appHere.id}
-        app=${appHere}
-        current=${current}
-        docId=${doc}
-        searchQuery=${searchQuery}
-        searchKind=${searchKind}
-        bucket=${bucket}
-    />`;
+    if (!appHere) return html`<${PrivateDoc} />`;
+    lastPlace = { root, app: appHere, bucket };
+    return docsApp(appHere, { docId: doc });
 };
 
 /// A room at its address (2026-09-28): Chat, open on it.

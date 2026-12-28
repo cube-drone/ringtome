@@ -7,6 +7,7 @@
 //   - index.css imports every partial exactly once - it IS the table of contents;
 //   - the import graph is acyclic, no app imports another app, and `fetch`/`Dexie` have one owner
 //     each (twelve copies of `api()` and five owners of the prefs table are how we got here);
+//   - a documents app's list and its documents are one route, or every click between them remounts it;
 //   - the pure core imports only itself, never touches a browser API, and always has vectors.
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -223,6 +224,39 @@ describe('css conventions', () => {
             imported.slice().sort(),
             onDisk.slice().sort(),
             'index.css is the table of contents: every partial appears exactly once',
+        );
+    });
+});
+
+describe('the routes', () => {
+    // The router unmounts everything under a route whose component changes. A documents app's list
+    // and its documents under two components meant opening a note, or deleting one, rebuilt the
+    // whole app: fixed 2026-07-29, undone by the move to `/ringtome/` addresses (2026-09-28), then
+    // patched around twice before anyone saw it was the routes (HISTORY, 2026-12-28).
+    it('draws every address of a documents app with one component', () => {
+        // `read`, not `code`: a route like `/:page/*` looks like the start of a comment to it.
+        const drawnBy = (address) =>
+            [...read(path.join(JS_DIR, 'index.js')).matchAll(/<\$\{(\w+)\} path="([^"]+)"[^\n]*/g)]
+                .filter(
+                    ([line, , at]) => at === address && line.includes('current=${persona.current}'),
+                )
+                .map(([, component]) => component);
+        const addresses = [
+            '/ringtome/:app',
+            '/ringtome/:app/notebook/:notebook',
+            '/ringtome/:app/:doc',
+            '/ringtome/user/:seg/doc/:doc',
+        ];
+        const components = addresses.map(drawnBy);
+        assert.deepEqual(
+            components.map((c) => c.length),
+            addresses.map(() => 1),
+            'each of these addresses is one route of the signed-in shell',
+        );
+        assert.equal(
+            new Set(components.flat()).size,
+            1,
+            `drawn by ${components.flat().join(', ')}`,
         );
     });
 });
