@@ -39,14 +39,13 @@ const open = async () => {
     const dom = await s.boot('/ringtome/notes');
     const doc = dom.window.document;
     const click = (el) => el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
-    // Tucked by default; a second visit remembers it shown.
-    await waitFor(
+    // The tree is a tab of the list column (2026-10-22); a second visit remembers it chosen.
+    const tab = await waitFor(
         doc,
-        () => doc.querySelector('.pane-rail[title="show tree"]') || doc.querySelector('.tree-pane'),
-        'the tree or its rail',
+        () => doc.querySelector('button[aria-label="tree"]'),
+        'the tree tab',
     );
-    const rail = doc.querySelector('.pane-rail[title="show tree"]');
-    if (rail) click(rail);
+    click(tab);
     const titles = () =>
         [...doc.querySelectorAll('.tree-pane .tree-row:not(.tree-unfiled *) .tree-row-title')].map(
             (t) => t.textContent.trim(),

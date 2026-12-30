@@ -8,9 +8,10 @@
     what came" (Journal, then index), and how a feed READS is decided when its reader opens it.
 */
 const assert = require('node:assert');
-const { sql, HOST_B, HOST_C } = require('./fetch.cjs');
+const { sql, HOST, HOST_B, HOST_C } = require('./fetch.cjs');
 const { makeUserFetch, decodeCode } = require('./helpers.cjs');
 const { beat, pullAndFold } = require('./beat.cjs');
+const { withUnplugged } = require('./unplug.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const journalOf = async (reader, host) => {
@@ -363,8 +364,9 @@ describe('the feed endpoint', () => {
     the moment they land, BEFORE its own body backfill from the authoring device completes -
     so the follower's dial-back for bytes can arrive at a node that doesn't have them yet.
     The property (not the mechanism): the follower ends up with the body anyway, with no
-    manual sync and no second post. Today that works because a fruitful body fetch re-rides
-    the fan-out edge on both sides of an exchange.
+    manual sync and no second post - and soon, because a public body landing at the middle
+    node pushes to the nodes that asked (`fanout::bodies_landed`), rather than whenever the
+    follower's own sweep next comes off its backoff.
 */
 (HOST_B && HOST_C ? describe : describe.skip)('fan-out: the two-hop body', function () {
     this.timeout(120000);
@@ -404,45 +406,65 @@ describe('the feed endpoint', () => {
             assert.ok(rows.length, "the follow reached C's memo");
         }
 
-        // The post, from the SECOND device. After this line: no manual syncs, no second
-        // post, nothing on Bob's node asks for anything. Two hops on their own.
-        const d = await (
-            await a2(`api/identity/${root}/docs`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    title: 'Two Hops',
-                    body: 'written on the second device',
-                    format: 'plaintext',
-                }),
-            })
-        ).json();
-        const pub = await a2(`api/identity/${root}/docs/${d.doc_id}/publish`, { method: 'POST' });
-        const postId = JSON.parse(await pub.text()).post_id;
+        // The post, from the SECOND device, the two hops rung in the race's WORST order: while
+        // neither of Alice's nodes serves a body, so C's dial-back for bytes provably meets a node
+        // that doesn't have them. C's own sweep is spent in there too - its next try is thirty
+        // seconds off, so what brings the body below isn't the sweep.
+        // The words are this run's own: a body is stored by its hash, so one said before is held.
+        const words = `written on the second device, ${root}`;
+        let postId;
+        await withUnplugged(
+            [HOST, HOST_B],
+            async () => {
+                const d = await (
+                    await a2(`api/identity/${root}/docs`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            title: 'Two Hops',
+                            body: words,
+                            format: 'plaintext',
+                        }),
+                    })
+                ).json();
+                const pub = await a2(`api/identity/${root}/docs/${d.doc_id}/publish`, {
+                    method: 'POST',
+                });
+                postId = JSON.parse(await pub.text()).post_id;
 
-        // The two hops rung in the race's WORST order, deterministically: headers pushed
-        // B -> A -> C before A ever backfills the body from the authoring device - so C's
-        // dial-back for bytes provably meets a node that does not have them yet, and the
-        // heal beats afterwards are what close the gap. The property, forced every run.
-        await beat(HOST_B, 'eager-push', root);
-        await beat(undefined, 'fold', root);
-        await beat(undefined, 'demand-push', root);
-        await beat(HOST_C, 'fold', root);
-        const rows = await journalOf(bobRoot, HOST_C);
-        assert.ok(rows.length, "the post crossed both hops into the follower's journal");
-        assert.equal(rows.length, 1, 'exactly one feed row - no duplicates from the re-rides');
-        assert.equal(rows[0].doc_id, postId);
-        assert.equal(rows[0].title, 'Two Hops');
+                await beat(HOST_B, 'eager-push', root);
+                await beat(undefined, 'fold', root);
+                await beat(undefined, 'demand-push', root);
+                await beat(HOST_C, 'fold', root);
+                const rows = await journalOf(bobRoot, HOST_C);
+                assert.equal(rows.length, 1, 'one feed row, and no duplicates from the re-rides');
+                assert.equal(rows[0].doc_id, postId);
+                assert.equal(rows[0].title, 'Two Hops');
+                await beat(HOST_C, 'bodies-sweep');
+                assert.equal(
+                    (await bob(`id/${root}/docs/${postId}/body`)).status,
+                    404,
+                    'the header is here and its body is nowhere to be had',
+                );
+            },
+            { alpns: ['blob'], direction: 'inbound' },
+        );
 
-        // And the WORDS arrive - resolved through the same route the feed UI reads, from
-        // Bob's own node. This is the assertion the direct-path test never made.
-        await beat(undefined, 'bodies-sweep'); // A heals from the authoring device...
-        await beat(HOST_C, 'bodies-sweep'); // ...and C heals from A.
+        // A heals from the authoring device, while C can't dial out to sync (the rig's follow
+        // refresh, every few seconds here, would otherwise bring it). Nothing is rung at C, so only
+        // a push from A brings the WORDS, read by the same route the feed UI reads.
+        await withUnplugged(
+            HOST_C,
+            async () => {
+                await beat(undefined, 'bodies-sweep');
+                for (let i = 0; i < 40; i++) {
+                    if ((await bob(`id/${root}/docs/${postId}/body`)).status === 200) break;
+                    await sleep(250);
+                }
+            },
+            { alpns: ['sync'], direction: 'outbound' },
+        );
         const resp = await bob(`id/${root}/docs/${postId}/body`);
         assert.equal(resp.status, 200, "the body route answers at the follower's node");
-        assert.equal(
-            await resp.text(),
-            'written on the second device',
-            'the body itself crossed both hops',
-        );
+        assert.equal(await resp.text(), words, 'the body itself crossed both hops');
     });
 });

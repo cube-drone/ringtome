@@ -1,9 +1,9 @@
 // The follow lifecycle against a live node: an author with existing posts, a reader arriving
 // late. Follow -> their page backfills NOW. Unfollow -> their rows excised, own post stays.
 // Re-follow -> the page returns. (The integration suite pins this too; this is the live run.)
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
-const BASE = 'http://localhost:5299';
+const BASE = SCRATCH[3];
 
 async function user(name) {
     const s = session(BASE);
@@ -23,6 +23,7 @@ const post = async (u, title) => {
     await u.s.fetch(`/api/identity/${u.root}/docs/${d.doc_id}/publish`, {
         method: 'POST',
         headers: J,
+        body: '{}',
     });
 };
 const dial = (u, them, level) =>

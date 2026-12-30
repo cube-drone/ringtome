@@ -1,9 +1,9 @@
 // Editing a published post, in BOTH homes of the shared card (postentry.js): the feed stream
-// and your own /id page. The 15-second unlock can't run in jsdom (no CSS animations), so the
-// probe fires animationend by hand - driving the app's real handler, not standing in for it.
-import { session, signUp, sleep } from './boot.mjs';
+// and your own page. No lock and no countdown (posts edit forever): the edit chip opens the
+// composer in place.
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'editboth');
 const me = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -17,32 +17,23 @@ const d = await (
     })
 ).json();
 await s.fetch(`/api/identity/${me}/docs/${d.doc_id}/buckets/feed`, { method: 'PUT', headers: J });
-await s.fetch(`/api/identity/${me}/docs/${d.doc_id}/publish`, { method: 'POST', headers: J });
+await s.fetch(`/api/identity/${me}/docs/${d.doc_id}/publish`, {
+    method: 'POST',
+    headers: J,
+    body: '{}',
+});
 await sleep(2500);
 
+const EDIT_CHIP = '.feed-entry button[title="open this for editing"]';
 const ceremony = async (dom, doc, where) => {
     const click = (el) => el?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
     for (let t = 0; t < 240 && !doc.querySelector('.feed-entry'); t++) await sleep(50);
-    // Own item: wait for the edit wiring (the mirror must answer before the lock appears).
-    for (
-        let t = 0;
-        t < 120 && !doc.querySelector('.feed-entry .journal-lock, .feed-entry .feed-edit');
-        t++
-    )
-        await sleep(50);
+    // Own item: wait for the edit wiring (the mirror must answer before the chip appears).
+    for (let t = 0; t < 120 && !doc.querySelector(EDIT_CHIP); t++) await sleep(50);
     const entry = doc.querySelector('.feed-entry');
-    const lock = entry?.querySelector('.journal-lock');
-    const editBtn = entry?.querySelector('.feed-edit');
-    console.log(`RESULT ${where}: entry=${!!entry} lock=${!!lock} edit=${!!editBtn}`);
-    if (lock) {
-        click(lock);
-        for (let t = 0; t < 60 && !entry.querySelector('.journal-unlock-bar'); t++) await sleep(50);
-        entry
-            .querySelector('.journal-unlock-bar')
-            ?.dispatchEvent(new dom.window.Event('animationend', { bubbles: true }));
-    } else if (editBtn) {
-        click(editBtn);
-    }
+    const editBtn = doc.querySelector(EDIT_CHIP);
+    console.log(`RESULT ${where}: entry=${!!entry} edit=${!!editBtn}`);
+    click(editBtn);
     for (let t = 0; t < 240 && !entry.querySelector('.cm-editor'); t++) await sleep(50);
     console.log(
         `RESULT ${where}: editor opens in place=${!!entry.querySelector('.cm-editor')}`,
@@ -53,7 +44,7 @@ const ceremony = async (dom, doc, where) => {
     );
     // CHANGE something before posting: retitle via the composer's own input (a plain field,
     // typeable in jsdom where the CodeMirror body is not).
-    const titleBox = entry.querySelector('.feed-title');
+    const titleBox = entry.querySelector('.editor-title');
     const setter = Object.getOwnPropertyDescriptor(
         dom.window.HTMLInputElement.prototype,
         'value',
@@ -71,12 +62,12 @@ const ceremony = async (dom, doc, where) => {
 };
 
 // Home one: the feed.
-const dom1 = await s.boot('/home/feed');
+const dom1 = await s.boot('/ringtome/feed');
 await ceremony(dom1, dom1.window.document, 'feed');
 
-// Home two: my own /id page (the same card; seal state re-locked by the feed's post above).
+// Home two: my own page (the same card).
 const speak = (await (await s.fetch(`/api/id/${me}/profile`)).json()).speakable;
-const dom2 = await s.boot(`/id/${speak}`);
+const dom2 = await s.boot(`/ringtome/user/${speak}`);
 await ceremony(dom2, dom2.window.document, 'own page');
 
 // And the world still sees exactly one post.

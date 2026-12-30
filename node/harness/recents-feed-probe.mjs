@@ -11,17 +11,6 @@ await s.fetch('/api/identity', { method: 'POST' });
 const dom = await s.boot('/ringtome/feed');
 const { window } = dom;
 const doc = window.document;
-// jsdom lays nothing out: CodeMirror's measuring, mounted afresh when the composer reopens, asks
-// a Range for rectangles it doesn't have.
-window.Range.prototype.getClientRects = () => [];
-window.Range.prototype.getBoundingClientRect = () => ({
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: 0,
-    height: 0,
-});
 let view = null;
 for (let t = 0; t < 80 && !view; t++) {
     await sleep(250);

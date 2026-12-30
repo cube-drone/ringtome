@@ -1,7 +1,7 @@
 // The mode rows, as rendered: feed = interactive + side only; notes = interactive, side, read.
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'moderow');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;

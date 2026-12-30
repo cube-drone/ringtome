@@ -42,9 +42,9 @@ units.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
 await sleep(100);
 const button = hay.querySelector('.bank-buy');
 console.log(
-    'RESULT the button prices the order:',
-    /buy for/.test(button.textContent),
-    button.textContent.trim(),
+    'RESULT the order is priced beside its button:',
+    /^H\$/.test(hay.querySelector('.bank-commodity-cost')?.textContent.trim() || ''),
+    hay.querySelector('.bank-commodity-cost')?.textContent.trim(),
 );
 button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 await waitFor(

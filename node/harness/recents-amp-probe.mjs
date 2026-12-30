@@ -13,7 +13,8 @@ const { window } = dom;
 const doc = window.document;
 const plus = await waitFor(
     doc,
-    () => doc.querySelector('.amp-playlists-new'),
+    // Two of them: the mixtapes' comes first.
+    () => doc.querySelector('.amp-playlists-new[title="a new radio station"]'),
     'the + station button',
 );
 click(window, plus);

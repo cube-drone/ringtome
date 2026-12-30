@@ -3727,6 +3727,36 @@ pub async fn search_rows(
     Ok(out)
 }
 
+/// Is any of these blobs named by one of the persona's public documents, in the chains held here?
+/// No for a persona whose chains this node doesn't hold.
+pub async fn any_public_body(
+    state: &crate::AppState,
+    root_hex: &str,
+    hashes: &[iroh_blobs::Hash],
+) -> bool {
+    if hashes.is_empty() {
+        return false;
+    }
+    let Ok(db) = state.user_dbs.held(root_hex).await else { return false };
+    for hash in hashes {
+        let row: anyhow::Result<Option<(i64,)>> = db
+            .fetch_optional(
+                "SELECT 1 FROM doc_versions WHERE lane = 'public'
+                 AND (file_hash = ?1 OR thumb_hash = ?1 OR preview_hash = ?1) LIMIT 1",
+                (hash.as_bytes().to_vec(),),
+            )
+            .await;
+        match row {
+            Ok(Some(_)) => return true,
+            Ok(None) => {}
+            Err(e) => {
+                tracing::debug!(root = %root_hex, error = ?e, "asking whose lane a body is in failed")
+            }
+        }
+    }
+    false
+}
+
 /// After a sync: fetch, from the peer we just exchanged with, every referenced body we lack.
 /// Headers ride entry sync; bodies ride iroh-blobs - this is the pass that joins them. Runs on
 /// BOTH sides of an exchange (2026-07-25): the initiator inline after its exchange, the
@@ -3811,6 +3841,8 @@ pub async fn fetch_missing_bodies(
             }
         }
 
+        let public = missing.len();
+
         // The PRIVATE lane needs this node's own keys to even read which bodies exist -
         // agented identities only.
         if let Some(leaf) =
@@ -3858,6 +3890,11 @@ pub async fn fetch_missing_bodies(
         // intake, and this walk can't see them (`fragments::blob_refs_of`).
         let shelf = crate::fragments::blob_refs_of(&state.node_db, root_hex).await?;
         crate::net::bodies::reconcile(&state.node_db, root_hex, &still, &shelf).await?;
+        // Public bytes only: a private note's body is nothing a follower's node is waiting for, and
+        // dialing them all at each one would tell them when its author writes.
+        if missing[..public].iter().any(|h| !still.contains(h.as_bytes())) {
+            crate::fanout::bodies_landed(state, root_hex);
+        }
         Ok(fetched)
     }
     .await;

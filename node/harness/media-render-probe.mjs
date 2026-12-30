@@ -1,10 +1,10 @@
-// The same uploaded image, embedded identically in a journal entry and the feed draft: where
+// The same uploaded image, embedded identically in a note and the feed draft: where
 // does it render, where doesn't it, and what does the DOM say instead?
 import { readFileSync } from 'node:fs';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const png = readFileSync(new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname);
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'renderer');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -25,21 +25,21 @@ for (let i = 0; i < 300 && !media; i++) {
 }
 const embed = `An image:\n\n![righteous](/api/identity/${root}/docs/${media}/body/righteous_1.avif)\n`;
 
-// Journal: today's entry.
-const jdoc = await (
+// hrseWriter: a note.
+const note = await (
     await s.fetch(`/api/identity/${root}/docs`, {
         method: 'POST',
         headers: J,
-        body: JSON.stringify({ title: 'today', body: embed, format: 'marquee' }),
+        body: JSON.stringify({ title: 'a note', body: embed, format: 'marquee' }),
     })
 ).json();
-await s.fetch(`/api/identity/${root}/docs/${jdoc.doc_id}/buckets/journal`, {
+await s.fetch(`/api/identity/${root}/docs/${note.doc_id}/buckets/default`, {
     method: 'PUT',
     headers: J,
 });
 
 // Feed: the open draft - which exists only after the app's first visit mints it.
-const warm = await s.boot('/home/feed');
+const warm = await s.boot('/ringtome/feed');
 for (let t = 0; t < 240 && !warm.window.document.querySelector('.feed-composer'); t++)
     await sleep(50);
 await sleep(500);
@@ -78,6 +78,6 @@ const inspect = async (path, scope, label) => {
     console.log(`RESULT ${label}: media nodes = [${imgs.join(', ')}]`);
     console.log(`RESULT ${label} text: ${JSON.stringify(text)}`);
 };
-await inspect('/home/journal', '.journal', 'journal');
-await inspect('/home/feed', '.feed-compose', 'feed composer');
+await inspect(`/ringtome/notes/${note.doc_id}`, '.reader', 'note');
+await inspect('/ringtome/feed', '.feed-compose', 'feed composer');
 process.exit(0);

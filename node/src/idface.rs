@@ -1497,11 +1497,22 @@ async fn fetch_foreign_with(
         let shelf_state = state.clone();
         let shelf_root = root_hex.to_string();
         let shelf_via = key_hex.clone();
-        if state.refreshing.lock().unwrap().insert(root_hex.to_string()) {
+        let shelf = async move {
+            let held = peek_shelf(&shelf_state, &shelf_root, &shelf_via).await;
+            tracing::info!(root = %shelf_root, via = %shelf_via, held, "peek: shelf fetched as fragments");
+        };
+        if order == Order::CrowdFirst {
+            // A revalidation is behind the answer already, and holds the root in the in-flight
+            // set itself (`spawn_revalidate`) until this returns. Asked to insert it again, the
+            // shelf was never fetched after a first look: the posts of somebody nobody here
+            // follows stood still from 2026-09-05 to 2026-12-29.
+            shelf.await;
+        } else if state.refreshing.lock().unwrap().insert(root_hex.to_string()) {
+            let flight = state.refreshing.clone();
+            let flight_root = root_hex.to_string();
             tokio::spawn(async move {
-                let held = peek_shelf(&shelf_state, &shelf_root, &shelf_via).await;
-                shelf_state.refreshing.lock().unwrap().remove(&shelf_root);
-                tracing::info!(root = %shelf_root, via = %shelf_via, held, "peek: shelf fetched as fragments");
+                shelf.await;
+                flight.lock().unwrap().remove(&flight_root);
             });
         }
     } else {
@@ -1612,6 +1623,10 @@ async fn race(
                 }
             });
             let outcome = match tokio::time::timeout(FETCH_TIMEOUT, &mut pull).await {
+                // Not an answer: this computer was never asked. Several hints often name one
+                // machine, and when it's dark the spare ones skip at once - counted as wins, they
+                // sent a peek's shelf to the dead computer on every visit (2026-12-28).
+                Ok(Ok(Ok(stats))) if stats.skipped => None,
                 Ok(Ok(Ok(stats))) => Some((key_hex, stats.received)),
                 Ok(Ok(Err(e))) => {
                     tracing::debug!(root = %task_root, via = %key_hex, "foreign fetch failed: {e:#}");

@@ -10,6 +10,20 @@
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/// The scratch nodes' addresses, by the number given to `just scratch`: what that recipe tells you
+/// to export, or the ports of slot 0. Ports are derived from the checkout's path (`just ports`), so
+/// a probe that names one works on a single machine (2026-12-29: thirty probes did).
+export const SCRATCH = {
+    1: process.env.RINGTOME_SCRATCH_1 || 'http://localhost:5297',
+    2: process.env.RINGTOME_SCRATCH_2 || 'http://localhost:5298',
+    3: process.env.RINGTOME_SCRATCH_3 || 'http://localhost:5299',
+};
+
+/// Where `just scratch` keeps that node's files: its pid, for a probe that freezes or kills it, and
+/// its log.
+export const scratchPidFile = (base) => `/tmp/ringtome-scratch-${new URL(base).port}.pid`;
+export const scratchLogFile = (base) => `/tmp/ringtome-scratch-${new URL(base).port}.log`;
+
 /// One node's cookie-carrying fetch. `cookieHeader()` exposes the jar for anything that must
 /// smuggle the session into a non-fetch transport (boot.mjs's WebSocket bridge).
 export function httpSession(base) {

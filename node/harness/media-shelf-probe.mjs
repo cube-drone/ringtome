@@ -2,10 +2,10 @@
 // the shelf (/api/id/.../profile + /posts) and the reader's feed. Media documents are minted
 // onto the public lane by baking - the listings must show the POST only, never the AVIF.
 import { readFileSync } from 'node:fs';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const png = readFileSync(new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname);
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'shelfcheck');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -41,6 +41,7 @@ for (let i = 0; i < 60 && !postId; i++) {
     const r = await s.fetch(`/api/identity/${root}/docs/${note.doc_id}/publish`, {
         method: 'POST',
         headers: J,
+        body: '{}',
     });
     const b = JSON.parse(await r.text());
     if (r.status === 200) postId = b.post_id;

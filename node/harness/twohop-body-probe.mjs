@@ -1,9 +1,11 @@
-// The two-hop body race, made deterministic: A1 (the node Bob follows through) runs with
-// RINGTOME_TEST_BODY_LAG_MS, so when the second device's post lands there as headers, A1
-// pushes them onward to Bob BEFORE its own body backfill completes. Bob's first dial-back
-// for bytes must find nothing - and Bob must still end up with the body, with no manual
-// sync and no second post.
-import { session, signUp, sleep } from './boot.mjs';
+// The two-hop body race, made deterministic: neither of Alice's computers serves a body while the
+// second one's post crosses, so its headers reach Bob through A1 and his first dial-back for bytes
+// must find nothing - and once they serve again Bob must still end up with the body, with no manual
+// sync and no second post. (Lagging A1's body lane alone stopped opening the race once a follower
+// fetched from any of the author's computers, 2026-12-29.)
+//
+//   RINGTOME_TEST_BODY_SWEEP_MS=3000 just scratch 1|2|3   (each; export what it prints)
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const settle = async (fn, tries = 160) => {
     for (let i = 0; i < tries; i++) {
@@ -14,12 +16,20 @@ const settle = async (fn, tries = 160) => {
     return null;
 };
 
-const a1 = session('http://localhost:5297');
+/// Refuse body fetches at a node, or let everything through again (test_endpoints.rs `/test/unplug`).
+const bodies = (node, on) =>
+    fetch(`${node}/test/${on ? 'plug-in' : 'unplug'}`, {
+        method: 'POST',
+        headers: J,
+        body: on ? undefined : JSON.stringify({ alpns: ['blob'], direction: 'inbound' }),
+    });
+
+const a1 = session(SCRATCH[1]);
 await signUp(a1, 'hop-senior');
 const root = (await (await a1.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
 
-const a2 = session('http://localhost:5298');
+const a2 = session(SCRATCH[2]);
 await signUp(a2, 'hop-device');
 const request = await (
     await a2.fetch('/api/identity/adopt/begin', { method: 'POST', headers: J })
@@ -39,7 +49,7 @@ await a2.fetch('/api/identity/adopt/complete', {
 
 const { toBase58 } = await import('../js/speakable.js');
 const viaA1 = toBase58((await (await a1.fetch('/api/node')).json()).endpoint_id);
-const bob = session('http://localhost:5299');
+const bob = session(SCRATCH[3]);
 await signUp(bob, 'hop-bob');
 const bobRoot = (await (await bob.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -56,7 +66,9 @@ await settle(async () => {
 });
 await sleep(2000); // let the follow reach C's memo
 
-// The post, from the SECOND device. Nothing after this line but watching.
+await bodies(SCRATCH[1], false);
+await bodies(SCRATCH[2], false);
+// The post, from the SECOND device.
 const d = await (
     await a2.fetch(`/api/identity/${root}/docs`, {
         method: 'POST',
@@ -71,6 +83,7 @@ const d = await (
 const pub = await a2.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, {
     method: 'POST',
     headers: J,
+    body: '{}',
 });
 const postId = JSON.parse(await pub.text()).post_id;
 
@@ -84,7 +97,10 @@ console.log(
     row ? `${row.length} row(s), title ${JSON.stringify(row[0]?.title)}` : 'NONE',
 );
 const early = await bob.fetch(`/id/${root}/docs/${postId}/body`);
-console.log('RESULT body at journal time (race window):', early.status);
+console.log('RESULT no body at journal time (the race):', early.status !== 200, early.status);
+// Nothing after this but watching.
+await bodies(SCRATCH[1], true);
+await bodies(SCRATCH[2], true);
 
 const body = await settle(async () => {
     const r = await bob.fetch(`/id/${root}/docs/${postId}/body`);

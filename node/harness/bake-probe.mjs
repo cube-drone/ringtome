@@ -4,7 +4,7 @@
 // body to /id/... targets, and leave the words readable - media and all - to a stranger.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const IMAGE = new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname;
 const png = readFileSync(IMAGE);
@@ -16,7 +16,7 @@ const web = http.createServer((req, res) => {
 });
 await new Promise((r) => web.listen(8123, '127.0.0.1', r));
 
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'baker');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -60,6 +60,7 @@ await sleep(1200);
 const first = await await s.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, {
     method: 'POST',
     headers: J,
+    body: '{}',
 });
 const firstBody = await first.json();
 console.log(
@@ -74,6 +75,7 @@ for (let i = 0; i < 120 && !done; i++) {
     const r = await s.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, {
         method: 'POST',
         headers: J,
+        body: '{}',
     });
     const b = await r.json();
     if (r.status === 200 && b.post_id) done = b.post_id;
@@ -86,16 +88,16 @@ for (let i = 0; i < 120 && !done; i++) {
 console.log('RESULT publish completed after baking:', !!done);
 
 // The world reads it: anonymous body, rewritten targets, and the baked media itself.
-const pub = await (await fetch(`http://localhost:5299/id/${root}/docs/${done}/body`)).text();
-const rewritten = [...pub.matchAll(/\]\((\/id\/[^)]+)\)/g)].map((m) => m[1]);
+const pub = await (await fetch(`${SCRATCH[3]}/id/${root}/docs/${done}/body`)).text();
+const rewritten = [...pub.matchAll(/\]\((\/ringtome\/user\/[^)]+)\)/g)].map((m) => m[1]);
 console.log(
     'RESULT public body has NO private links:',
     !pub.includes('/api/identity/'),
-    '| rewritten to /id targets:',
+    '| rewritten to public targets:',
     rewritten.length === 2,
 );
 for (const target of rewritten) {
-    const r = await fetch(`http://localhost:5299${target}`);
+    const r = await fetch(`${SCRATCH[3]}${target}`);
     console.log(
         `RESULT stranger fetches ${target.slice(0, 40)}... -> ${r.status} ${r.headers.get('content-type')}`,
     );

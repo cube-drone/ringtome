@@ -45,6 +45,11 @@ console.log(
     ndoc.querySelector('.unlock-locked-card').textContent.includes('Private notes'),
 );
 
+// What the node has for sale, counted from its own list: the Market grows, and a number written
+// here went stale with every unlock added to it.
+const forSale = (await api(`/api/identity/${root}/bank`)).unlocks.filter((u) => !u.bought_ms);
+const colorways = forSale.filter((u) => u.id.startsWith('colorway-')).length;
+const features = forSale.length - colorways;
 const bank = await s.boot('/ringtome/bank');
 const bdoc = bank.window.document;
 await waitFor(
@@ -53,15 +58,15 @@ await waitFor(
     'the Market',
 );
 console.log(
-    'RESULT the Market sells fifteen, video last:',
-    bdoc.querySelectorAll('.bank-market-body > .bank-unlock').length === 15 &&
-        bdoc
-            .querySelector('.bank-market-body > .bank-unlock:last-of-type')
-            .textContent.includes('Video'),
+    'RESULT the Market sells every feature, Automated Luxury Horse Communism last:',
+    bdoc.querySelectorAll('.bank-market-body > .bank-unlock').length === features &&
+        [...bdoc.querySelectorAll('.bank-unlock')]
+            .pop()
+            .textContent.includes('Automated Luxury Horse Communism'),
 );
 console.log(
-    'RESULT twelve colorways, apart:',
-    bdoc.querySelectorAll('.bank-colorways .bank-unlock').length === 12,
+    'RESULT and every colorway, apart:',
+    bdoc.querySelectorAll('.bank-colorways .bank-unlock').length === colorways,
 );
 console.log('RESULT no hrseBond before Horse Financial:', !bdoc.querySelector('.bank-instrument'));
 
@@ -99,7 +104,7 @@ const market = await s.boot('/ringtome/bank');
 const mdoc = market.window.document;
 await waitFor(
     mdoc,
-    () => mdoc.querySelectorAll('.bank-market-body > .bank-unlock').length === 14,
+    () => mdoc.querySelectorAll('.bank-market-body > .bank-unlock').length === features - 1,
     'the Market',
 );
 const card = [...mdoc.querySelectorAll('.bank-market-body > .bank-unlock')].find((c) =>

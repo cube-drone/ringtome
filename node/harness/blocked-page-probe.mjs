@@ -50,13 +50,15 @@ click(
 await waitFor(doc, () => !doc.querySelector('.blocked-card'), 'the card to go', 30000);
 const said = await waitFor(
     doc,
-    () => [...doc.querySelectorAll('p')].find((p) => /Couldn't reach/.test(p.textContent)),
+    () => [...doc.querySelectorAll('p')].find((p) => /couldn't be reached/.test(p.textContent)),
     'the page to look again and say it is unreachable',
     30000,
 );
 console.log(
     'RESULT looked again, and says it in one sentence:',
-    /, and its address carries/.test(said.textContent.replace(/\s+/g, ' ')),
+    /, because it isn't carried on your node and its address carries no hints/.test(
+        said.textContent.replace(/\s+/g, ' '),
+    ),
     said.textContent.replace(/\s+/g, ' ').trim(),
 );
 process.exit(0);

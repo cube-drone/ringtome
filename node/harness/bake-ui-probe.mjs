@@ -3,7 +3,7 @@
 // the bake lands - with the post then at the top of the feed.
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const png = readFileSync(new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname);
 const web = http.createServer((req, res) => {
@@ -12,7 +12,7 @@ const web = http.createServer((req, res) => {
 });
 await new Promise((r) => web.listen(8124, '127.0.0.1', r));
 
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'modalist');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;

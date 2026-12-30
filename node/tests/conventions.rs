@@ -305,7 +305,10 @@ fn user_db_opens_are_deliberate() {
         // and network-bound behind a dial - the mint-only-on-substance check ("did the
         // exchange actually leave a mirror?"), never a loop over held personas.
         ("speculative.rs", 1),
-        ("record/documents.rs", 1),
+        // 2: `any_public_body` (2026-12-29), once per fetch of wanted bodies that landed some - a
+        // network transfer apiece, never a pass over personas, and the sweep's chain walk opens
+        // the same database right after.
+        ("record/documents.rs", 2),
         ("record/store.rs", 3), // + open_agented: the sweeps' session-free door, per agented persona once a minute - the journal-fill pass's own cadence
         ("identity/adoption.rs", 2),
         ("identity/routes.rs", 11), // 9: the feed asks the one gate (2026-09-10 pm); 10: the mention gate on a sealed publish reads the seal holder's edges once (2026-09-10); 10 again: a drawing's publish door opens its own persona once per request, as the avatar door does (DRAWING.md, 2026-09-26); 11: the banner door does the same, once per upload (2026-09-28)

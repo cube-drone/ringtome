@@ -3,9 +3,9 @@
 // everyone, a group, a copy of a sealed post that keeps its seal, a room in a group.
 //
 //   RINGTOME_SCRATCH_1=http://localhost:<port> node harness/publish-to-probe.mjs
-import { session, signUp, sleep, waitFor, click } from './boot.mjs';
+import { session, signUp, sleep, waitFor, click, SCRATCH } from './boot.mjs';
 
-const BASE = process.env.RINGTOME_SCRATCH_1 || 'http://localhost:5299';
+const BASE = SCRATCH[1];
 const J = { 'Content-Type': 'application/json' };
 const s = session(BASE);
 await signUp(s, 'publishto');

@@ -4,7 +4,7 @@
 // to the dead founder too.
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH, scratchPidFile } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const settle = async (fn, tries = 240) => {
     for (let i = 0; i < tries; i++) {
@@ -33,21 +33,21 @@ const adopt = async (haver, joiner, root) => {
     if (done.status !== 200) throw new Error(`adopt failed: ${await done.text()}`);
 };
 
-const a = session('http://localhost:5297');
+const a = session(SCRATCH[1]);
 await signUp(a, 'ladder-alice');
 const root = (await (await a.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
-const b = session('http://localhost:5298');
+const b = session(SCRATCH[2]);
 await signUp(b, 'ladder-device');
 await adopt(a, b, root);
 await sleep(2000);
 
-const bob = session('http://localhost:5299');
+const bob = session(SCRATCH[3]);
 await signUp(bob, 'ladder-bob');
 const first = await bob.fetch(`/api/id/${root}/profile`);
 console.log('RESULT bob mirrored alice via her founder:', first.status);
 
-const apid = readFileSync('/tmp/ringtome-scratch-5297.pid', 'utf8').trim();
+const apid = readFileSync(scratchPidFile(SCRATCH[1]), 'utf8').trim();
 execSync(`kill ${apid}`);
 console.log(`RESULT killed the founder (pid ${apid})`);
 await sleep(1000);
@@ -59,7 +59,11 @@ const d = await (
         body: JSON.stringify({ title: 'After The Fall', body: 'still here', format: 'plaintext' }),
     })
 ).json();
-await b.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, { method: 'POST', headers: J });
+await b.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, {
+    method: 'POST',
+    headers: J,
+    body: '{}',
+});
 console.log('RESULT alice posted from her second device');
 
 await sleep(31000); // let the revalidate window open

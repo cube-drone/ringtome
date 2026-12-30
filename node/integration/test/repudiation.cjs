@@ -445,6 +445,16 @@ const listIds = async (fetch, root) =>
             body: JSON.stringify({ disposition: 'repudiation', cut: 'genesis' }),
         });
 
+        // With no beat rung: the revoke answers once its own fold has run. Every beat below
+        // folds by force, which hid that a revoke's eviction moved the public lane and told
+        // nobody - the post stood in Alice's own feed until she next did something public
+        // (2026-12-28, harness/repudiation-feed-probe.mjs).
+        assert.deepEqual(
+            await feedTitles(root),
+            ['honest-post'],
+            "the disowned post has left Alice's own feed by the time the revoke answers",
+        );
+
         // Alice's own node first: eviction refolds the views, and the retraction must sweep
         // the journal on the same edge. The fold beat runs that whole edge to completion,
         // which also retires this test's ugliest era: the settle here used to have to

@@ -172,16 +172,38 @@ async fn after_public_move_inner(state: &AppState, root_hex: &str, moved: &[u32]
     // is only the answer arriving before the next ask. Converges: an exchange with a node
     // already holding the move transfers nothing, and so moves no frontier there.
     let t = std::time::Instant::now();
-    match crate::identity::is_agented(&state.node_db, root_hex).await {
-        Ok(true) => push_to_askers(state, root_hex).await,
-        Ok(false) => {
-            if crate::crowd::holds(state, root_hex).await {
-                push_to_askers(state, root_hex).await;
-            }
-        }
-        Err(e) => tracing::debug!(error = ?e, "agented check failed in fanout"),
+    if pushes_onward(state, root_hex).await {
+        push_to_askers(state, root_hex).await;
     }
     tracing::debug!(root = %root_hex, push_ms = t.elapsed().as_millis() as u64, "push act");
+}
+
+/// Does this node push the persona's public moves to the nodes that asked? Yes for a persona it
+/// authors, and for one it holds for the crowd.
+async fn pushes_onward(state: &AppState, root_hex: &str) -> bool {
+    match crate::identity::is_agented(&state.node_db, root_hex).await {
+        Ok(true) => true,
+        Ok(false) => crate::crowd::holds(state, root_hex).await,
+        Err(e) => {
+            tracing::debug!(error = ?e, "agented check failed in fanout");
+            false
+        }
+    }
+}
+
+/// A public body landed here after its header did. The nodes that asked may have had the header
+/// from us and dialed back for bytes we didn't hold yet, so they are pushed to again: every inbound
+/// exchange ends in a body walk at their end. A fold can't do this. No chain moved, so it finds
+/// nothing to say (from 2026-08-28 to 2026-12-29 that left a follower's node to its own sweep's
+/// backoff). It converges: a node that lacks nothing fetches nothing, and pushes to nobody.
+pub fn bodies_landed(state: &AppState, root_hex: &str) {
+    let state = state.clone();
+    let root = root_hex.to_string();
+    tokio::spawn(async move {
+        if pushes_onward(&state, &root).await {
+            push_to_askers_now(&state, &root).await;
+        }
+    });
 }
 
 /// One journal row per (reader who follows them) x (post that moved past the watermark).

@@ -2,10 +2,10 @@
 // feed bucket, as the composer's upload does), and the composer must KEEP the text draft -
 // not flip to the image.
 import { readFileSync } from 'node:fs';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const png = readFileSync(new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname);
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'flipcheck');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;

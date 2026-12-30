@@ -30649,6 +30649,44 @@ A conventions test holds the four addresses to one component, seen red on the
 old `index.js`. After the fix: the same app and the same scroll through open,
 note to note, delete and open again, in the list and the tree; and Back, resume,
 deep links, a missing note, hrseFiles, a new drawing and a narrow window checked
-in Chrome. Found and left: `tree-delete-probe` and `tree-optimistic-probe` wait
-for a "show tree" rail that went when the tree became a tab (2026-10-22), and
-fail on the old code as well.
+in Chrome. `tree-delete-probe` and `tree-optimistic-probe` waited for a "show
+tree" rail that went when the tree became a tab (2026-10-22), so they failed on
+the old code as well; they click the tab now.
+
+## The harness probes, all run, and the four node bugs under them (2026-12-29)
+
+Curtis asked for every probe in `node/harness` to be run. They are hand-run, not
+part of `just ci`, and half had fallen behind the app. Under the stale ones were
+four faults in the node:
+
+- **A disowned device's posts stayed in the persona's own feed** until its next
+  public act. `revoke_key` swept the chains and never asked for a fold; it does
+  now, and waits for it, so the answer to the strike is already true.
+- **A dial that did nothing could win a fetch.** With one pull running and one
+  waiting, a further one returns at once - and `idface::race` took that for an
+  answer. A second computer that held the news lost to a founder that was dark.
+  A skipped exchange now says so (`ExchangeStats::skipped`) and isn't an answer.
+- **A second look at somebody unfollowed never brought their newer posts**
+  (since 2026-09-05). The shelf was fetched only by whoever put the persona in
+  the in-flight set, and a revalidation had already put it there itself. A
+  revalidation now fetches the shelf in its own turn.
+- **A body that landed after its header was announced to nobody** (since
+  2026-08-28, when the fold learned to skip a persona whose chains hadn't
+  moved). A follower's node that had asked too early waited for its own sweep,
+  thirty seconds to an hour apart. A public body landing now pushes to the nodes
+  that asked (`fanout::bodies_landed`), from the chain walk and from the sweep's
+  exact fetch. A private one doesn't: followers would be dialed at every note,
+  and told when its author writes.
+
+Each has a claim in the acceptance suite, seen red first: `repudiation.cjs`,
+`peek.cjs` ("a peek, looked at again", two) and `fanout.cjs`'s two-hop body,
+which used to ring the follower's sweep by hand and so passed throughout. It now
+refuses bodies while the post crosses, and stops the follower dialing out.
+
+The probes: ports come from the scratch lane (`SCRATCH` in `harness/http.mjs`,
+or `RINGTOME_SCRATCH_1..3`) in place of 5297-5299, which this checkout hasn't
+used since the bands; expectations follow the current addresses, titles, editor
+and feed; `boot.mjs` gives jsdom the session cookie for uploads, a scrolling
+element and text rectangles; and a probe that needs a node started with a test
+timer says so at its top. The two body-race probes use the transport gate, since
+lagging one node no longer opens the race.

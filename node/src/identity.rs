@@ -883,6 +883,13 @@ pub async fn revoke_key(
         tracing::error!(root = %root_hex, "post-revocation sweep failed: {e}");
     }
 
+    // The sweep moved the public lane, and an empty batch tells nobody: the folds the appends
+    // above rang had already run, on a shelf that still held the disowned posts. So the lane is
+    // rung again here, or they stand in this node's feeds until the persona's next public act
+    // (2026-12-28). Drained, as a take-down is: whoever struck the key reads their own feed next.
+    let generation = crate::fold::nudge(state, root_hex);
+    crate::fold::drain(root_hex, generation).await;
+
     // Routing eviction (dropping the struck leaf from identity_peers) stays on the derive
     // BEAT, deliberately - a synchronous re-derive here was tried (2026-08-07) and reverted:
     // it prunes the struck node's row before the eager push can DELIVER the strike, and when

@@ -1,8 +1,8 @@
-// The strike's reach into the feed, live: Alice on :5298 pairs a device on :5299; each
+// The strike's reach into the feed, live: Alice on scratch 2 pairs a device on scratch 3; each
 // device posts; both posts land in her own feed (self rows). The senior repudiates the
 // device from genesis - the disowned post must leave the feed, the honest one stand.
 import { inflateRawSync } from 'node:zlib';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const decodeCode = (code) => {
     const t = code.trim();
@@ -18,12 +18,12 @@ const settle = async (fn, tries = 120) => {
     return null;
 };
 
-const a = session('http://localhost:5298');
+const a = session(SCRATCH[2]);
 await signUp(a, 'strike-senior');
 const root = (await (await a.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
 
-const b = session('http://localhost:5299');
+const b = session(SCRATCH[3]);
 await signUp(b, 'strike-device');
 const request = await (
     await b.fetch('/api/identity/adopt/begin', { method: 'POST', headers: J })
@@ -50,7 +50,11 @@ const post = async (s, title, body) => {
             body: JSON.stringify({ title, body, format: 'plaintext' }),
         })
     ).json();
-    await s.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, { method: 'POST', headers: J });
+    await s.fetch(`/api/identity/${root}/docs/${d.doc_id}/publish`, {
+        method: 'POST',
+        headers: J,
+        body: '{}',
+    });
 };
 await post(a, 'honest-post', 'always mine');
 await post(b, 'doomed-post', 'from the disowned device');

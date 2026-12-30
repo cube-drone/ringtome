@@ -36,8 +36,8 @@ const dom = await s.boot('/ringtome/notes');
 const { window } = dom;
 const doc = window.document;
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-await waitFor(doc, () => doc.querySelector('.pane-rail[title="show tree"]'), 'the tree rail');
-click(doc.querySelector('.pane-rail[title="show tree"]'));
+await waitFor(doc, () => doc.querySelector('button[aria-label="tree"]'), 'the tree tab');
+click(doc.querySelector('button[aria-label="tree"]'));
 const rows = () => [...doc.querySelectorAll('.tree-pane .tree-row')];
 const row = (title) =>
     rows().find(
@@ -84,19 +84,22 @@ console.log(
 );
 console.log('RESULT and never in unfiled:', !unfiled().includes('untitled'));
 
-// A new note from the list's "new": filed at the top of the tree, and shown there at once.
-const listNew = doc.querySelector('.notes-new');
+// A new note from the list's "new": right after the note open in the tree - the one just made in
+// Landscapes - and shown there at once (Curtis, 2026-12-07; tree-new-after-probe.mjs has the rest).
+const listNew = doc.querySelector('.notes-tools .notes-tool');
 if (listNew) {
     const before = rows().length;
     click(listNew);
     await sleep(600);
-    const tops = rows().filter(
-        (r) => !r.closest('.tree-unfiled') && depth(r) === depth(row('Landscapes')),
+    const inLandscapes = rows().filter(
+        (r) =>
+            !r.closest('.tree-unfiled') &&
+            depth(r) > depth(row('Landscapes')) &&
+            r.querySelector('.tree-row-title')?.textContent.trim() === 'untitled',
     );
     console.log(
-        'RESULT a note from the list shows at the top of the tree before the node answers:',
-        rows().length > before &&
-            tops.some((r) => r.querySelector('.tree-row-title')?.textContent.trim() === 'untitled'),
+        'RESULT a note from the list shows beside the open one before the node answers:',
+        rows().length === before + 1 && inLandscapes.length === 2,
     );
     console.log('RESULT and never in unfiled either:', !unfiled().includes('untitled'));
 } else {

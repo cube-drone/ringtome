@@ -49,6 +49,12 @@ pub struct ExchangeStats {
     /// How far apart the two were when it began, both ways (`syncstatus::gap`) - whole exchanges.
     #[serde(skip)]
     pub gap: Option<(u64, u64)>,
+    /// No exchange ran: a pull of the same thing from the same computer was already waiting
+    /// (`syncstatus::begin_pull`), and will carry what this one wanted. Nothing failed, but the
+    /// computer hasn't answered either, so a caller that asks "who answered?" must look here
+    /// (`idface::race`).
+    #[serde(skip)]
+    pub skipped: bool,
 }
 
 /// Services that never cross the identity boundary: synced only between an identity's own
@@ -2172,7 +2178,7 @@ pub(crate) async fn sync_with_peer_on(
         .await
     else {
         tracing::debug!(root = %root_hex, %peer, "a pull from that computer is already waiting");
-        return Ok(ExchangeStats::default());
+        return Ok(ExchangeStats { skipped: true, ..ExchangeStats::default() });
     };
     let entries_at_start = crate::db::writes_to(root_hex, "entries");
     let started_ms = now_ms();
@@ -2552,11 +2558,8 @@ async fn exchange_on(
     let bodies_fetched =
         crate::record::documents::fetch_missing_bodies(state, root_hex, addr).await;
 
-    // A body landing is availability moving, even though no frontier did: nodes that heard
-    // the header from us may have dialed back for bytes we didn't have yet (the multi-hop
-    // race: device -> this node -> follower). Ride the fan-out edge again so they can finish;
-    // when entries also landed the caller fires the same edge and this one is a cheap
-    // idempotent second pass.
+    // Derived state may have been waiting on the bytes. The nodes that asked are told by the
+    // walk itself (`fanout::bodies_landed`).
     if bodies_fetched > 0 {
         crate::fold::nudge(state, root_hex);
     }
@@ -2569,6 +2572,7 @@ async fn exchange_on(
         bodies_fetched,
         behind,
         gap,
+        skipped: false,
     })
 }
 
@@ -3122,9 +3126,8 @@ async fn serve_on(
     // left a follower that lost the multi-hop body race (header pushed onward before its body
     // arrived at the pusher) bodiless until the author's NEXT post - the only exchanges such
     // a node ever sees are inbound pushes. Now every inbound exchange is a chance to finish;
-    // the walk exits at one query when nothing is missing. The `after_public_move` on a
-    // fruitful fetch is the same edge the initiator side rides: bodies arriving here may be
-    // the bytes a node further downstream is waiting on.
+    // the walk exits at one query when nothing is missing. Bodies arriving here may be the
+    // bytes a node further downstream is waiting on, and the walk tells it (`bodies_landed`).
     {
         let state = state.clone();
         let remote = conn.remote_id();

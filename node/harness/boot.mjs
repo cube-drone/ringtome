@@ -8,12 +8,12 @@
 // drifting copies before this file existed, which is the finding that consolidates
 // (STYLE.md, the second copy).
 import pkg from 'jsdom';
-const { JSDOM, ResourceLoader } = pkg;
+const { JSDOM, ResourceLoader, CookieJar } = pkg;
 import 'fake-indexeddb/auto';
 import WsClient from 'ws';
 
-import { httpSession, sleep } from './http.mjs';
-export { sleep };
+import { httpSession, sleep, SCRATCH, scratchPidFile, scratchLogFile } from './http.mjs';
+export { sleep, SCRATCH, scratchPidFile, scratchLogFile };
 
 /// One node's session: a fetch that keeps cookies (register/login/API calls and everything
 /// the booted SPA does share the same jar), plus `boot(path)` opening the real SPA at a path.
@@ -62,8 +62,14 @@ export function session(base) {
         // surface branches on that cookie (session -> SPA, anonymous -> the static face), so
         // a bare fetch here would boot the wrong audience's page.
         const html = await (await bridgedFetch(path)).text();
+        // An upload goes by XMLHttpRequest, which is jsdom's own and reads jsdom's own jar.
+        const cookieJar = new CookieJar();
+        for (const pair of cookieHeader().split('; ').filter(Boolean)) {
+            cookieJar.setCookieSync(pair, base);
+        }
         return new JSDOM(html, {
             url: base + path,
+            cookieJar,
             runScripts: 'dangerously',
             pretendToBeVisual: true,
             resources: new ResourceLoader(),
@@ -95,6 +101,23 @@ export function session(base) {
                 };
                 window.scrollTo = () => {};
                 window.Element.prototype.scrollIntoView = () => {}; // jsdom doesn't implement it
+                // jsdom lays nothing out: CodeMirror's measuring, a file's drop and the composer
+                // opened again all ask a Range for rectangles it doesn't have.
+                window.Range.prototype.getClientRects = () => [];
+                window.Range.prototype.getBoundingClientRect = () => ({
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: 0,
+                    height: 0,
+                });
+                // ...and has no scrolling element, which a drag over the tree looks for.
+                Object.defineProperty(window.Document.prototype, 'scrollingElement', {
+                    get() {
+                        return this.documentElement;
+                    },
+                });
                 window.prompt = (msg) => {
                     console.log(`[prompt] ${msg} -> "${window.__nextPrompt}"`);
                     return window.__nextPrompt;

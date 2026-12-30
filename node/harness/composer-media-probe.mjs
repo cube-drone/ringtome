@@ -2,10 +2,10 @@
 // opens a file picker (undriveable in jsdom), so the upload itself goes through the same API
 // the picker calls - then the embed, the post, and the bake are all real.
 import { readFileSync } from 'node:fs';
-import { session, signUp, sleep } from './boot.mjs';
+import { session, signUp, sleep, SCRATCH } from './boot.mjs';
 const J = { 'Content-Type': 'application/json' };
 const png = readFileSync(new URL('../../sample_media/bowie_comic.png', import.meta.url).pathname);
-const s = session('http://localhost:5299');
+const s = session(SCRATCH[3]);
 await signUp(s, 'mediacomposer');
 const root = (await (await s.fetch('/api/identity', { method: 'POST', headers: J })).json())
     .root_pubkey;
@@ -51,12 +51,12 @@ console.log(
     'RESULT posted from the composer:',
     JSON.stringify(doc.querySelector('.feed-entry .feed-entry-title')?.textContent),
 );
-const prof = await (await fetch(`http://localhost:5299/api/id/${root}/profile`)).json();
+const prof = await (await fetch(`${SCRATCH[3]}/api/id/${root}/profile`)).json();
 const body = await (
-    await fetch(`http://localhost:5299/id/${root}/docs/${prof.posts[0].doc_id}/body`)
+    await fetch(`${SCRATCH[3]}/id/${root}/docs/${prof.posts[0].doc_id}/body`)
 ).text();
-const target = body.match(/\]\((\/id\/[^)]+)\)/)?.[1];
-const media = target && (await fetch(`http://localhost:5299${target}`));
+const target = body.match(/\]\((\/ringtome\/user\/[^)]+)\)/)?.[1];
+const media = target && (await fetch(`${SCRATCH[3]}${target}`));
 console.log(
     "RESULT the post's image baked and serves publicly:",
     media?.status === 200,

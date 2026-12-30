@@ -211,8 +211,10 @@ pub async fn fetch_wanted(
             return Ok(0);
         }
         let fetched = state.files.fetch_many(&state.endpoint, provider, &hashes).await as u64;
+        let mut landed: Vec<iroh_blobs::Hash> = Vec::new();
         for hash in &hashes {
             if state.files.has(*hash).await {
+                landed.push(*hash);
                 state
                     .node_db
                     .execute(
@@ -222,6 +224,11 @@ pub async fn fetch_wanted(
                     .await
                     .context("clearing a landed body")?;
             }
+        }
+        // The chain walk tells the nodes that asked when what it fetches is public; what lands here
+        // is no longer missing when that walk looks, so it is told of here.
+        if crate::record::documents::any_public_body(state, root_hex, &landed).await {
+            crate::fanout::bodies_landed(state, root_hex);
         }
         Ok(fetched)
     }
