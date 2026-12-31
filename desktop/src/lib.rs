@@ -33,15 +33,12 @@ mod requests;
 #[cfg(desktop)]
 mod tray;
 #[cfg(target_os = "macos")]
-mod cursor_probe;
-#[cfg(target_os = "macos")]
 mod page_cursor;
 
-/// The page's halves of the Mac's cursor (page_cursor.rs) and of its probe (cursor_probe.rs,
-/// with RINGTOME_CURSOR_PROBE set); nothing anywhere else.
+/// The page's half of the Mac's cursor (page_cursor.rs); nothing anywhere else.
 fn mac_cursor_scripts() -> String {
     #[cfg(target_os = "macos")]
-    return format!("{}\n{}", page_cursor::page_script(), cursor_probe::page_script());
+    return page_cursor::page_script();
     #[cfg(not(target_os = "macos"))]
     return String::new();
 }
@@ -215,7 +212,7 @@ pub fn run() {
             // The cursor (Curtis, 2026-11-25: in the Mac app the pixel cursors "stick"). The first
             // theory was tao's cursor rect fighting WebKit's, so cursor rects are off for this
             // window - harmless, but it was not the cause: wry makes its own view the window's
-            // content, and tao's isn't in it. The probe (cursor_probe.rs, 2026-11-30) found
+            // content, and tao's isn't in it. A probe (2026-11-30, removed 2026-12-31) found
             // WebKit failing to put up the pixel cursors the page asked for, so the app puts up
             // the page's cursor itself (page_cursor.rs).
             #[cfg(target_os = "macos")]
@@ -224,10 +221,8 @@ pub fn run() {
                 // main thread, where AppKit wants it called.
                 let ns_window = unsafe { &*(ns_window as *const objc2_app_kit::NSWindow) };
                 ns_window.disableCursorRects();
-                // The cursor proper is the page's, put up by the app (page_cursor.rs); the probe,
-                // installed after, wraps it to log what is put up.
+                // The cursor proper is the page's, put up by the app (page_cursor.rs).
                 page_cursor::install();
-                cursor_probe::start(app.handle().clone(), ns_window as *const _ as usize);
             }
             // The phone's boot (above): on a thread of its own while the main thread draws the
             // starting page, which then becomes the node's page - or, if the node won't start,

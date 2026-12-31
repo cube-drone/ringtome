@@ -3,7 +3,7 @@
 //! another, worse the longer the app has been open, and not always cured by leaving the window and
 //! coming back).
 //!
-//! What a probe found (cursor_probe.rs, 2026-11-30): the page always knew the right cursor - its
+//! What a probe found (2026-11-30, removed 2026-12-31): the page always knew the right cursor - its
 //! computed style, read on every mouse move, named it correctly throughout - and WebKit's checks
 //! in the app's process (`PageClientImpl::setCursor`) never refused one. But WebKit didn't put
 //! them up: the pixel arrow not once in thirty asks, and for five seconds at a time nothing at

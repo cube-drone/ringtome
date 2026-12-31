@@ -437,6 +437,20 @@ print(json.dumps(out))
         const deep = web.text['stable/Part one/The second page.html'];
         assert.match(deep, /href="\.\.\/style\.css"/, 'a page in a section finds the stylesheet');
         assert.match(deep, /href="\.\.\/index\.html"/, 'and the contents');
+        // Curtis, 2026-12-31: a page turns to the one before it and the one after, over its
+        // heading and again under its words.
+        const firstPage = web.text['stable/The first page.html'];
+        assert.doesNotMatch(firstPage, /rel="prev"/, 'the first page has no way back');
+        assert.equal(
+            firstPage.split('rel="next" href="Part%20one/The%20second%20page.html"').length - 1,
+            2,
+            'the first page turns on to the second, top and bottom',
+        );
+        assert.equal(
+            deep.split('rel="prev" href="../The%20first%20page.html"').length - 1,
+            2,
+            'the second turns back to the first, top and bottom',
+        );
         assert.ok(web.text['stable/style.css'], 'the stylesheet');
 
         assert.equal((await ada(`${door}/docx`)).status, 404, 'no such download');

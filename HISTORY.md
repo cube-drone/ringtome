@@ -30690,3 +30690,26 @@ and feed; `boot.mjs` gives jsdom the session cookie for uploads, a scrolling
 element and text rectangles; and a probe that needs a node started with a test
 timer says so at its top. The two body-race probes use the transport gate, since
 lagging one node no longer opens the race.
+
+## The HTML download turns its pages (2026-12-31)
+
+Curtis: a page of a book in a hierarchy reached its contents and nowhere else,
+when "the most obvious thing a user might do from a page in a book ... is
+navigate to the previous or next page". Every page of the HTML download now
+opens and closes on a row: "← previous page", "↑ contents", "next page →", each
+link titled with the page it goes to and marked `rel="prev"` / `rel="next"`. The
+order is the download's own (the tree, or the chronological tab's), the same the
+ePub's spine reads. The pages are wrapped after all of them are made, so a page
+that couldn't be painted is stepped over rather than linked; the first page has
+no way back and the last none on. `zips::turn`, a unit test, and two claims in
+the ePub acceptance area (12 passing).
+
+## The cursor probe is gone (2026-12-31)
+
+The Mac cursor probe (desktop/src/cursor_probe.rs, 2026-11-30) did its work a
+month ago: it showed WebKit refusing the page's pixel cursors, and
+page_cursor.rs has put them up itself since. It was due for removal today, and
+Curtis said yes. Gone with it: its hook in the window's setup, its half of the
+page's script, and the two crates only it used (core-foundation and
+core-graphics); objc2 stays, for page_cursor.rs. `cargo check` on the desktop
+crate is clean.

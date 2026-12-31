@@ -189,13 +189,31 @@ fn html_page(title: &str, up: &str, body: &str) -> String {
     )
 }
 
-/// A page's own heading, under the way back to the contents.
-fn html_chapter(title: &str, up: &str, inner: &str) -> String {
-    let body = format!(
-        "<p class=\"book-up\"><a href=\"{up}index.html\">{}</a></p>\n<h1>{}</h1>\n{inner}",
+/// The row a page turns by, over its heading and again under its words (Curtis, 2026-12-31: "the
+/// most obvious thing a user might do from a page in a book ... is navigate to the previous or
+/// next page"): the page before it in reading order, the contents, and the page after. The first
+/// page has no way back and the last none on; each link's title names where it goes.
+fn turn(up: &str, prev: Option<(String, String)>, next: Option<(String, String)>) -> String {
+    let side = |to: Option<(String, String)>, rel: &str, words: &str| match to {
+        Some((href, title)) => format!(
+            "<a rel=\"{rel}\" href=\"{}\" title=\"{}\">{}</a>",
+            xml(&href),
+            xml(&title),
+            xml(words)
+        ),
+        None => String::new(),
+    };
+    format!(
+        "<nav class=\"book-turn\">{}<a href=\"{up}index.html\">{}</a>{}</nav>",
+        side(prev, "prev", "← previous page"),
         xml("↑ contents"),
-        xml(title)
-    );
+        side(next, "next", "next page →"),
+    )
+}
+
+/// A page's own heading and words, between its two turning rows.
+fn html_chapter(title: &str, up: &str, inner: &str, turn: &str) -> String {
+    let body = format!("{turn}\n<h1>{}</h1>\n{inner}\n{turn}", xml(title));
     html_page(title, up, &body)
 }
 
@@ -234,7 +252,7 @@ fn stylesheet(fonts: &[String]) -> String {
     format!(
         ":root {{ color-scheme: light dark; }}\nbody {{ margin: 0; }}\n{}\n{}\n{}\n\
          img {{ max-width: 100%; height: auto; }}\nfigure {{ margin: 1em 0; text-align: center; }}\n\
-         .book-up {{ font-size: 0.9em; }}\n.book-author {{ font-style: italic; }}\n{}\n",
+         .book-turn {{ display: flex; gap: 1em; justify-content: space-between; font-size: 0.9em; margin: 1em 0; }}\n.book-author {{ font-style: italic; }}\n{}\n",
         marquee_markup::MARQUEE_CSS,
         marquee_markup::ENVELOPE_CSS,
         marquee_markup::readability_css(None),
@@ -271,6 +289,9 @@ pub(super) async fn make(
         files.push((path, bytes));
     }
     let mut fonts: BTreeSet<String> = BTreeSet::new();
+    // An HTML page's words, by chapter, wrapped once every page is known: its turning rows link
+    // only the pages that made it into the folder.
+    let mut pages: Vec<(usize, String)> = Vec::new();
     for (i, c) in book.chapters.iter().enumerate() {
         step();
         let place = &places[i];
@@ -292,7 +313,8 @@ pub(super) async fn make(
                     marquee_html_renderer::render_marquee_with(source, &profile, Output::Html)
                         .unwrap_or_else(|_| plain(source));
                 fonts.extend(marquee_html_renderer::used_font_tokens(&inner));
-                html_chapter(&title, &up, &inner).into_bytes()
+                pages.push((i, inner));
+                continue;
             }
             (Words::Marquee(source), _) => {
                 let source = retarget(source, &|t: &str| to_picture(t).or_else(|| to_page(t)));
@@ -312,7 +334,8 @@ pub(super) async fn make(
                 }
             }
             (Words::Plain(text), Kind::Html) => {
-                html_chapter(&title, &up, &plain(text)).into_bytes()
+                pages.push((i, plain(text)));
+                continue;
             }
             (Words::Plain(text), Kind::MarkdownYaml) => {
                 format!("{}{text}", front_matter(&meta(book, c))).into_bytes()
@@ -336,11 +359,25 @@ pub(super) async fn make(
                         xml(&format!("{up}{}", href(&path))),
                         xml(&title)
                     );
-                    html_chapter(&title, &up, &inner).into_bytes()
+                    pages.push((i, inner));
+                    continue;
                 }
             }
         };
         files.push((place.path(), bytes));
+    }
+    for (n, (i, inner)) in pages.iter().enumerate() {
+        let place = &places[*i];
+        let up = place.up();
+        let neighbour = |j: Option<usize>| {
+            j.and_then(|j| pages.get(j)).map(|(j, _)| {
+                (format!("{up}{}", href(&places[*j].path())), display(&book.chapters[*j].title))
+            })
+        };
+        let (prev, next) = (neighbour(n.checked_sub(1)), neighbour(Some(n + 1)));
+        let turn = turn(&up, prev, next);
+        let title = display(&book.chapters[*i].title);
+        files.push((place.path(), html_chapter(&title, &up, inner, &turn).into_bytes()));
     }
     if kind == Kind::Html {
         let fonts: Vec<String> = fonts.into_iter().collect();
@@ -688,5 +725,17 @@ mod tests {
         assert!(page.contains("<a href=\"One%20%26%20Two.html\">One &amp; Two</a>"), "{page}");
         assert!(page.contains("<span>Inner</span>"), "{page}");
         assert!(page.contains("<a href=\"Inner/Deep.html\">Deep</a>"), "{page}");
+    }
+
+    #[test]
+    fn an_html_page_turns_to_its_neighbours_top_and_bottom() {
+        let t = turn("../", Some(("../a.html".into(), "A & B".into())), None);
+        assert!(t.contains("<a rel=\"prev\" href=\"../a.html\" title=\"A &amp; B\">"), "{t}");
+        assert!(t.contains("<a href=\"../index.html\">"), "{t}");
+        assert!(!t.contains("rel=\"next\""), "the last page has no way on: {t}");
+        let page = html_chapter("C", "../", "<p>words</p>", &t);
+        assert_eq!(page.matches("class=\"book-turn\"").count(), 2, "{page}");
+        assert!(page.find("book-turn").unwrap() < page.find("<h1>").unwrap());
+        assert!(page.rfind("book-turn").unwrap() > page.find("words").unwrap());
     }
 }
